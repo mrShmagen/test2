@@ -45,7 +45,7 @@ function logout_user() { unset($_SESSION['user']); session_destroy(); }
 function is_logged_in() { return isset($_SESSION['user']); }
 
 if (isset($_GET['action']) && $_GET['action'] === 'logout') { logout_user(); header('Location: index.php'); exit; }
-if (!is_logged_in()) { header('Location: index.php'); exit; }
+if (!is_logged_in()) { header('Location: index.php?open_cabinet='.(($_GET['tab']??'')==='profile'?'profile':'loyalty')); exit; }
 
 $db = get_db_connection();
 $giftColumn = mysqli_query($db, "SHOW COLUMNS FROM loyalty_levels LIKE 'reward_description'");
@@ -649,6 +649,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 </nav>
 
                 <div class="header-actions">
+                    <a class="pv-mobile-phone" href="tel:+79180642817" aria-label="Позвонить"><i class="fa-solid fa-phone-volume"></i></a>
                     <a href="index.php" class="cart-btn" title="Корзина" style="text-decoration: none;">
                         <i class="fa-solid fa-basket-shopping" style="color: var(--gold-primary);"></i>
                     </a>
@@ -1211,5 +1212,6 @@ document.addEventListener('DOMContentLoaded',function(){
 .loyalty-gift-product-link:focus-visible{outline:2px solid #22c55e;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.loyalty-gift-btn{animation:none}}
 </style>
+<?php include __DIR__.'/mobile_nav.php'; ?>
 </body>
 </html>
