@@ -2851,3 +2851,24 @@ body > footer {
     .favorites-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .favorite-card-img { height: 110px; }
 }
+
+/* Shared mobile app navigation; desktop remains unchanged. */
+.pv-mobile-nav,.pv-mobile-phone,.mobile-profile-links{display:none}
+@media(max-width:768px){
+ body:has(.pv-mobile-nav){padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+ .site-header .header-inner>nav,.site-header .header-actions>*:not(.header-phone):not(.pv-mobile-phone),.mobile-menu-overlay{display:none!important}
+ .site-header .header-inner{justify-content:space-between}
+ .site-header .header-actions{display:flex!important;align-items:center}
+ .site-header .header-phone,.site-header .pv-mobile-phone{display:flex!important;align-items:center;justify-content:center;min-width:40px;color:var(--gold-light,#fbbf24);text-decoration:none;font-size:1.3rem}
+ .pv-mobile-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:0;z-index:9000;background:#171e29;border-top:1px solid rgba(251,191,36,.25);padding:7px 4px calc(7px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 24px #0005}
+ .pv-mobile-nav a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:54px;color:#b9c1ce;text-decoration:none;font-size:10px;font-weight:600;white-space:nowrap}
+ .pv-mobile-nav a i{font-size:21px}
+ .pv-mobile-nav a.active{color:#fbbf24}
+ .pv-mobile-nav .pv-mobile-card i{display:grid;place-items:center;width:49px;height:49px;border-radius:16px;background:linear-gradient(145deg,#fbd36b,#e6a51a);color:#18202a;font-size:26px;margin-top:-18px;box-shadow:0 3px 14px #0006}
+ .cabinet-sidebar{display:none!important}
+ .cabinet-layout{display:block!important;grid-template-columns:1fr!important}
+ .mobile-profile-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+ .mobile-profile-links a{color:var(--gold-light,#fbbf24);padding:10px;border:1px solid var(--border-color,#555);border-radius:8px;text-decoration:none}
+}
+.profile-edit summary{list-style:none}
+.profile-edit summary::-webkit-details-marker{display:none}
