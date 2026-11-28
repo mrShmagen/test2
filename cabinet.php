@@ -250,43 +250,19 @@ if (isset($_POST['choose_favorite_drink'])) {
     }
 }
 
-if (isset($_POST['update_profile'])) {
-    $active_tab = 'profile';
-    $name  = trim($_POST['name'] ?? '');
-    $birth = trim($_POST['birth_date'] ?? '');
-    $form_name  = $name;
-    $form_birth = $birth;
-
-    if ($birth !== '') {
-        $ts = strtotime($birth);
-        if ($ts === false) {
-            $error = 'Неверный формат даты';
-        } else {
-            $birthDate = new DateTime($birth);
-            $today     = new DateTime('today');
-            if ($birthDate > $today) {
-                $error = 'Дата рождения не может быть в будущем';
-            } else {
-                $age = $birthDate->diff($today)->y;
-                if ($age < $minAge) {
-                    $error = 'Возраст должен быть не менее ' . $minAge . ' лет';
-                }
-            }
-        }
+require_once __DIR__.'/profile_requests.php';
+$profile_request=null;
+$profile_available=false;
+try {
+    if(isset($_POST['submit_profile_request'])) {
+        $active_tab='profile';
+        try {profile_submit($user_id);$_SESSION['profile_sent']=true;header('Location: cabinet.php?tab=profile');exit;}
+        catch(RuntimeException $e){$error=$e instanceof PDOException?'Не удалось отправить заявку.':$e->getMessage();}
     }
-
-    if (!$error) {
-        $bd = $birth === '' ? null : $birth;
-        $stmt = mysqli_prepare($db, 'UPDATE users SET name = ?, birth_date = ? WHERE id = ?');
-        mysqli_stmt_bind_param($stmt, 'ssi', $name, $bd, $user_id);
-        mysqli_stmt_execute($stmt);
-        $message = 'Профиль сохранён';
-        $user['name'] = $name;
-        $user['birth_date'] = $bd;
-        $_SESSION['user']['name'] = $name !== '' ? $name : $user['login'];
-    }
-}
-
+    $profile_request=profile_latest($user_id);
+    $profile_available=true;
+    if(!empty($_SESSION['profile_sent'])) {unset($_SESSION['profile_sent']);$message='Заявка отправлена администратору.';}
+} catch(Throwable $e){error_log('Profile requests unavailable: '.get_class($e));}
 if (isset($_POST['update_credentials'])) {
     $active_tab = 'security';
     $current  = $_POST['current_password'] ?? '';
@@ -745,51 +721,29 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
 
                 <?php if ($real_card && (int)$real_card['is_active']===1): ?>
                     <div class="loyalty-progress-card">
-                        <?php foreach (['last_name'=>'Фамилия','first_name'=>'Имя','middle_name'=>'Отчество','phone'=>'Телефон','birth_date'=>'Дата рождения'] as $field=>$label): ?>
-                            <div style="margin-top:8px"><?= htmlspecialchars($label) ?>: <?= htmlspecialchars($field==='birth_date' && !empty($real_card[$field]) ? date('d.m.Y',strtotime($real_card[$field])) : ($real_card[$field]??'—')) ?></div>
+                        <?php foreach(profile_fields() as $field=>$label): ?>
+                            <div style="margin:10px 0"><span style="color:var(--text-secondary)"><?= profile_e($label) ?>:</span> <strong><?= profile_e($field==='birth_date' && !empty($real_card[$field]) ? date('d.m.Y',strtotime($real_card[$field])) : ($real_card[$field]?:'—')) ?></strong></div>
                         <?php endforeach; ?>
                     </div>
-                <?php endif; ?>
-                <form method="POST">
-                    <div class="cabinet-form-grid">
-                        <div class="form-group">
-                            <label class="form-label" for="name">Имя</label>
-                            <input type="text" name="name" id="name" class="form-control" value="<?= htmlspecialchars($form_name) ?>" placeholder="Как к вам обращаться" maxlength="100" />
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label" for="birth-display">Дата рождения</label>
-                            <div class="datepick" id="dp-wrap">
-                                <input type="text" class="form-control datepick-input" id="birth-display" value="<?= htmlspecialchars($birth_display) ?>" placeholder="дд.мм.гггг" readonly autocomplete="off" />
-                                <i class="fa-solid fa-calendar-days datepick-icon"></i>
-                                <input type="hidden" name="birth_date" id="birth_date" value="<?= htmlspecialchars($form_birth) ?>" />
-                                <div class="datepick-popup" id="dp-popup">
-                                    <div class="dp-header">
-                                        <button type="button" class="dp-nav" id="dp-prev"><i class="fa-solid fa-chevron-left"></i></button>
-                                        <div class="dp-title">
-                                            <select class="dp-select" id="dp-month"></select>
-                                            <select class="dp-select" id="dp-year"></select>
-                                        </div>
-                                        <button type="button" class="dp-nav" id="dp-next"><i class="fa-solid fa-chevron-right"></i></button>
-                                    </div>
-                                    <div class="dp-weekdays">
-                                        <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
-                                    </div>
-                                    <div class="dp-grid" id="dp-grid"></div>
-                                    <div class="dp-footer">
-                                        <button type="button" class="btn btn-secondary btn-sm" id="dp-clear">Очистить</button>
-                                        <button type="button" class="btn btn-primary btn-sm" id="dp-max">18 лет</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="datepick-hint"><i class="fa-solid fa-circle-info"></i> Сайт только для лиц старше 18 лет</div>
-                        </div>
-                    </div>
-                    <div class="cabinet-form-actions">
-                        <button type="submit" name="update_profile" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Сохранить</button>
-                    </div>
-                </form>
+                    <?php if($profile_request): ?>
+                        <div class="loyalty-progress-card"><strong><?= profile_e(['pending'=>'На рассмотрении','approved'=>'Одобрено — ожидает обновления данных','rejected'=>'Заявка отклонена','applied'=>'Данные обновлены'][$profile_request['status']]??'') ?></strong></div>
+                    <?php endif; ?>
+                    <?php if($profile_available && (!$profile_request || !in_array($profile_request['status'],['pending','approved'],true))): ?>
+                    <details class="loyalty-progress-card profile-edit"><summary class="btn btn-primary" style="cursor:pointer">Изменить данные</summary>
+                        <form method="POST" action="cabinet.php?tab=profile" style="margin-top:16px">
+                            <input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>">
+                            <?php foreach(profile_fields() as $field=>$label): ?>
+                            <div class="form-group"><label class="form-label" for="edit-<?= profile_e($field) ?>"><?= profile_e($label) ?></label>
+                            <input class="form-control" id="edit-<?= profile_e($field) ?>" name="<?= profile_e($field) ?>" type="<?= $field==='birth_date'?'date':($field==='phone'?'tel':'text') ?>" value="<?= profile_e($real_card[$field]??'') ?>" <?= $field==='middle_name'?'':'required' ?> maxlength="100" <?= $field==='birth_date'?'max="'.profile_e(date('Y-m-d',strtotime('-18 years'))).'"':'' ?>></div>
+                            <?php endforeach; ?>
+                            <p>Новые данные вступят в силу после одобрения и обновления карты.</p>
+                            <button class="btn btn-primary" name="submit_profile_request" type="submit">Отправить заявку</button>
+                        </form>
+                    </details>
+                    <?php elseif(!$profile_available): ?><p>Изменение данных временно недоступно.</p><?php endif; ?>
+                <?php else: ?><p>Для заполнения профиля <a href="cabinet.php?tab=loyalty">привяжите дисконтную карту</a>.</p><?php endif; ?>
+                <div class="mobile-profile-links"><a href="cabinet.php?tab=favorites">Избранное</a><a href="cabinet.php?tab=security">Безопасность</a><?php if($is_admin_view): ?><a href="admin.php">Админка</a><?php endif; ?><a href="cabinet.php?action=logout">Выйти</a></div>
             </div>
-
 
             <div class="cabinet-panel <?= $active_tab === 'loyalty' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header"><h2><i class="fa-solid fa-credit-card" style="color:var(--gold-primary);"></i> Моя дисконтная карта</h2><p>Персональная карта, скидка и прогресс покупок</p></div>
