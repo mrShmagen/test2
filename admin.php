@@ -693,6 +693,18 @@ if (isset($_POST['save_site_settings'])) {
     $message = 'Настройки сайта сохранены!';
 }
 
+require_once __DIR__.'/profile_requests.php';
+$profile_pending=0;$profile_rows=[];$profile_admin_available=false;
+try {
+    if(isset($_POST['profile_decision'])) {
+        try {profile_decide((int)$_SESSION['user']['id']);header('Location: admin.php?tab=profile_requests');exit;}
+        catch(RuntimeException $e){$error=$e instanceof PDOException?'Не удалось обработать заявку.':$e->getMessage();}
+    }
+    profile_reconcile();
+    $profile_pending=(int)loyalty1c_db()->query("SELECT COUNT(*) FROM loyalty_profile_requests WHERE status='pending'")->fetchColumn();
+    if(($_GET['tab']??'')==='profile_requests') $profile_rows=loyalty1c_db()->query("SELECT * FROM loyalty_profile_requests ORDER BY FIELD(status,'pending','approved','rejected','applied'),id DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+    $profile_admin_available=true;
+} catch(Throwable $e){error_log('Profile admin unavailable: '.get_class($e));}
 // ==================== ЗАГРУЗКА ДАННЫХ ДЛЯ РЕНДЕРА ====================
 $active_tab = $_GET['tab'] ?? 'products';
 $stats      = get_stats();
@@ -771,6 +783,7 @@ $hide_pwa_install = get_setting('hide_pwa_install', '0') === '1';
                 <li><a href="?tab=combos" class="admin-nav-item <?= $active_tab === 'combos' ? 'active' : '' ?>"><i class="fa-solid fa-fire"></i> Комбо-наборы</a></li>
                 <li><a href="?tab=shops" class="admin-nav-item <?= $active_tab === 'shops' ? 'active' : '' ?>"><i class="fa-solid fa-shop"></i> Магазины (7 точек)</a></li>
                 <li><a href="?tab=loyalty" class="admin-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-award"></i> Программа лояльности</a></li>
+                <li><a href="?tab=profile_requests" class="admin-nav-item <?= $active_tab==='profile_requests'?'active':'' ?>"><i class="fa-solid fa-bell"></i> Изменения профиля <?php if($profile_pending): ?><strong style="background:#dc2626;color:white;border-radius:20px;padding:2px 8px"><?= $profile_pending ?></strong><?php endif; ?></a></li>
                 <li><a href="?tab=users" class="admin-nav-item <?= $active_tab === 'users' ? 'active' : '' ?>"><i class="fa-solid fa-users"></i> Пользователи</a></li>
 				<li><a href="?tab=visits" class="admin-nav-item <?= $active_tab === 'visits' ? 'active' : '' ?>">
 					<i class="fa-solid fa-chart-line"></i> Посещения
@@ -805,6 +818,22 @@ $hide_pwa_install = get_setting('hide_pwa_install', '0') === '1';
 				<div class="stat-card"><div class="stat-icon"><i class="fa-solid fa-location-dot"></i></div><div><div class="stat-value"><?= $stats['shops'] ?></div><div class="stat-label">Магазинов в Крыму</div></div></div>
 			</div>
 
+            <?php if($profile_pending && $active_tab!=='profile_requests'): ?><div class="alert alert-warning"><a href="?tab=profile_requests"><i class="fa-solid fa-bell"></i> Новые заявки на изменение профиля: <?= $profile_pending ?></a></div><?php endif; ?>
+            <?php if($active_tab==='profile_requests'): ?>
+                <h3>Заявки на изменение данных</h3>
+                <?php if(!$profile_admin_available): ?><p>Сервис заявок недоступен. Проверьте миграцию SQL и подключение.</p><?php elseif(!$profile_rows): ?><p>Заявок нет.</p><?php endif; ?>
+                <?php foreach($profile_rows as $req): $old=json_decode($req['old_data'],true);$new=json_decode($req['new_data'],true); ?>
+                    <div class="admin-card" style="border:1px solid var(--border-color);border-radius:12px;padding:16px;margin:12px 0">
+                        <strong>Заявка №<?= (int)$req['id'] ?> · Пользователь #<?= (int)$req['user_id'] ?> · <?= profile_e($req['created_at']) ?></strong>
+                        <p><?= profile_e(['pending'=>'На рассмотрении','approved'=>'Одобрено — внесите данные в 1С и выгрузите карту','rejected'=>'Отклонено','applied'=>'Исполнено'][$req['status']]??'') ?></p>
+                        <p style="font-size:.8rem">GUID карты: <?= profile_e($req['card_guid']) ?></p>
+                        <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Поле</th><th>Было</th><th>Предлагается</th></tr></thead><tbody>
+                        <?php foreach(profile_fields() as $key=>$label): ?><tr><td><?= profile_e($label) ?></td><td><?= profile_e($old[$key]??'') ?></td><td <?= ($old[$key]??'')!==($new[$key]??'')?'style="color:#fbbf24;font-weight:bold"':'' ?>><?= profile_e($new[$key]??'') ?></td></tr><?php endforeach; ?>
+                        </tbody></table></div>
+                        <?php if($req['status']==='pending'): ?><form method="POST" action="?tab=profile_requests"><input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>"><input type="hidden" name="profile_request_id" value="<?= (int)$req['id'] ?>"><button class="btn btn-primary" name="profile_decision" value="approved">Одобрить</button> <button class="btn btn-secondary" name="profile_decision" value="rejected">Отклонить</button></form><?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
             <?php if ($active_tab === 'products'): ?>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h3>Список сортов пива (<?= count($products) ?>)</h3>
