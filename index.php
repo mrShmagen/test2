@@ -1480,6 +1480,8 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 if (data.success) {
                     state.user = data.user;
                     closeModal('auth-modal');
+                    const mobileDest = new URLSearchParams(location.search).get('open_cabinet');
+                    if (mobileDest === 'profile' || mobileDest === 'loyalty') { location.href = 'cabinet.php?tab='+mobileDest; return; }
                     if (typeof updateUserUI === 'function') updateUserUI();
                     if (typeof showToast === 'function') {
                         showToast(`Добро пожаловать, ${login}!`);
@@ -1623,5 +1625,6 @@ body[data-hide-pwa="1"] .add-to-home { display: none !important; }
 })();
 </script>
 <script src="stock-widget.js?v=<?= @filemtime('stock-widget.js') ?: time() ?>"></script>
+<?php include __DIR__.'/mobile_nav.php'; ?>
 </body>
 </html>
