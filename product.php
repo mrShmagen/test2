@@ -281,6 +281,7 @@ if (isset($_SESSION['user'])) {
                     </div>
                 </a>
                 <div class="header-actions">
+                    <a class="pv-mobile-phone" href="tel:+79180642817" aria-label="Позвонить"><i class="fa-solid fa-phone-volume"></i></a>
                     <a href="index.php#catalog-section" class="btn btn-secondary btn-sm">
                         <i class="fa-solid fa-arrow-left"></i> В каталог
                     </a>
@@ -466,5 +467,6 @@ if (isset($_SESSION['user'])) {
     </script>
     <script src="script.js?v=<?= @filemtime('script.js') ?: time() ?>"></script>
     <script src="stock-widget.js?v=<?= @filemtime('stock-widget.js') ?: time() ?>"></script>
+<?php include __DIR__.'/mobile_nav.php'; ?>
 </body>
 </html>
