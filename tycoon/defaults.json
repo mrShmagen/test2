@@ -11,7 +11,20 @@
         "grain"
       ],
       "out": {
-        "grain": 1.4
+        "cash": 0,
+        "grain": 1.4,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
+      },
+      "input": {
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
       }
     },
     "hop": {
@@ -25,7 +38,20 @@
         "hop"
       ],
       "out": {
-        "hop": 0.75
+        "cash": 0,
+        "grain": 0,
+        "hop": 0.75,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
+      },
+      "input": {
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
       }
     },
     "well": {
@@ -39,7 +65,20 @@
         "spring"
       ],
       "out": {
-        "water": 2.4
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 2.4,
+        "beer": 0,
+        "wood": 0
+      },
+      "input": {
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
       }
     },
     "brewery": {
@@ -54,12 +93,20 @@
         "village"
       ],
       "out": {
-        "beer": 1.2
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 1.2,
+        "wood": 0
       },
       "input": {
+        "cash": 0,
         "grain": 1,
         "hop": 0.45,
-        "water": 1.6
+        "water": 1.6,
+        "beer": 0,
+        "wood": 0
       }
     },
     "tavern": {
@@ -74,10 +121,20 @@
         "village"
       ],
       "out": {
-        "cash": 8
+        "cash": 8,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
       },
       "input": {
-        "beer": 0.8
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0.8,
+        "wood": 0
       }
     },
     "lumber": {
@@ -91,7 +148,20 @@
         "forest"
       ],
       "out": {
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
         "wood": 0.8
+      },
+      "input": {
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
       }
     },
     "dock": {
@@ -105,7 +175,20 @@
         "water"
       ],
       "out": {
-        "water": 4
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 4,
+        "beer": 0,
+        "wood": 0
+      },
+      "input": {
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
       }
     },
     "store": {
@@ -120,7 +203,22 @@
         "village",
         "hill"
       ],
-      "out": {}
+      "out": {
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
+      },
+      "input": {
+        "cash": 0,
+        "grain": 0,
+        "hop": 0,
+        "water": 0,
+        "beer": 0,
+        "wood": 0
+      }
     }
   },
   "missions": [
@@ -209,7 +307,8 @@
         "water": 5
       },
       "yield": 0,
-      "desc": "Рабочий заказ гильдии. Расходует сырьё, повышает мастерство без товарного результата."
+      "desc": "Рабочий заказ гильдии. Расходует сырьё, повышает мастерство без товарного результата.",
+      "requiredBrewery": 1
     },
     "lager": {
       "name": "Золотой лагер",
@@ -226,7 +325,8 @@
       },
       "yield": 3,
       "value": 2,
-      "desc": "Первый авторский сорт."
+      "desc": "Первый авторский сорт.",
+      "requiredBrewery": 1
     },
     "amber": {
       "name": "Янтарный эль",
@@ -243,7 +343,8 @@
       },
       "yield": 4,
       "value": 4,
-      "desc": "Редкий янтарный сорт."
+      "desc": "Редкий янтарный сорт.",
+      "requiredBrewery": 2
     },
     "stout": {
       "name": "Чёрный бархат",
@@ -260,7 +361,8 @@
       },
       "yield": 4,
       "value": 7,
-      "desc": "Редкий тёмный сорт."
+      "desc": "Редкий тёмный сорт.",
+      "requiredBrewery": 3
     },
     "imperial": {
       "name": "Имперский резерв",
@@ -277,7 +379,8 @@
       },
       "yield": 5,
       "value": 12,
-      "desc": "Легендарный рецепт для опытных пивоваров."
+      "desc": "Легендарный рецепт для опытных пивоваров.",
+      "requiredBrewery": 4
     }
   },
   "market": {
@@ -435,10 +538,73 @@
   ],
   "rewards": [
     {
-      "id": "sample1",
-      "name": "Тестовый купон",
+      "id": "coupon1",
+      "name": "Тестовый купон 1",
       "recipe": "lager",
       "quality": "normal",
+      "qty": 20,
+      "limit": 1,
+      "enabled": false
+    },
+    {
+      "id": "coupon2",
+      "name": "Тестовый купон 2",
+      "recipe": "amber",
+      "quality": "normal",
+      "qty": 20,
+      "limit": 1,
+      "enabled": false
+    },
+    {
+      "id": "coupon3",
+      "name": "Тестовый купон 3",
+      "recipe": "stout",
+      "quality": "normal",
+      "qty": 20,
+      "limit": 1,
+      "enabled": false
+    },
+    {
+      "id": "coupon4",
+      "name": "Тестовый купон 4",
+      "recipe": "imperial",
+      "quality": "normal",
+      "qty": 20,
+      "limit": 1,
+      "enabled": false
+    },
+    {
+      "id": "coupon5",
+      "name": "Тестовый купон 5",
+      "recipe": "lager",
+      "quality": "great",
+      "qty": 20,
+      "limit": 1,
+      "enabled": false
+    },
+    {
+      "id": "coupon6",
+      "name": "Тестовый купон 6",
+      "recipe": "amber",
+      "quality": "great",
+      "qty": 20,
+      "limit": 1,
+      "enabled": false
+    },
+    {
+      "id": "coupon7",
+      "name": "Тестовый купон 7",
+      "recipe": "stout",
+      "quality": "great",
+      "qty": 20,
+      "limit": 1,
+      "enabled": false
+    },
+    {
+      "id": "coupon8",
+      "name": "Тестовый купон 8",
+      "recipe": "imperial",
+      "quality": "great",
       "qty": 20,
       "limit": 1,
       "enabled": false
