@@ -2889,6 +2889,7 @@ body > footer {
 .pv-shops-heading small{font-size:.8rem;color:var(--gold-primary)}
 .pv-shops-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pv-shop-row{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:default}
+.pv-shop-row:not(:hover):not(.active){background:rgba(10,10,10,.4)}
 .pv-shop-info{min-width:0;flex:1}
 .pv-shop-row .shop-item-title{font-size:.93rem;margin-bottom:3px}
 .pv-shop-row .shop-item-title i{color:var(--gold-primary)}
