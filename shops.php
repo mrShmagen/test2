@@ -33,8 +33,8 @@ function shop_e($value):string{return htmlspecialchars((string)$value,ENT_QUOTES
 <article class="shop-item pv-shop-row">
 <div class="pv-shop-info"><h2 class="shop-item-title"><i class="fa-solid fa-location-dot"></i> <?= shop_e($s['name']) ?></h2>
 <div class="shop-item-address"><?= shop_e($s['address']) ?></div>
-<div class="shop-item-meta"><span><i class="fa-regular fa-clock"></i> <?= shop_e($s['working_hours']) ?></span><?php if($phone): ?><a href="tel:<?= shop_e($phone) ?>"><?= shop_e($s['phone']) ?></a><?php endif; ?></div></div>
-<div class="pv-shop-actions"><?php if($phone): ?><a href="tel:<?= shop_e($phone) ?>" aria-label="Позвонить"><i class="fa-solid fa-phone"></i></a><?php endif; ?><a href="https://yandex.ru/maps/?text=<?= rawurlencode('Симферополь, '.$s['address']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Открыть на карте"><i class="fa-solid fa-location-arrow"></i></a></div>
+<div class="shop-item-meta"><span><i class="fa-regular fa-clock"></i> <?= shop_e($s['working_hours']) ?></span><?php if($phone): ?><a href="tel:<?= shop_e($phone) ?>" data-phone-shop="<?= shop_e($s['name']) ?>" data-phone-number="<?= shop_e($s['phone']) ?>" data-phone-address="<?= shop_e($s['address']) ?>" data-phone-hours="<?= shop_e($s['working_hours']) ?>"><?= shop_e($s['phone']) ?></a><?php endif; ?></div></div>
+<div class="pv-shop-actions"><?php if($phone): ?><a href="tel:<?= shop_e($phone) ?>" data-phone-shop="<?= shop_e($s['name']) ?>" data-phone-number="<?= shop_e($s['phone']) ?>" data-phone-address="<?= shop_e($s['address']) ?>" data-phone-hours="<?= shop_e($s['working_hours']) ?>" aria-label="Позвонить"><i class="fa-solid fa-phone"></i></a><?php endif; ?><a href="https://yandex.ru/maps/?text=<?= rawurlencode('Симферополь, '.$s['address']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Открыть на карте"><i class="fa-solid fa-location-arrow"></i></a></div>
 </article>
 <?php endforeach; ?>
 </div>

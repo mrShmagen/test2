@@ -1024,7 +1024,7 @@ function setupYandexMapInstance() {
             balloonContentBody: `
                 <p style="margin: 0 0 5px 0;"><strong>Адрес:</strong> ${shop.address}</p>
                 <p style="margin: 0 0 5px 0;"><strong>Время:</strong> ${shop.working_hours}</p>
-                <p style="margin: 0 0 5px 0;"><strong>Телефон:</strong> <a href="tel:${shop.phone}" style="color: #d97706;">${shop.phone}</a></p>
+                <p style="margin: 0 0 5px 0;"><strong>Телефон:</strong> <a href="tel:${escapeHtml(String(shop.phone || '').replace(/[^0-9+]/g, ''))}" data-phone-shop="${escapeHtml(shop.name)}" data-phone-number="${escapeHtml(shop.phone)}" data-phone-address="${escapeHtml(shop.address)}" data-phone-hours="${escapeHtml(shop.working_hours)}" style="color: #d97706;">${escapeHtml(shop.phone)}</a></p>
                 <p style="color: #10b981; font-weight: 600; margin: 0 0 12px 0;">✓ Свежий розлив в наличии</p>
 
                 <!-- Кнопка навигатора -->

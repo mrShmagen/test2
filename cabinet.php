@@ -948,7 +948,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <div class="footer-col">
                     <h4>Контакты сети</h4>
                     <div style="font-size: 0.9rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 8px;">
-                        <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); width: 20px;"></i> +7 (918) 064-28-17</div>
+                        <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); width: 20px;"></i> <a href="tel:+79180642817">+7 (918) 064-28-17</a></div>
                         <div><a href="https://t.me/pivland" target="_blank" style="color: inherit; text-decoration: none;"><i class="fa-brands fa-telegram" style="color: var(--gold-primary); width: 20px;"></i> Telegram</a></div>
                         <div><a href="https://max.ru/pivland" target="_blank" style="color: inherit; text-decoration: none;"><i class="fa-solid fa-comment-dots" style="color: var(--gold-primary); width: 20px;"></i> MAX</a></div>
                         <div><i class="fa-solid fa-location-dot" style="color: var(--gold-primary); width: 20px;"></i> г. Симферополь, 7 филиалов</div>

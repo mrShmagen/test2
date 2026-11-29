@@ -3090,3 +3090,20 @@ html.pv-stock-scroll-locked body {
 .pv-stock-product-name { margin: 0 0 12px; color: var(--text-secondary); }
 .pv-stock-label { font-family: inherit; text-align: left; }
 .pv-stock-results ul { list-style: none; }
+
+.pv-phone-dialog {
+    width: min(440px, calc(100% - 24px));
+    max-height: 85vh;
+    max-height: 85dvh;
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    color: var(--text-primary);
+}
+.pv-phone-dialog::backdrop { background: #000b; }
+.pv-phone-dialog-body { padding: 24px; text-align: center; }
+#pv-phone-shop { margin-bottom: 18px; color: var(--text-secondary); }

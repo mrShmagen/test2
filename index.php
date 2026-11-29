@@ -776,7 +776,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 </nav>
 
                 <div class="header-actions">
-                    <a href="javascript:void(0)" class="header-phone" onclick="openModal('phone-info-modal')">
+                    <a href="tel:+79180642817" class="header-phone" aria-label="Телефон офиса">
                         <i class="fa-solid fa-phone-volume"></i>
                         <span></span>
                     </a>
@@ -1208,7 +1208,9 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                             <div class="shop-item-address"><?= htmlspecialchars($s['address']) ?></div>
                             <div class="shop-item-meta">
                                 <span><i class="fa-regular fa-clock"></i> <?= htmlspecialchars($s['working_hours']) ?></span>
-                                <span><i class="fa-solid fa-phone"></i> <?= htmlspecialchars($s['phone']) ?></span>
+                                <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', $s['phone'] ?? ''), ENT_QUOTES) ?>"
+                                    data-phone-shop="<?= htmlspecialchars($s['name'], ENT_QUOTES) ?>" data-phone-number="<?= htmlspecialchars($s['phone'] ?? '', ENT_QUOTES) ?>"
+                                    data-phone-address="<?= htmlspecialchars($s['address'], ENT_QUOTES) ?>" data-phone-hours="<?= htmlspecialchars($s['working_hours'], ENT_QUOTES) ?>"><i class="fa-solid fa-phone"></i> <?= htmlspecialchars($s['phone'] ?? '') ?></a>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -1353,42 +1355,6 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <!-- =========================================================
          23. HTML: модалка телефона
          ========================================================= -->
-    <div id="phone-info-modal" class="modal-overlay">
-        <div class="modal-box" style="text-align: center; max-width: 440px;">
-            <button class="modal-close" onclick="closeModal('phone-info-modal')"><i class="fa-solid fa-xmark"></i></button>
-
-            <div style="font-size: 3rem; color: var(--gold-light); margin-bottom: 16px;">
-                <i class="fa-solid fa-phone-volume"></i>
-            </div>
-
-            <h3 style="font-size: 1.4rem; margin-bottom: 10px; color: #fff;">Телефон офиса</h3>
-            <p style="font-size: 1.2rem; font-weight: 800; color: var(--gold-light); margin-bottom: 20px;">
-                +7 (918) 064-28-17
-            </p>
-
-            <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); padding: 18px; border-radius: var(--radius-md); text-align: left; margin-bottom: 24px;">
-                <p style="margin-bottom: 12px; color: var(--text-primary); display: flex; align-items: center; gap: 10px;">
-                    <i class="fa-regular fa-clock" style="color: var(--gold-primary); font-size: 1.2rem;"></i>
-                    <span><strong>Режим работы:</strong> Пн-Пт с 11:00 до 18:00</span>
-                </p>
-                <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 12px 0;"></div>
-                <p style="font-size: 0.9rem; color: var(--text-secondary); margin: 0; line-height: 1.5; display: flex; align-items: flex-start; gap: 10px;">
-                    <i class="fa-solid fa-circle-exclamation" style="color: var(--gold-primary); font-size: 1.1rem; margin-top: 2px;"></i>
-                    <span>Обратите внимание: этот номер <strong>не предназначен для оформления предзаказов</strong>. Он работает для <strong>жалоб, предложений</strong> и общих вопросов по работе сети.</span>
-                </p>
-            </div>
-
-            <div style="display: flex; gap: 12px;">
-                <a href="tel:+79180642817" class="btn btn-lg" style="flex: 1; background: linear-gradient(135deg, #10b981, #059669); color: #fff; font-weight: 700; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);">
-                    <i class="fa-solid fa-phone"></i> Позвонить
-                </a>
-                <button class="btn btn-secondary btn-lg" style="flex: 1;" onclick="closeModal('phone-info-modal')">
-                    Закрыть
-                </button>
-            </div>
-        </div>
-    </div>
-
     <!-- =========================================================
          24. HTML: футер
          ========================================================= -->
@@ -1430,7 +1396,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 <div class="footer-col">
                     <h4>Контакты сети</h4>
                     <div style="font-size: 0.9rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 8px;">
-                        <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); width: 20px;"></i> +7 (918) 064-28-17</div>
+                        <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); width: 20px;"></i> <a href="tel:+79180642817">+7 (918) 064-28-17</a></div>
                         <div><a href="https://t.me/pivland" target="_blank" style="color: inherit; text-decoration: none;"><i class="fa-brands fa-telegram" style="color: var(--gold-primary); width: 20px;"></i> Telegram</a></div>
                         <div><a href="https://max.ru/pivland" target="_blank" style="color: inherit; text-decoration: none;"><i class="fa-solid fa-comment-dots" style="color: var(--gold-primary); width: 20px;"></i> MAX</a></div>
                         <div><i class="fa-solid fa-location-dot" style="color: var(--gold-primary); width: 20px;"></i> г. Симферополь, 7 филиалов</div>

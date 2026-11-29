@@ -1,3 +1,4 @@
+<?php include __DIR__.'/phone_info.php'; ?>
 <?php
 // Shared customer-facing mobile navigation.
 $page=basename($_SERVER['SCRIPT_NAME']??'');
