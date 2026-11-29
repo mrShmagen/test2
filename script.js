@@ -43,6 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initAgeGate();
     initDescriptionToggles();
     initApp();
+    initCatalogControls();
     initEvents();
     initCart();
     initProductCardClick();
@@ -200,11 +201,9 @@ function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true)
     state.currentCategory = catValue;
     if (resetPagination) visibleCount = INITIAL_VISIBLE;
 
-    let catId = 0;
-    if (catValue) {
-        const btn = Array.from(document.querySelectorAll('.category-tab')).find(b => b.dataset.category === catValue);
-        if (btn) catId = parseInt(btn.dataset.catId || 0, 10);
-    }
+    const selectedTab = catValue && Array.from(document.querySelectorAll('.category-tab'))
+        .find(tab => tab.dataset.category === catValue);
+    const catId = selectedTab ? Number(selectedTab.dataset.catId || 0) : 0;
 
     const attrSection = document.querySelector('.filter-section[data-section-type="attributes"]');
             if (attrSection) {
@@ -221,7 +220,10 @@ function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true)
     // Подсветка активной вкладки и фильтрация вкладок атрибутов
     document.querySelectorAll('.category-tab').forEach(tab => {
         const tabCat = tab.dataset.category || null;
-        tab.classList.toggle('active', tabCat === catValue);
+        const railCategory = tab.closest('.pv-catalog-rail') && tab.dataset.type === 'category';
+        const active = railCategory ? Number(tab.dataset.catId) === catId : tabCat === catValue;
+        tab.classList.toggle('active', active);
+        if (tab.hasAttribute('aria-pressed')) tab.setAttribute('aria-pressed', String(active));
         
         if (tab.dataset.type === 'attribute') {
             const tabCatId = parseInt(tab.dataset.catId || 0, 10);
@@ -271,12 +273,18 @@ function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true)
 
     // Показ/скрытие карточек по тегам
     const cards = document.querySelectorAll('#products-grid .product-card');
+    const search = document.getElementById('catalog-search');
+    const query = search ? search.value.trim().toLocaleLowerCase('ru') : '';
     let shown = 0;
     let totalMatching = 0;
 
     cards.forEach(card => {
         const cardTags = (card.dataset.category || '').split(',').map(s => s.trim()).filter(Boolean);
-        const matches = !catValue || cardTags.includes(catValue);
+        const categoryMatches = search && catId
+            ? Number(card.dataset.categoryId) === catId && (selectedTab.dataset.type === 'category' || cardTags.includes(catValue))
+            : !catValue || cardTags.includes(catValue);
+        const name = card.querySelector('.product-title')?.textContent || '';
+        const matches = categoryMatches && (!query || name.toLocaleLowerCase('ru').includes(query));
         if (matches) {
             totalMatching++;
             if (shown < visibleCount) {
@@ -293,6 +301,9 @@ function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true)
     // Кнопка «Показать еще»
     const btn = document.getElementById('load-more-btn');
     if (btn) btn.style.display = totalMatching > visibleCount ? 'inline-flex' : 'none';
+
+    const empty = document.getElementById('catalog-empty');
+    if (empty) empty.hidden = totalMatching > 0;
 
     // URL — ?filter=<значение>
     if (updateUrl) {
@@ -319,14 +330,10 @@ function initFilterSplit() {
     const allBtns = Array.from(container.querySelectorAll('.category-tab'));
     if (allBtns.length === 0) return;
 
-    const catNames = new Set();
-    (window.initialCategories || []).forEach(c => { if (c && c.name) catNames.add(c.name); });
-
     const catButtons = [];
     const attrButtons = [];
     allBtns.forEach(btn => {
-        const val = btn.dataset.category || '';
-        (val === '' || catNames.has(val) ? catButtons : attrButtons).push(btn);
+        (btn.dataset.type === 'attribute' ? attrButtons : catButtons).push(btn);
     });
 
     const activeBtn = allBtns.find(b => b.classList.contains('active'));
@@ -375,13 +382,38 @@ function initFilterSplit() {
         return wrap;
     }
 
-    container.appendChild(makeSection('Категории', 'fa-layer-group', catButtons, 'category-filter-select', 'Все товары', 'categories'));
+    if (catButtons.length > 0) {
+        container.appendChild(makeSection('Категории', 'fa-layer-group', catButtons, 'category-filter-select', 'Все товары', 'categories'));
+    }
     if (attrButtons.length > 0) {
         container.appendChild(makeSection('Характеристики', 'fa-tags', attrButtons, 'attr-filter-select', 'Все характеристики', 'attributes'));
     }
 
     container.dataset.splitDone = '1';
     applyCategoryFilter(activeVal || null, false, false);
+}
+
+function initCatalogControls() {
+    const toggle = document.getElementById('catalog-rail-toggle');
+    if (!toggle) return;
+
+    const rail = toggle.closest('.pv-catalog-rail');
+    function setExpanded(expanded) {
+        rail.classList.toggle('is-expanded', expanded);
+        toggle.setAttribute('aria-expanded', String(expanded));
+        toggle.setAttribute('aria-label', expanded ? 'Свернуть категории' : 'Развернуть категории');
+    }
+
+    toggle.addEventListener('click', () => setExpanded(toggle.getAttribute('aria-expanded') !== 'true'));
+    rail.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+            setExpanded(false);
+            toggle.focus();
+        }
+    });
+    document.getElementById('catalog-search').addEventListener('input', () => {
+        applyCategoryFilter(state.currentCategory, false, true);
+    });
 }
 
 function initCategoryFilter() {
@@ -926,7 +958,7 @@ async function loadShops() {
         const data = await res.json();
         if (data.success) {
             state.shops = data.data;
-            initYandexMap();
+            if (document.getElementById('yandex-map')) initYandexMap();
         }
     } catch (e) {
         console.error('Ошибка загрузки магазинов:', e);
@@ -1540,7 +1572,7 @@ async function toggleFavorite(productId, event) {
             if (authModal) {
                 openModal('auth-modal');
             } else {
-                window.location.href = 'index.php#catalog-section';
+                window.location.href = 'catalog.php';
             }
         } else {
             showToast(data.message || 'Не удалось изменить избранное');

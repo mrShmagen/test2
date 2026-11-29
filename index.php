@@ -43,6 +43,8 @@ if (session_status() === PHP_SESSION_NONE) {
 
 include 'pass.php';
 
+$is_catalog_page = ($renderCatalogPage ?? false) === true;
+
 define('SITE_NAME', 'Пивляндия');
 define('SITE_SLOGAN', 'Сеть магазинов крафтового и разливного пива в Симферополе');
 define('SITE_URL', 'http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . dirname($_SERVER['SCRIPT_NAME']));
@@ -621,7 +623,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
          ========================================================= -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Пивляндия — Сеть магазинов разливного и крафтового пива в Симферополе</title>
+    <title><?= $is_catalog_page ? 'Каталог товаров — Пивляндия' : 'Пивляндия — Сеть магазинов разливного и крафтового пива в Симферополе' ?></title>
     <meta name="description" content="Свежее разливное пиво, крафтовые сорта, сидры и вкуснейшие закуски в 7 магазинах «Пивляндия» по всему Симферополю. Выгодные комбо-наборы!">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f59e0b">
@@ -763,13 +765,13 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 
                 <nav>
                     <ul class="nav-links">
-                        <li><a href="#catalog-section" class="nav-link">Каталог сортов</a></li>
+                        <li><a href="catalog.php" class="nav-link">Каталог сортов</a></li>
 
                         <?php if ($combos_enabled): ?>
-                        <li><a href="#combos-section" class="nav-link">Комбо-наборы</a></li>
+                        <li><a href="<?= $is_catalog_page ? 'index.php' : '' ?>#combos-section" class="nav-link">Комбо-наборы</a></li>
                         <?php endif; ?>
 
-                        <li><a href="#shops-section" class="nav-link">Магазины на карте</a></li>
+                        <li><a href="<?= $is_catalog_page ? 'shops.php' : '#shops-section' ?>" class="nav-link">Магазины на карте</a></li>
                     </ul>
                 </nav>
 
@@ -797,6 +799,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <!-- =========================================================
          14. HTML: hero-секция
          ========================================================= -->
+    <?php if (!$is_catalog_page): ?>
     <section class="hero-section">
         <div class="container">
             <div class="hero-grid">
@@ -870,7 +873,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                         Более 60 сортов отборного пенного: от классических золотистых лагеров до крафтовых IPA и фруктовых сидров. Всегда свежее, холодное и с лучшими закусками!
                     </p>
                     <div class="hero-actions">
-                        <a href="#catalog-section" class="btn btn-primary btn-lg">
+                        <a href="catalog.php" class="btn btn-primary btn-lg">
                             <i class="fa-solid fa-beer-mug-empty"></i> Выбрать сорт
                         </a>
                         <a href="#shops-section" class="btn btn-secondary btn-lg">
@@ -932,12 +935,17 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <!-- =========================================================
          15. HTML: каталог сортов
          ========================================================= -->
-    <section id="catalog-section" class="section">
+    <?php endif; ?>
+    <section id="catalog-section" class="section<?= $is_catalog_page ? ' pv-catalog-page' : '' ?>">
         <div class="container">
             <div class="section-header">
+                <?php if ($is_catalog_page): ?>
+                <h1 class="section-title">Каталог товаров</h1>
+                <?php else: ?>
                 <span class="section-tag"><i class="fa-solid fa-beer-mug-empty"></i> Свежий розлив</span>
                 <h2 class="section-title">Каталог сортов</h2>
                 <p class="section-subtitle">Выберите интересующую категорию для фильтрации нашего ассортимента</p>
+                <?php endif; ?>
             </div>
 
             <?php
@@ -987,11 +995,47 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 				}
 			}
 			?>
+            <?php if ($is_catalog_page): ?>
+            <div class="pv-catalog-layout">
+                <aside class="pv-catalog-rail">
+                    <nav class="pv-catalog-rail-panel" aria-label="Категории товаров">
+                        <button type="button" class="pv-catalog-rail-toggle" id="catalog-rail-toggle"
+                                aria-label="Развернуть категории" aria-expanded="false" aria-controls="catalog-rail-categories">
+                            <i class="fa-solid fa-angles-right" aria-hidden="true"></i><span>Категории</span>
+                        </button>
+                        <div id="catalog-rail-categories">
+                            <button type="button" class="category-tab active" data-category="" data-type="all"
+                                    aria-label="Все товары" aria-pressed="true" title="Все товары" onclick="selectCategory(null)">
+                                <i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Все товары</span>
+                            </button>
+                            <?php foreach ($filter_groups as $fg): ?>
+                                <?php if ($fg['type'] !== 'category') continue; ?>
+                                <button type="button" class="category-tab" data-type="category" data-cat-id="<?= (int)$fg['cat_id'] ?>"
+                                        data-category="<?= htmlspecialchars($fg['value'], ENT_QUOTES) ?>"
+                                        aria-label="<?= htmlspecialchars($fg['label'], ENT_QUOTES) ?>" aria-pressed="false"
+                                        title="<?= htmlspecialchars($fg['label'], ENT_QUOTES) ?>"
+                                        onclick="selectCategory(<?= htmlspecialchars(json_encode($fg['value']), ENT_QUOTES) ?>)">
+                                    <i class="fa-solid <?= htmlspecialchars($fg['icon'], ENT_QUOTES) ?>" aria-hidden="true"></i>
+                                    <span><?= htmlspecialchars($fg['label']) ?></span>
+                                </button>
+                            <?php endforeach; ?>
+                        </div>
+                    </nav>
+                </aside>
+                <div class="pv-catalog-results">
+                    <label class="pv-catalog-search">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <input id="catalog-search" type="search" placeholder="Поиск по каталогу" aria-label="Поиск по каталогу">
+                    </label>
+            <?php endif; ?>
 			<div id="category-filter-container" class="category-filter">
+                <?php if (!$is_catalog_page): ?>
 				<button class="category-tab active" data-category="" data-type="all" data-cat-id="0" onclick="selectCategory(null)">
 					<i class="fa-solid fa-layer-group"></i> Все товары (<?= count($products) ?>)
-				</button>
+                </button>
+                <?php endif; ?>
 				<?php foreach ($filter_groups as $fg): ?>
+                    <?php if ($is_catalog_page && $fg['type'] === 'category') continue; ?>
 					<button class="category-tab"
 							data-category="<?= htmlspecialchars($fg['value']) ?>"
 							data-type="<?= $fg['type'] ?>"
@@ -1018,7 +1062,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 					}
 					$p_tags = array_values(array_unique(array_filter($p_tags)));
 					?>
-					<div class="product-card" data-category="<?= htmlspecialchars(implode(',', $p_tags)) ?>" data-product-id="<?= (int)$prod['id'] ?>">
+					<div class="product-card" data-category="<?= htmlspecialchars(implode(',', $p_tags)) ?>" data-product-id="<?= (int)$prod['id'] ?>" data-category-id="<?= (int)$prod['category_id'] ?>">
                         <div class="product-image-box">
                             <img src="<?= safe_image_url($prod['image'], $prod['category_name'] ?? null) ?>" alt="<?= htmlspecialchars($prod['name']) ?>" loading="lazy" onerror="this.src='<?= $card_fallback ?>'" />
                             <?php if (!empty($prod['manufacturer'])): ?>
@@ -1088,18 +1132,25 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 <?php endforeach; ?>
             </div>
 
+            <?php if ($is_catalog_page): ?>
+            <p id="catalog-empty" role="status" hidden>Товары не найдены.</p>
+            <?php endif; ?>
             <div id="load-more-container" style="text-align: center; margin-top: 30px;">
                 <button id="load-more-btn" class="btn btn-primary btn-lg" onclick="loadMoreProducts()">
                     <i class="fa-solid fa-chevron-down"></i> Показать еще
                 </button>
             </div>
+            <?php if ($is_catalog_page): ?>
+                </div>
+            </div>
+            <?php endif; ?>
         </div>
     </section>
 
     <!-- =========================================================
          17. HTML: комбо-наборы
          ========================================================= -->
-    <?php if ($combos_enabled): ?>
+    <?php if (!$is_catalog_page && $combos_enabled): ?>
     <section id="combos-section" class="section">
         <div class="container">
             <div class="section-header">
@@ -1141,6 +1192,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <!-- =========================================================
          18. HTML: магазины и карта
          ========================================================= -->
+    <?php if (!$is_catalog_page): ?>
     <section id="shops-section" class="section shops-section">
         <div class="container">
             <div class="section-header">
@@ -1167,6 +1219,8 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             </div>
         </div>
     </section>
+
+    <?php endif; ?>
 
     <!-- =========================================================
          19. HTML: корзина (drawer)
@@ -1356,11 +1410,11 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 <div class="footer-col">
                     <h4>Навигация</h4>
                     <ul class="footer-links">
-                        <li><a href="#catalog-section">Каталог сортов</a></li>
+                        <li><a href="catalog.php">Каталог сортов</a></li>
                         <?php if ($combos_enabled): ?>
-                        <li><a href="#combos-section">Комбо-наборы</a></li>
+                        <li><a href="<?= $is_catalog_page ? 'index.php' : '' ?>#combos-section">Комбо-наборы</a></li>
                         <?php endif; ?>
-                        <li><a href="#shops-section">Магазины Симферополя</a></li>
+                        <li><a href="<?= $is_catalog_page ? 'shops.php' : '#shops-section' ?>">Магазины Симферополя</a></li>
                     </ul>
                 </div>
                 <div class="footer-col">

@@ -282,7 +282,7 @@ if (isset($_SESSION['user'])) {
                 </a>
                 <div class="header-actions">
                     <a class="pv-mobile-phone" href="tel:+79180642817" aria-label="Позвонить"><i class="fa-solid fa-phone-volume"></i></a>
-                    <a href="index.php#catalog-section" class="btn btn-secondary btn-sm">
+                    <a href="catalog.php" class="btn btn-secondary btn-sm">
                         <i class="fa-solid fa-arrow-left"></i> В каталог
                     </a>
                     <?php if ($cart_enabled): ?>
@@ -299,7 +299,7 @@ if (isset($_SESSION['user'])) {
     <section class="section">
         <div class="container">
             <div style="margin-bottom: 20px;">
-                <a href="index.php#catalog-section" class="product-page-back">
+                <a href="catalog.php" class="product-page-back">
                     <i class="fa-solid fa-arrow-left"></i> Назад в каталог
                 </a>
             </div>
@@ -429,7 +429,7 @@ if (isset($_SESSION['user'])) {
                 <span id="cart-total-price" style="color: var(--gold-light);">0 ₽</span>
             </div>
             <?php endif; ?>
-            <a href="index.php#catalog-section" class="btn btn-primary btn-lg" style="width: 100%;">
+            <a href="catalog.php" class="btn btn-primary btn-lg" style="width: 100%;">
                 <i class="fa-solid fa-arrow-left"></i> Перейти к оформлению
             </a>
         </div>

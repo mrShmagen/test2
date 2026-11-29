@@ -640,7 +640,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
 
                 <nav>
                     <ul class="nav-links">
-                        <li><a href="index.php#catalog-section" class="nav-link">Каталог сортов</a></li>
+                        <li><a href="catalog.php" class="nav-link">Каталог сортов</a></li>
                         <?php if ($combos_enabled): ?>
                         <li><a href="index.php#combos-section" class="nav-link">Комбо-наборы</a></li>
                         <?php endif; ?>
@@ -928,7 +928,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <div class="footer-col">
                     <h4>Навигация</h4>
                     <ul class="footer-links">
-                        <li><a href="index.php#catalog-section">Каталог сортов</a></li>
+                        <li><a href="catalog.php">Каталог сортов</a></li>
                         <?php if ($combos_enabled): ?>
                         <li><a href="index.php#combos-section">Комбо-наборы</a></li>
                         <?php endif; ?>
@@ -938,11 +938,11 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <div class="footer-col">
                     <h4>Категории</h4>
                     <ul class="footer-links">
-                        <li><a href="index.php#catalog-section">Всё пиво</a></li>
-                        <li><a href="index.php#catalog-section">Светлые сорта</a></li>
-                        <li><a href="index.php#catalog-section">Тёмные сорта</a></li>
-                        <li><a href="index.php#catalog-section">Сидр и медовуха</a></li>
-                        <li><a href="index.php#catalog-section">Рыба и закуски</a></li>
+                        <li><a href="catalog.php">Всё пиво</a></li>
+                        <li><a href="catalog.php">Светлые сорта</a></li>
+                        <li><a href="catalog.php">Тёмные сорта</a></li>
+                        <li><a href="catalog.php">Сидр и медовуха</a></li>
+                        <li><a href="catalog.php">Рыба и закуски</a></li>
                     </ul>
                 </div>
                 <div class="footer-col">
