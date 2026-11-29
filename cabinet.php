@@ -684,16 +684,17 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
             </div>
 
             <nav class="cabinet-nav">
-                <a href="cabinet.php?tab=loyalty" class="cabinet-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-credit-card"></i> <span>Карта и бонусы</span></a>
+                <a href="cabinet.php?tab=loyalty" class="cabinet-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-credit-card"></i> <span>Покупки и промокоды</span></a>
                 <a href="cabinet.php?tab=favorites" class="cabinet-nav-item <?= $active_tab === 'favorites' ? 'active' : '' ?>">
                     <i class="fa-solid fa-heart"></i> <span>Избранное</span>
-                </a>
-                <a href="cabinet.php?tab=profile" class="cabinet-nav-item <?= $active_tab === 'profile' ? 'active' : '' ?>">
-                    <i class="fa-solid fa-user"></i> <span>Профиль</span>
                 </a>
                 <a href="cabinet.php?tab=security" class="cabinet-nav-item <?= $active_tab === 'security' ? 'active' : '' ?>">
                     <i class="fa-solid fa-key"></i> <span>Безопасность</span>
                 </a>
+                <a href="cabinet.php?tab=profile" class="cabinet-nav-item <?= $active_tab === 'profile' ? 'active' : '' ?>">
+                    <i class="fa-solid fa-user"></i> <span>Профиль</span>
+                </a>
+
             </nav>
 
             <div class="cabinet-sidebar-footer">
@@ -743,31 +744,36 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     </details>
                     <?php elseif(!$profile_available): ?><p>Изменение данных временно недоступно.</p><?php endif; ?>
                 <?php else: ?><p>Для заполнения профиля <a href="cabinet.php?tab=loyalty">привяжите дисконтную карту</a>.</p><?php endif; ?>
-                <div class="mobile-profile-links"><a href="cabinet.php?tab=favorites">Избранное</a><a href="cabinet.php?tab=security">Безопасность</a><?php if($is_admin_view): ?><a href="admin.php">Админка</a><?php endif; ?><a href="cabinet.php?action=logout">Выйти</a></div>
             </div>
 
             <div class="cabinet-panel <?= $active_tab === 'loyalty' ? 'active' : '' ?>">
-                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-credit-card" style="color:var(--gold-primary);"></i> Моя дисконтная карта</h2><p>Персональная карта, скидка и прогресс покупок</p></div>
-                <?php if ($loyalty_unavailable): ?>
-                    <div class="loyalty-progress-card">Сервис дисконтных карт временно недоступен.</div>
-                <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
-                    <div class="loyalty-card">
-                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>КАРТА ПРИВЯЗАНА</span></div>
-                        <div class="loyalty-card-bottom"><div><div>Ваш кешбэк</div><div class="loyalty-discount"><?= $real_card['cashback_percent']===null ? '—' : number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
-                    </div>
-                <?php elseif ($real_card): ?>
-                    <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
-                <?php else: ?>
-                    <div class="loyalty-card">
-                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>ПРИВЯЗКА КАРТЫ</span></div>
-                        <p style="margin:18px 0">Предъявите карту кассиру и получите одноразовый код привязки.</p>
-                        <form method="POST" action="cabinet.php?tab=loyalty">
-                            <input type="hidden" name="loyalty_csrf" value="<?= htmlspecialchars($_SESSION['loyalty_csrf'],ENT_QUOTES) ?>">
-                            <div class="form-group"><label class="form-label" for="link_code">Код от кассира</label><input class="form-control" id="link_code" name="link_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
-                            <button class="btn btn-primary" type="submit" name="link_1c_card">Привязать карту</button>
-                        </form>
-                    </div>
-                <?php endif; ?>
+                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-chart-line" style="color:var(--gold-primary);"></i> Личный кабинет</h2></div>
+                <div class="loyalty-section-title">Прогресс покупок по категориям</div>
+                <?php foreach ($loyalty_categories as $lc):
+                    $bought=(float)$lc['purchased']; $next=null; $current=null;
+                    foreach($lc['levels'] as $lv){if($bought >= (float)$lv['threshold']) $current=$lv; elseif($next===null) $next=$lv;}
+                    $target=$next ? (float)$next['threshold'] : (float)end($lc['levels'])['threshold'];
+                    $pct=$target>0 ? min(100,$bought/$target*100) : 0;
+                ?>
+                <div class="loyalty-progress-card">
+                    <div class="loyalty-progress-heading"><strong><?= htmlspecialchars($lc['name']) ?></strong><span><?= rtrim(rtrim(number_format($bought,3,'.',''),'0'),'.') ?> / <?= rtrim(rtrim(number_format($target,3,'.',''),'0'),'.') ?> <?= htmlspecialchars($next['unit_label'] ?? end($lc['levels'])['unit_label'] ?? '') ?></span></div>
+                    <div class="loyalty-progress-track"><div class="loyalty-progress-fill" style="width:<?= $pct ?>%"></div></div>
+                    <div class="loyalty-progress-meta"><span><?= $current ? 'Уровень: '.htmlspecialchars($current['level_name']) : 'Первый уровень впереди' ?></span><span><?= $next ? 'Следующий: '.htmlspecialchars($next['level_name']) : 'Максимальный уровень' ?></span></div>
+                    <div class="loyalty-level-chips"><?php foreach($lc['levels'] as $lv): ?><span class="<?= $bought >= (float)$lv['threshold'] ? 'reached' : '' ?>"><?= htmlspecialchars($lv['level_name']) ?> · <?= rtrim(rtrim(number_format((float)$lv['threshold'],3,'.',''),'0'),'.') ?> <?= htmlspecialchars($lv['unit_label'] ?? '') ?></span><?php endforeach; ?></div>
+                    <?php $giftLevel = $next ?: (count($lc['levels']) ? end($lc['levels']) : null); $giftProductId=(int)($giftLevel['gift_product_joined_id']??0); $giftImage=''; if($giftProductId){foreach(['webp','jpg','jpeg','png'] as $ext){$img='images/image-'.$giftProductId.'.'.$ext;if(file_exists(__DIR__.'/'.$img)){$giftImage=$img;break;}}if($giftImage==='')$giftImage=get_no_photo_url($giftLevel['gift_category_name']??null);} ?>
+                    <button type="button" class="loyalty-gift-btn" aria-label="Посмотреть подарок за уровень" title="Посмотреть подарок"><i class="fa-solid fa-gift"></i></button>
+                    <div class="loyalty-gift-modal" aria-hidden="true"><div class="loyalty-gift-modal-card"><button type="button" class="loyalty-gift-close" aria-label="Закрыть">×</button><?php if($giftProductId): ?><a class="loyalty-gift-product-link" href="product.php?id=<?= $giftProductId ?>" aria-label="Открыть страницу товара <?= htmlspecialchars($giftLevel['gift_product_name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($giftImage) ?>" alt="<?= htmlspecialchars($giftLevel['gift_product_name']) ?>"><strong><?= htmlspecialchars($giftLevel['gift_product_name']) ?></strong><span>Количество: <?= rtrim(rtrim(number_format((float)($giftLevel['gift_quantity']??1),3,'.',''),'0'),'.') ?></span><small><i class="fa-solid fa-arrow-up-right-from-square"></i> Перейти к товару</small></a><?php else: ?><p>Подарок для этого уровня пока не назначен.</p><?php endif; ?></div></div>
+                </div>
+                <?php endforeach; ?>
+                <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
+                <div class="loyalty-section-title">Мои промокоды</div>
+                <?php if ($loyalty_promos): foreach($loyalty_promos as $promo):
+                    $expired=$promo['expires_at'] && strtotime($promo['expires_at']) < time();
+                    $notStarted=$promo['starts_at'] && strtotime($promo['starts_at']) > time();
+                    $status=$promo['status']==='redeemed'?'Использован':($promo['status']==='disabled'?'Отключён':($expired?'Истёк':($notStarted?'Ещё не действует':'Действует')));
+                ?>
+                <div class="loyalty-promo-card"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button></div>
+                <?php endforeach; else: ?><p class="loyalty-empty">Промокодов пока нет.</p><?php endif; ?>
                 <div class="loyalty-section-title">Мой любимый напиток</div>
                 <div class="loyalty-progress-card favorite-drink-card">
                     <?php if ($favorite_drink && !empty($favorite_drink['product_id'])): ?>
@@ -806,32 +812,29 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                         <p class="loyalty-empty">Сорта для выбора пока не найдены. Для выбора категория товара должна содержать слово «Разлив».</p>
                     <?php endif; ?>
                 </div>
-                <div class="loyalty-section-title">Прогресс покупок по категориям</div>
-                <?php foreach ($loyalty_categories as $lc):
-                    $bought=(float)$lc['purchased']; $next=null; $current=null;
-                    foreach($lc['levels'] as $lv){if($bought >= (float)$lv['threshold']) $current=$lv; elseif($next===null) $next=$lv;}
-                    $target=$next ? (float)$next['threshold'] : (float)end($lc['levels'])['threshold'];
-                    $pct=$target>0 ? min(100,$bought/$target*100) : 0;
-                ?>
-                <div class="loyalty-progress-card">
-                    <div class="loyalty-progress-heading"><strong><?= htmlspecialchars($lc['name']) ?></strong><span><?= rtrim(rtrim(number_format($bought,3,'.',''),'0'),'.') ?> / <?= rtrim(rtrim(number_format($target,3,'.',''),'0'),'.') ?> <?= htmlspecialchars($next['unit_label'] ?? end($lc['levels'])['unit_label'] ?? '') ?></span></div>
-                    <div class="loyalty-progress-track"><div class="loyalty-progress-fill" style="width:<?= $pct ?>%"></div></div>
-                    <div class="loyalty-progress-meta"><span><?= $current ? 'Уровень: '.htmlspecialchars($current['level_name']) : 'Первый уровень впереди' ?></span><span><?= $next ? 'Следующий: '.htmlspecialchars($next['level_name']) : 'Максимальный уровень' ?></span></div>
-                    <div class="loyalty-level-chips"><?php foreach($lc['levels'] as $lv): ?><span class="<?= $bought >= (float)$lv['threshold'] ? 'reached' : '' ?>"><?= htmlspecialchars($lv['level_name']) ?> · <?= rtrim(rtrim(number_format((float)$lv['threshold'],3,'.',''),'0'),'.') ?> <?= htmlspecialchars($lv['unit_label'] ?? '') ?></span><?php endforeach; ?></div>
-                    <?php $giftLevel = $next ?: (count($lc['levels']) ? end($lc['levels']) : null); $giftProductId=(int)($giftLevel['gift_product_joined_id']??0); $giftImage=''; if($giftProductId){foreach(['webp','jpg','jpeg','png'] as $ext){$img='images/image-'.$giftProductId.'.'.$ext;if(file_exists(__DIR__.'/'.$img)){$giftImage=$img;break;}}if($giftImage==='')$giftImage=get_no_photo_url($giftLevel['gift_category_name']??null);} ?>
-                    <button type="button" class="loyalty-gift-btn" aria-label="Посмотреть подарок за уровень" title="Посмотреть подарок"><i class="fa-solid fa-gift"></i></button>
-                    <div class="loyalty-gift-modal" aria-hidden="true"><div class="loyalty-gift-modal-card"><button type="button" class="loyalty-gift-close" aria-label="Закрыть">×</button><?php if($giftProductId): ?><a class="loyalty-gift-product-link" href="product.php?id=<?= $giftProductId ?>" aria-label="Открыть страницу товара <?= htmlspecialchars($giftLevel['gift_product_name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($giftImage) ?>" alt="<?= htmlspecialchars($giftLevel['gift_product_name']) ?>"><strong><?= htmlspecialchars($giftLevel['gift_product_name']) ?></strong><span>Количество: <?= rtrim(rtrim(number_format((float)($giftLevel['gift_quantity']??1),3,'.',''),'0'),'.') ?></span><small><i class="fa-solid fa-arrow-up-right-from-square"></i> Перейти к товару</small></a><?php else: ?><p>Подарок для этого уровня пока не назначен.</p><?php endif; ?></div></div>
+                <div class="pv-cabinet-card-section" id="cabinet-card">
+                    <div class="loyalty-section-title">Моя дисконтная карта</div>
+                <?php if ($loyalty_unavailable): ?>
+                    <div class="loyalty-progress-card">Сервис дисконтных карт временно недоступен.</div>
+                <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
+                    <div class="loyalty-card">
+                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>КАРТА ПРИВЯЗАНА</span></div>
+                        <div class="loyalty-card-bottom"><div><div>Ваш кешбэк</div><div class="loyalty-discount"><?= $real_card['cashback_percent']===null ? '—' : number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
+                    </div>
+                <?php elseif ($real_card): ?>
+                    <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
+                <?php else: ?>
+                    <div class="loyalty-card">
+                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>ПРИВЯЗКА КАРТЫ</span></div>
+                        <p style="margin:18px 0">Предъявите карту кассиру и получите одноразовый код привязки.</p>
+                        <form method="POST" action="cabinet.php?tab=loyalty">
+                            <input type="hidden" name="loyalty_csrf" value="<?= htmlspecialchars($_SESSION['loyalty_csrf'],ENT_QUOTES) ?>">
+                            <div class="form-group"><label class="form-label" for="link_code">Код от кассира</label><input class="form-control" id="link_code" name="link_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
+                            <button class="btn btn-primary" type="submit" name="link_1c_card">Привязать карту</button>
+                        </form>
+                    </div>
+                <?php endif; ?>
                 </div>
-                <?php endforeach; ?>
-                <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
-                <div class="loyalty-section-title">Мои промокоды</div>
-                <?php if ($loyalty_promos): foreach($loyalty_promos as $promo):
-                    $expired=$promo['expires_at'] && strtotime($promo['expires_at']) < time();
-                    $notStarted=$promo['starts_at'] && strtotime($promo['starts_at']) > time();
-                    $status=$promo['status']==='redeemed'?'Использован':($promo['status']==='disabled'?'Отключён':($expired?'Истёк':($notStarted?'Ещё не действует':'Действует')));
-                ?>
-                <div class="loyalty-promo-card"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button></div>
-                <?php endforeach; else: ?><p class="loyalty-empty">Промокодов пока нет.</p><?php endif; ?>
             </div>
 
             <div class="cabinet-panel <?= $active_tab === 'security' ? 'active' : '' ?>">
