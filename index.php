@@ -1481,6 +1481,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     state.user = data.user;
                     closeModal('auth-modal');
                     const mobileDest = new URLSearchParams(location.search).get('open_cabinet');
+                    if (mobileDest === 'card') { location.href = 'index.php?show_card=1'; return; }
                     if (mobileDest === 'profile' || mobileDest === 'loyalty') { location.href = 'cabinet.php?tab='+mobileDest; return; }
                     if (typeof updateUserUI === 'function') updateUserUI();
                     if (typeof showToast === 'function') {
