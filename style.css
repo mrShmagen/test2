@@ -3071,12 +3071,14 @@ html.pv-stock-scroll-locked body {
     padding: 0;
     overflow: auto;
     overscroll-behavior: contain;
+    scrollbar-width: none;
     touch-action: pan-y;
     border: 1px solid var(--border-color);
     border-radius: 14px;
     background: var(--bg-card);
     color: var(--text-primary);
 }
+.pv-stock-dialog::-webkit-scrollbar { display: none; }
 .pv-stock-dialog::backdrop { background: #000b; }
 .pv-stock-dialog-body { padding: 16px; }
 .pv-stock-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
