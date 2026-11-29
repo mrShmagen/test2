@@ -73,12 +73,14 @@ function generateWorld(){
  let h=noise(x/18,y/18,1)*.7+noise(x/5,y/5,2)*.3,m=noise(x/15,y/15,3)*.65+noise(x/4,y/4,4)*.35,f=noise(x/11,y/11,5)*.8+noise(x/3,y/3,6)*.2;
  if(h>.69)return 'hill';if(h<.43)return 'forest';if(m>.70&&hash(x,y,7)>.24)return 'spring';
  if(f>.57&&m<.62)return 'grain';if(f<.43&&m>.38)return 'hop';if(hash(x,y,9)<.025)return 'village';return 'field';});
- // Thin out valuable terrain in coherent patches. Existing discovered tiles retain their original terrain.
- if(!S.densityVersion){for(let k of Object.keys(S.tiles)){if(!S.tiles[k].type&&!S.overrides[k])S.overrides[k]=lands[k];}S.densityVersion=1;}
+ // Protect already discovered terrain from the density migration.
+ function starterTerrain(){for(let y=C-1;y<=C+1;y++)for(let x=C-1;x<=C+1;x++)lands[id(x,y)]='field';
+ [[-1,0,'grain'],[0,-1,'hop'],[1,0,'spring'],[2,0,'forest'],[-2,-1,'hill'],[-2,1,'grain'],[0,-2,'hop'],[2,1,'field'],[1,2,'field']].forEach(([x,y,k])=>lands[id(C+x,C+y)]=k);}
+ starterTerrain();
+ if(!S.densityVersion){for(let k of Object.keys(S.tiles)){if(!S.overrides[k])S.overrides[k]=lands[k];}S.densityVersion=1;}
  for(let i=0;i<lands.length;i++){let k=lands[i],[x,y]=xy(i),patch=noise(x/6,y/6,71)*.75+noise(x/2,y/2,72)*.25;
  if((k==='grain'&&patch<.60)||(k==='hop'&&patch<.61)||(k==='forest'&&patch<.53)||(k==='spring'&&hash(x,y,73)<.78)||(k==='village'&&hash(x,y,74)<.65))lands[i]='field';}
- for(let y=C-1;y<=C+1;y++)for(let x=C-1;x<=C+1;x++)lands[id(x,y)]='field';
- [[-1,0,'grain'],[0,-1,'hop'],[1,0,'spring'],[2,0,'forest'],[-2,-1,'hill'],[-2,1,'grain'],[0,-2,'hop'],[2,1,'field'],[1,2,'field']].forEach(([x,y,k])=>lands[id(C+x,C+y)]=k);
+ starterTerrain();
  for(let [k,v] of Object.entries(S.overrides||{}))if(Number(k)>=0&&Number(k)<lands.length&&terrainNames[v])lands[k]=v;
  if(Array.isArray(S.cityIds)&&S.cityIds.length){cities=S.cityIds.slice();for(let i of cities)lands[i]='city';return;}
  let first=[id(C+1,C+1),id(C-1,C+1),id(C+1,C-1),id(C-1,C-1)].find(i=>!S.tiles[i]||!S.tiles[i].type);
