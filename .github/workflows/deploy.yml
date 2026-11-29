@@ -37,6 +37,7 @@ jobs:
             **/.git*/**
             **/backups/**
             **/pass.php
+            **/game_db.local.php
             **/config.php
             **/.htaccess
             **/*.sql
