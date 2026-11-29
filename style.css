@@ -2872,3 +2872,29 @@ body > footer {
 }
 .profile-edit summary{list-style:none}
 .profile-edit summary::-webkit-details-marker{display:none}
+
+/* Mobile quick card and standalone shops */
+.pv-card-overlay[hidden],.pv-card-dialog [hidden]{display:none!important}
+.pv-card-overlay{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.pv-card-dialog{position:relative;background:#fff;color:#161616;border-radius:20px;padding:32px 16px 24px;text-align:center;width:min(100%,420px);max-height:95vh;overflow:auto}
+.pv-card-dialog h2{font-size:1.35rem;margin:0 0 8px}
+.pv-card-close{position:absolute;right:9px;top:7px;width:36px;height:36px;border:0;border-radius:50%;background:#eee;color:#222;font-size:26px;cursor:pointer}
+#pv-card-cashback{color:#8b6000;font-size:1.35rem;font-weight:800;margin:8px 0}
+#pv-card-qr{display:flex;justify-content:center;margin:15px auto}
+#pv-card-qr canvas,#pv-card-qr img{width:min(72vw,320px)!important;height:auto!important;image-rendering:pixelated}
+#pv-card-message{font-size:.9rem;margin:10px 0}
+.pv-shops-main{padding-top:16px;padding-bottom:24px}
+.pv-shops-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.pv-shops-heading h1{font-size:1.45rem;margin:0}
+.pv-shops-heading small{font-size:.8rem;color:var(--gold-primary)}
+.pv-shops-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pv-shop-row{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:default}
+.pv-shop-info{min-width:0;flex:1}
+.pv-shop-row .shop-item-title{font-size:.93rem;margin-bottom:3px}
+.pv-shop-row .shop-item-title i{color:var(--gold-primary)}
+.pv-shop-row .shop-item-address{font-size:.8rem;margin-bottom:4px;line-height:1.25}
+.pv-shop-row .shop-item-meta{font-size:.73rem;flex-wrap:wrap;justify-content:flex-start;gap:5px 12px;line-height:1.2}
+.pv-shop-row a{color:var(--gold-light);text-decoration:none}
+.pv-shop-actions{display:flex;gap:5px;flex-shrink:0}
+.pv-shop-actions a{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--border-color);border-radius:8px}
+@media(max-width:768px){.pv-shops-main{padding-top:10px}.pv-shops-list{grid-template-columns:1fr;gap:5px}.pv-shop-row{padding:8px 9px;gap:6px}.pv-shops-heading{margin-bottom:8px}.pv-shop-row .shop-item-title{font-size:.87rem}.pv-shop-actions a{width:32px;height:34px}.pv-shops-page{padding-bottom:90px}}
