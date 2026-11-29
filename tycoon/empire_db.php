@@ -10,13 +10,7 @@ function empire_db(){
  $db=mysqli_init();mysqli_options($db,MYSQLI_OPT_CONNECT_TIMEOUT,4);
  try{mysqli_real_connect($db,defined('GAME_DB_HOST')?GAME_DB_HOST:DB_HOST,defined('GAME_DB_USER')?GAME_DB_USER:DB_USER,defined('GAME_DB_PASS')?GAME_DB_PASS:DB_PASS,'u1677858_game_empire',3306);$db->set_charset('utf8mb4');return $db;}catch(Throwable $e){$db=null;throw $e;}
 }
-function empire_install($db){
- $db->query("CREATE TABLE IF NOT EXISTS empire_config (id TINYINT PRIMARY KEY, config LONGTEXT NOT NULL, revision INT UNSIGNED NOT NULL DEFAULT 1, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
- $db->query("CREATE TABLE IF NOT EXISTS empire_demo_saves (token_hash CHAR(64) CHARACTER SET ascii PRIMARY KEY, state LONGTEXT NOT NULL, revision INT UNSIGNED NOT NULL DEFAULT 1, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
- $db->query("CREATE TABLE IF NOT EXISTS empire_config_audit (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, actor_id INT UNSIGNED NOT NULL, revision INT UNSIGNED NOT NULL, config LONGTEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
- $json=json_encode(empire_defaults(),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);$s=$db->prepare("INSERT IGNORE INTO empire_config(id,config) VALUES(1,?)");$s->bind_param('s',$json);$s->execute();
-}
-function empire_config($db){$r=$db->query("SELECT config,revision FROM empire_config WHERE id=1")->fetch_assoc();if(!$r)throw new RuntimeException('Run setup in the economy admin');$stored=json_decode($r['config'],true,512,JSON_THROW_ON_ERROR);$config=array_replace_recursive(empire_defaults(),$stored);return ['config'=>empire_check($config),'revision'=>(int)$r['revision']];}
+function empire_config($db){$r=$db->query("SELECT config,revision FROM empire_config WHERE id=1")->fetch_assoc();if(!$r)throw new RuntimeException('Import game_empire.sql first');$stored=json_decode($r['config'],true,512,JSON_THROW_ON_ERROR);$config=array_replace_recursive(empire_defaults(),$stored);return ['config'=>empire_check($config),'revision'=>(int)$r['revision']];}
 function empire_admin_id(){
  if(session_status()===PHP_SESSION_NONE)session_start();
  $id=(int)($_SESSION['user']['id']??0);if($id<=0||($_SESSION['user']['role']??'')!=='admin')return 0;
