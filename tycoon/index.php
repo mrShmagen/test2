@@ -21,7 +21,7 @@ if (isset($_GET['manifest'])) {
 <section class="quest glass" id="quest"></section>
 <aside class="panel glass" id="panel" hidden></aside>
 <div class="maptools"><div class="mini glass"><canvas id="mini" width="200" height="200"></canvas><small id="miniLabel">Карта долины</small></div><div class="zoom"><button id="plus" title="Приблизить">+</button><button id="minus" title="Отдалить">−</button><button id="home" title="Главная пивоварня">⌖</button></div></div><div class="status glass" id="status">Перетащите карту · колесо мыши — масштаб</div><div class="toast" id="toast"></div>
-<div class="shade" id="intro"><div class="dialog"><div class="overline">PIVLAND · ГЛАВА I</div><h1>Империя<br>пивоваров</h1><p>Среди забытых деревень и заросших полей сохранилась старая пивоварня. Начните с небольшого участка, исследуйте долину и восстановите её хозяйство.</p><div class="legend"><div>◈ Нажимайте на туман<br>10 монет за клик</div><div>🌾 Выращивайте ячмень<br>и хмель</div><div>⚙ Соединяйте постройки<br>с главной пивоварней</div><div>⌂ Стройте трактиры<br>рядом с городами</div></div><button class="gold" id="begin">Начать развитие</button><button class="secondary" id="reset" hidden>Начать новую игру</button><p class="muted">Автосохранение на этом устройстве · можно играть без регистрации.</p></div></div>
+<div class="shade" id="intro"><div class="dialog"><div class="overline">PIVLAND · ГЛАВА I</div><h1>Империя<br>пивоваров</h1><p>Среди забытых деревень и заросших полей сохранилась старая пивоварня. Начните с небольшого участка, исследуйте долину и восстановите её хозяйство.</p><div class="legend"><div>◈ Нажимайте на туман<br>10 монет за клик</div><div>🌾 Выращивайте ячмень<br>и хмель</div><div>⚙ Соединяйте постройки<br>с главной пивоварней</div><div>⌂ Стройте трактиры<br>рядом с городами</div></div><button class="gold" id="begin">Начать развитие</button><button class="secondary" id="reset" hidden>Новая случайная карта</button><p class="muted">Автосохранение на этом устройстве · можно играть без регистрации.</p></div></div>
 <script>
 (function(){
 'use strict';
@@ -51,7 +51,7 @@ const missions=[
  {title:'Пивная империя',desc:'Исследуйте 150 участков.',target:150,kind:'explore',reward:{cash:2500,wood:250}}
 ];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-let worldSeed=0,lands=[],cities=[],network=null;
+let worldSeed=0,lands=[],cities=[],network=null,economyCache=null;
 function hash(x,y,k=0){let a=Math.imul(x+711,374761393)+Math.imul(y+319,668265263)+Math.imul(k+7,2246822519)+Math.imul(worldSeed,1597334677);a=Math.imul(a^(a>>>13),1274126177);return ((a^(a>>>16))>>>0)/4294967296;}
 function noise(x,y,k){let i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return (hash(i,j,k)*(1-a)+hash(i+1,j,k)*a)*(1-b)+(hash(i,j+1,k)*(1-a)+hash(i+1,j+1,k)*a)*b}
 const id=(x,y)=>y*N+x, xy=i=>[i%N,Math.floor(i/N)];
@@ -78,10 +78,10 @@ function generateWorld(){
  if(Array.isArray(S.cityIds)&&S.cityIds.length){cities=S.cityIds.slice();for(let i of cities)lands[i]='city';return;}
  let first=[id(C+1,C+1),id(C-1,C+1),id(C+1,C-1),id(C-1,C-1)].find(i=>!S.tiles[i]||!S.tiles[i].type);
  if(first===undefined){for(let i of [id(C, C+2),id(C+1,C+2),id(C-1,C+2),id(C+2,C+1)])if(!S.tiles[i]||!S.tiles[i].type){first=i;break;}}
- if(first===undefined)first=id(C+2,C+2);
+ if(first===undefined){for(let radius=2;radius<=24&&first===undefined;radius++)for(let y=C-radius;y<=C+radius&&first===undefined;y++)for(let x=C-radius;x<=C+radius;x++){let i=id(x,y);if(md(i,id(C,C))===radius&&(!S.tiles[i]||!S.tiles[i].type)){first=i;break;}}}
  cities=[first];lands[first]='city';if(!S.tiles[first]&&md(first,id(C,C))<=2)S.tiles[first]=emptyTile();
  const region=16,candidates=[];
- for(let by=0;by<N;by+=region)for(let bx=0;bx<N;bx+=region){let best=-1,bestScore=-1;for(let a=0;a<36;a++){let x=bx+Math.floor(hash(bx+a,by,41)*Math.min(region,N-bx)),y=by+Math.floor(hash(bx,by+a,42)*Math.min(region,N-by)),i=id(x,y),k=lands[i];if(x<2||y<2||x>=N-2||y>=N-2||md(i,id(C,C))<12||S.tiles[i]&&S.tiles[i].type)continue;if(k!=='field'&&k!=='village')continue;let score=hash(x,y,43);if(score>bestScore){bestScore=score;best=i;}}if(best>=0)candidates.push(best);}
+ for(let by=0;by<N;by+=region)for(let bx=0;bx<N;bx+=region){let best=-1,bestScore=-1;for(let a=0;a<36;a++){let x=bx+Math.floor(hash(bx+a,by,41)*Math.min(region,N-bx)),y=by+Math.floor(hash(bx,by+a,42)*Math.min(region,N-by)),i=id(x,y),k=lands[i];if(x<2||y<2||x>=N-2||y>=N-2||md(i,id(C,C))<12||S.tiles[i]&&S.tiles[i].type)continue;if(k!=='field'&&k!=='village')continue;let nearby=0;for(let yy=y-2;yy<=y+2;yy++)for(let xx=x-2;xx<=x+2;xx++){let d=Math.abs(x-xx)+Math.abs(y-yy),v=lands[id(xx,yy)];if(d>0&&d<=2&&(v==='field'||v==='village'))nearby++;}if(nearby<2)continue;let score=hash(x,y,43);if(score>bestScore){bestScore=score;best=i;}}if(best>=0)candidates.push(best);}
  candidates.sort((a,b)=>hash(...xy(a),44)-hash(...xy(b),44));
  for(let i of candidates)if(cities.every(c=>md(c,i)>=12)){cities.push(i);lands[i]='city';}S.cityIds=cities.slice();
 }
@@ -103,13 +103,12 @@ function cityNear(i){return cities.some(c=>S.tiles[c]&&md(c,i)<=2);}
 function allowedBuild(i,k){return defs[k].allowed.includes(lands[i])&&(k!=='tavern'||cityNear(i));}
 function count(k){if(k==='explore')return Object.keys(S.tiles).length;let conn=linked();if(k==='road')return [...conn].filter(i=>S.tiles[i].road&&!S.tiles[i].type&&lands[i]!=='city').length;
  return [...conn].reduce((a,i)=>{let t=S.tiles[i];return a+(t.type===k?(k==='tavern'||k==='lumber'?1:t.level):0)},0);}
+function production(){let conn=linked();if(economyCache&&economyCache.conn===conn)return economyCache;let groups={};Object.keys(defs).forEach(k=>groups[k]=0);let stores=0;for(let i of conn){let t=S.tiles[i];if(!t.type||!defs[t.type])continue;groups[t.type]+=1+(t.level-1)*.68;if(t.type==='store')stores+=t.level;}economyCache={conn,groups,logistics:1+Math.min(.3,stores*.03)};return economyCache;}
 function calc(dt,apply){
  let before={...S.r},r={...S.r};if(dt<=0)dt=10;
  const add=(k,n)=>{r[k]=Math.max(0,r[k]+n)};
  add('cash',1.2*dt);
- let groups={};Object.keys(defs).forEach(k=>groups[k]=0);
- for(let i of linked()){let t=S.tiles[i];if(!t.type||!defs[t.type])continue;let mult=1+(t.level-1)*.68;groups[t.type]+=mult;}
- let logistics=1+Math.min(.3,count('store')*.03);
+ let {groups,logistics}=production();
  for(let k of ['farm','hop','well','dock','lumber','brewery','tavern']){
   let def=defs[k],units=groups[k]*dt*logistics;if(!units)continue;
   if(def.input)for(let a of Object.keys(def.input))units=Math.min(units,r[a]/def.input[a]);
@@ -125,11 +124,11 @@ rate=calc(10,false);
 function notify(t){let el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastId);toastId=setTimeout(()=>el.classList.remove('on'),2600);}
 function actionDone(t){rate=calc(10,false);dirty=true;save();ui();if(t)notify(t)}
 function explore(i){if(!available(i))return;advance();let cost=revealCost(i);if(!can(cost)){notify('Не хватает монет · ожидайте следующего дохода');return;}pay(cost);let done=(S.progress[i]||0)+1;
- if(done<clicksNeeded(i)){S.progress[i]=done;dirty=true;save();hud();return;}
- delete S.progress[i];S.tiles[i]=emptyTile();network=null;miniDirty=true;reveals.set(i,performance.now());actionDone('Участок открыт · '+terrainNames[lands[i]]);
+ if(done<clicksNeeded(i)){S.progress[i]=done;dirty=true;rate=calc(10,false);save();hud();$('status').textContent='Разведка: '+done+' / '+clicksNeeded(i)+' · '+CLICK_COST+' монет за клик';return;}
+ delete S.progress[i];$('status').textContent='Перетащите карту · колесо мыши — масштаб';S.tiles[i]=emptyTile();network=null;miniDirty=true;reveals.set(i,performance.now());actionDone('Участок открыт · '+terrainNames[lands[i]]);
 }
 function build(i,k){advance();let t=S.tiles[i],def=defs[k];if(!t||t.type||!allowedBuild(i,k)||!can(def.cost))return;pay(def.cost);t.type=k;t.level=1;t.road=false;network=null;actionDone(def.name+' · '+(linked().has(i)?'подключено':'нужна дорога к главной пивоварне'));}
-function upgrade(i){advance();let t=S.tiles[i];if(!t||!t.type||t.level>=10)return;let cost=upCost(t);if(!can(cost))return;pay(cost);t.level++;actionDone('Уровень '+t.level+' · производство увеличено');}
+function upgrade(i){advance();let t=S.tiles[i];if(!t||!t.type||t.level>=10)return;let cost=upCost(t);if(!can(cost))return;pay(cost);t.level++;economyCache=null;actionDone('Уровень '+t.level+' · производство увеличено');}
 function upCost(t){let def=defs[t.type];return{cash:Math.round(def.cost.cash*.85*Math.pow(1.63,t.level-1)),wood:Math.ceil(def.cost.wood*.8*t.level)};}
 function roadCost(i){return lands[i]==='water'?{cash:90,wood:20}:{cash:45,wood:8};}
 function road(i){advance();let t=S.tiles[i],cost=roadCost(i);if(!t||t.road||t.type||lands[i]==='city'||!can(cost))return;pay(cost);t.road=true;network=null;actionDone(lands[i]==='water'?'Мост построен':linked().has(i)?'Дорога подключена':'Дорога построена · соедините с основной сетью');}
@@ -226,13 +225,13 @@ $('plus').onclick=()=>scaleAt(1.25);$('minus').onclick=()=>scaleAt(.8);$('home')
 $('full').onclick=()=>{try{if(document.fullscreenElement){document.exitFullscreen();return;}let f=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;if(f){let p=f.call(document.documentElement);if(p&&p.catch)p.catch(()=>notify('На iPhone: Поделиться → На экран Домой.'));}else notify('На iPhone: Поделиться → На экран Домой.');}catch(e){notify('Полноэкранный режим ограничен браузером.');}};
 $('help').onclick=()=>{$('intro').hidden=false;$('begin').textContent='Продолжить';$('reset').hidden=false};
 $('begin').onclick=()=>{if(!S.started){S.started=true;S.tickAt=Date.now();}save();$('intro').hidden=true;notify('Нажимайте на закрытые соседние клетки · 10 монет за клик');};
-$('reset').onclick=()=>{if(confirm('Удалить сохранение этой игры и начать заново?')){S=fresh();S.started=true;generateWorld();selected=null;cx=cy=C+.5;zoom=86;reveals.clear();sprites.clear();fogSprites.clear();miniDirty=true;rate=calc(10,false);save();ui();dirty=true;$('intro').hidden=true;}};
+$('reset').onclick=()=>{if(confirm('Удалить сохранение и сгенерировать новую случайную карту?')){S=fresh();S.started=true;generateWorld();selected=null;cx=cy=C+.5;zoom=86;reveals.clear();sprites.clear();fogSprites.clear();miniDirty=true;rate=calc(10,false);save();ui();dirty=true;$('intro').hidden=true;}};
 if(S.started)$('intro').hidden=true;else $('begin').textContent='Начать развитие';
 window.addEventListener('resize',resize);if(window.ResizeObserver){new ResizeObserver(layoutHeader).observe(document.querySelector('.top'));}
 function saveSettled(){advance();save();}
 window.addEventListener('pagehide',saveSettled);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSettled();else{advance();rate=calc(10,false);hud();dirty=true;}});
 let saveTime=Date.now();function timer(){let now=Date.now(),cycles=advance(now);if(cycles){rate=calc(10,false);hud();dirty=true;if(selected!==null){$('panel').querySelectorAll('button[data-cost]').forEach(b=>b.disabled=!can(JSON.parse(b.dataset.cost)));}save();saveTime=now;}let left=S.started?Math.max(1,Math.min(10,Math.ceil((S.tickAt+TICK-now)/1000))):10;$('cycle').textContent='ДО СБОРА: '+left+' С';if(now-saveTime>15000){save();saveTime=now;}}
-setInterval(timer,250);timer();
+save();setInterval(timer,250);timer();
 
 resize();ui();requestAnimationFrame(tick);
 })();
