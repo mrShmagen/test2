@@ -3056,8 +3056,13 @@ body > footer {
 .stock-shop-price .p-status{font-size:.72rem}
 .stock-in{color:#10b981}
 .stock-out{color:#ef4444}
-html:has(.pv-stock-dialog[open]),
-body:has(.pv-stock-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
+html.pv-stock-scroll-locked { overflow: hidden; overscroll-behavior: none; }
+html.pv-stock-scroll-locked body {
+    position: fixed;
+    inset: var(--pv-stock-page-offset, 0px) 0 auto;
+    width: 100%;
+    overflow: hidden;
+}
 .pv-stock-dialog {
     width: min(560px, calc(100% - 24px));
     max-height: 85vh;
@@ -3066,6 +3071,7 @@ body:has(.pv-stock-dialog[open]) { overflow: hidden; overscroll-behavior: none; 
     padding: 0;
     overflow: auto;
     overscroll-behavior: contain;
+    touch-action: pan-y;
     border: 1px solid var(--border-color);
     border-radius: 14px;
     background: var(--bg-card);

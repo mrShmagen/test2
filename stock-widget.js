@@ -23,6 +23,22 @@
         if (event.target === dialog) dialog.close();
     });
 
+    let pageScrollY = null;
+    function lockPageScroll(scrollY) {
+        if (pageScrollY !== null) return;
+        pageScrollY = scrollY;
+        document.body.style.setProperty('--pv-stock-page-offset', -pageScrollY + 'px');
+        document.documentElement.classList.add('pv-stock-scroll-locked');
+    }
+
+    dialog.addEventListener('close', () => {
+        if (dialog.open || pageScrollY === null) return;
+        document.documentElement.classList.remove('pv-stock-scroll-locked');
+        document.body.style.removeProperty('--pv-stock-page-offset');
+        window.scrollTo({ top: pageScrollY, behavior: 'instant' });
+        pageScrollY = null;
+    });
+
     function fitShopText() {
         if (!dialog.open) return;
         for (const line of results.querySelectorAll('.stock-shop-name, .stock-shop-addr')) {
@@ -87,7 +103,11 @@
     async function openStock(productId, name) {
         productName.textContent = name;
         results.textContent = 'Загрузка наличия…';
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+            const scrollY = window.scrollY;
+            dialog.showModal();
+            lockPageScroll(scrollY);
+        }
         dialog.scrollTop = 0;
 
         const currentRequest = ++requestId;
