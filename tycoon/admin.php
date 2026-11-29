@@ -39,16 +39,11 @@ try{
     mysqli_real_connect($db,DB_HOST,DB_USER,DB_PASS,DB_NAME,3306);$db->set_charset('utf8mb4');
     $admin=one($db,"SELECT id FROM users WHERE id=? AND role='admin'",'i',$actor);
     if(!$admin){http_response_code(403);exit('Нет прав администратора.');}
-    // Separate prefix and tables; never reuse production promo balances.
-    foreach([
-    "CREATE TABLE IF NOT EXISTS tycoon_test_settings (id TINYINT PRIMARY KEY, config TEXT NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    "CREATE TABLE IF NOT EXISTS tycoon_test_wallets (user_id INT UNSIGNED PRIMARY KEY, energy BIGINT UNSIGNED NOT NULL DEFAULT 0, gold BIGINT UNSIGNED NOT NULL DEFAULT 0, beer BIGINT UNSIGNED NOT NULL DEFAULT 0, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    "CREATE TABLE IF NOT EXISTS tycoon_test_offers (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, title VARCHAR(160) NOT NULL, kind VARCHAR(32) NOT NULL, detail VARCHAR(240) NOT NULL DEFAULT '', price BIGINT UNSIGNED NOT NULL, stock INT UNSIGNED NOT NULL, active TINYINT NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    "CREATE TABLE IF NOT EXISTS tycoon_test_ledger (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, user_id INT UNSIGNED NOT NULL, actor_id INT UNSIGNED NOT NULL, action VARCHAR(32) NOT NULL, energy_delta BIGINT NOT NULL DEFAULT 0, gold_delta BIGINT NOT NULL DEFAULT 0, beer_delta BIGINT NOT NULL DEFAULT 0, ref VARCHAR(128) NOT NULL, note VARCHAR(255) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uniq_ref (ref), KEY player_date (user_id,created_at), KEY action_date(action,created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-    ] as $ddl)$db->query($ddl);
-    $init=json_encode($defaults,JSON_UNESCAPED_UNICODE);dbq($db,"INSERT IGNORE INTO tycoon_test_settings(id,config) VALUES(1,?)",'s',$init)->close();
-    $cfg=array_replace($defaults,(array)json_decode(one($db,"SELECT config FROM tycoon_test_settings WHERE id=1")['config'],true));
-}catch(Throwable $ex){error_log('Tycoon test setup: '.$ex->getMessage());http_response_code(500);exit('Не удалось подготовить тестовую БД игры. Проверьте права CREATE TABLE в MySQL и журнал ошибок хостинга. <a href="../admin.php">Назад</a>');}
+    // Legacy test tables are installed manually; do not modify database schema here.
+    $stored=one($db,"SELECT config FROM tycoon_test_settings WHERE id=1");
+    if(!$stored)throw new RuntimeException('Import tycoon_legacy_test.sql first.');
+    $cfg=array_replace($defaults,(array)json_decode($stored['config'],true));
+}catch(Throwable $ex){error_log('Tycoon test setup: '.$ex->getMessage());http_response_code(500);exit('Старый тестовый контур недоступен. Если его таблиц ещё нет, импортируйте tycoon_legacy_test.sql в основную базу сайта. <a href="../admin.php">Назад</a>');}
 if(empty($_SESSION['pv_tycoon_csrf']))$_SESSION['pv_tycoon_csrf']=bin2hex(random_bytes(32));
 $csrf=$_SESSION['pv_tycoon_csrf'];$tab=$_GET['tab']??'overview';if(!in_array($tab,['overview','rules','offers','players','ledger'],true))$tab='overview';
 function quote_rate($cfg){$lo=(int)$cfg['rate_min'];$hi=max($lo,(int)$cfg['rate_max']);return $lo+((int)sprintf('%u',crc32('pivland-test-'.floor(time()/600)))%($hi-$lo+1));}
