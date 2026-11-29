@@ -67,7 +67,7 @@ function pay(cost){Object.keys(cost).forEach(k=>S.r[k]-=cost[k]);}
 function gain(o){Object.keys(o).forEach(k=>S.r[k]+=o[k]);}
 function fmt(n){return Math.floor(n).toLocaleString('ru-RU');}
 function costText(o){return Object.keys(o).filter(k=>o[k]>0).map(k=>icons[k]+' '+fmt(o[k])).join(' · ')||'Бесплатно';}
-function count(k){if(k==='explore')return Object.keys(S.tiles).length;if(k==='road')return Object.values(S.tiles).filter(t=>t.road).length;return Object.values(S.tiles).reduce((a,t)=>a+(t.type===k?t.level:0),0);}
+function count(k){if(k==='explore')return Object.keys(S.tiles).length;if(k==='road'){let ids=Object.keys(S.tiles).map(Number).filter(i=>S.tiles[i].road),seen=new Set(),max=0;for(let i of ids){if(seen.has(i))continue;let stack=[i],size=0;seen.add(i);while(stack.length){let n=stack.pop();size++;for(let j of neighbors(n))if(S.tiles[j]&&S.tiles[j].road&&!seen.has(j)){seen.add(j);stack.push(j)}}max=Math.max(max,size)}return max;}return Object.values(S.tiles).reduce((a,t)=>a+(t.type===k?t.level:0),0);}
 function calc(dt,apply){
  let before={...S.r},r={...S.r};capacity=200+count('store')*180;
  if(dt<=0)dt=1;
@@ -96,7 +96,7 @@ function upgrade(i){let t=S.tiles[i];if(!t||!t.type||t.level>=10)return;let cost
 function upCost(t){let def=defs[t.type];return{cash:Math.round(def.cost.cash*.85*Math.pow(1.63,t.level-1)),wood:Math.ceil(def.cost.wood*.8*t.level)};}
 function road(i){let t=S.tiles[i];if(!t||t.road||lands[i]==='water'||!can({cash:45,wood:8}))return;pay({cash:45,wood:8});t.road=true;actionDone('Дорога построена · +20% к местному производству');}
 function claim(){let q=missions[S.mission];if(!q||count(q.kind)<q.target)return;gain(q.reward);S.mission++;actionDone('Награда получена · '+costText(q.reward));}
-function btn(label,desc,cost,fn,primary=false){let b=document.createElement('button');b.className='action'+(primary?' gold':'');let l=document.createElement('span');l.textContent=label;if(desc){let sm=document.createElement('small');sm.textContent=desc;l.append(sm)}b.append(l);if(cost){let t=document.createElement('span');t.textContent=costText(cost);t.style.fontSize='11px';b.append(t);b.disabled=!can(cost);}b.onclick=fn;return b;}
+function btn(label,desc,cost,fn,primary=false){let b=document.createElement('button');b.className='action'+(primary?' gold':'');let l=document.createElement('span');l.textContent=label;if(desc){let sm=document.createElement('small');sm.textContent=desc;l.append(sm)}b.append(l);if(cost){let t=document.createElement('span');t.textContent=costText(cost);t.style.fontSize='11px';b.append(t);b.disabled=!can(cost);b.dataset.cost=JSON.stringify(cost);}b.onclick=fn;return b;}
 function updatePanel(){let p=$('panel');if(selected===null){p.hidden=true;document.body.classList.remove('panel-open');return;}p.hidden=false;document.body.classList.add('panel-open');let i=selected,t=S.tiles[i],isAvail=available(i),[x,y]=xy(i);p.innerHTML='<div class="head"><div><div class="overline">'+(t?'ВАШИ ВЛАДЕНИЯ':isAvail?'ЭКСПЕДИЦИЯ':'НЕИЗВЕДАННЫЕ ЗЕМЛИ')+'</div><h2>'+ (t?(t.type?defs[t.type].name:terrainNames[lands[i]]):'Туман войны')+'</h2><div class="coords">Участок '+(x+1)+' : '+(y+1)+'</div></div><button class="close" aria-label="Закрыть">×</button></div>';p.querySelector('.close').onclick=()=>{selected=null;dirty=true;updatePanel()};let desc=document.createElement('p');desc.className='muted';p.append(desc);
  if(!t){desc.textContent=isAvail?'Отправьте разведчиков. Что скрывается под туманом, неизвестно.':'Сначала исследуйте один из соседних участков.';if(isAvail)p.append(btn('Исследовать участок','Разведка и находки',revealCost(i),()=>explore(i),true));return;}
  let pic=document.createElement('canvas');pic.width=SIZE;pic.height=SIZE;pic.className='tilepic';let pc=pic.getContext('2d');pc.drawImage(landSprite(i),0,0);drawObjects(pc,i,t,0);p.append(pic);
@@ -127,7 +127,7 @@ function landSprite(i){if(sprites.has(i))return sprites.get(i);let c=canvasTile(
  if(sprites.size>340)sprites.delete(sprites.keys().next().value);sprites.set(i,c);return c;
 }
 function drawObjects(g,i,t,time){let k=t.type;
- if(t.road){let dirs=neighbors(i).filter(n=>S.tiles[n]&&S.tiles[n].road);if(!dirs.length)dirs=[i-1,i+1];for(let n of dirs){let [x,y]=xy(i),[a,b]=xy(n);let tx=64+(a-x)*64,ty=64+(b-y)*64;line(g,64,64,tx,ty,'#74664f',19);line(g,64,64,tx,ty,'#c1aa7d',14);line(g,64,64,tx,ty,'#b7a074',2);}}
+ if(t.road){let dirs=neighbors(i).filter(n=>S.tiles[n]&&S.tiles[n].road);if(!dirs.length)dirs=neighbors(i).filter(n=>xy(n)[1]===xy(i)[1]);for(let n of dirs){let [x,y]=xy(i),[a,b]=xy(n);let tx=64+(a-x)*64,ty=64+(b-y)*64;line(g,64,64,tx,ty,'#74664f',19);line(g,64,64,tx,ty,'#c1aa7d',14);line(g,64,64,tx,ty,'#b7a074',2);}}
  if(!k)return;
  if(k==='farm'||k==='hop'){rect(g,13,16,102,96,k==='farm'?'#9b864e':'#64784a');for(let j=0;j<11;j++){let yy=22+j*8;line(g,17,yy,111,yy,k==='farm'?'#615b3c':'#46573d',3);for(let x=21;x<111;x+=8){let bend=Math.sin(time*1.3+x*.1+j)*1.5;line(g,x,yy,x+bend,yy-6,k==='farm'?'#d9b567':'#9db66b',2);if(k==='hop')ellipse(g,x+bend,yy-4,2.4,2.8,'#b4c485');}}}
  else if(k==='brewery'){rect(g,16,57,99,55,'#a6a18b');building(g,20,43,69,46,'#59645e','#c5b99d',t.level);for(let j=0;j<3;j++){let x=96-j*13;ellipse(g,x+4,102,10,5,'#38463f55');rect(g,x-7,75,14,24,'#888f83');ellipse(g,x,75,7,4,'#d7dace');ellipse(g,x,99,7,3,'#757d73');line(g,x-3,78,x-3,95,'#c6cbbd',2);}rect(g,78,24,9,26,'#786e5c');ellipse(g,82,24,5,2,'#b4b1a0');if(time)for(let j=0;j<3;j++){let f=(time*.24+j*.33)%1;ellipse(g,82+f*10,23-f*20,3+f*5,2+f*4,'rgba(221,226,217,'+(1-f)*.32+')');}}
@@ -159,7 +159,7 @@ function draw(){
  let shade=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.35,w/2,h/2,Math.max(w,h)*.75);shade.addColorStop(0,'#00000000');shade.addColorStop(1,'#0b151b55');ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
  mc.fillStyle='#172522';mc.fillRect(0,0,144,144);for(let k of Object.keys(S.tiles)){let i=+k,[x,y]=xy(i);mc.fillStyle=({field:'#a0a56b',forest:'#5a8657',water:'#5d9fa8',hill:'#a59f91',village:'#bcb17d'})[lands[i]];mc.fillRect(x*3,y*3,3,3);}mc.strokeStyle='#f0d5a5';mc.lineWidth=.8;mc.strokeRect((cx-w/zoom/2)*3,(cy-h/zoom/2)*3,w/zoom*3,h/zoom*3);
 }
-function tick(t){if(dirty||t-lastPaint>100){draw();lastPaint=t;dirty=false;}requestAnimationFrame(tick);}
+function tick(t){if(dirty||t-lastPaint>70){draw();lastPaint=t;dirty=false;}requestAnimationFrame(tick);}
 function focus(i){selected=i;dirty=true;updatePanel();}
 function scaleAt(f,x=w/2,y=h/2){let z=clamp(zoom*f,25,155);cx+=(x-w/2)*(1/zoom-1/z);cy+=(y-h/2)*(1/zoom-1/z);zoom=z;clampCam();dirty=true;}
 map.addEventListener('wheel',e=>{e.preventDefault();scaleAt(Math.exp(-e.deltaY*.0012),e.clientX,e.clientY)},{passive:false});
@@ -183,7 +183,7 @@ $('reset').onclick=()=>{if(confirm('Удалить сохранение этой
 if(S.started)$('intro').hidden=true;else $('begin').textContent='Начать развитие';
 window.addEventListener('resize',resize);window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 let simTime=Date.now(),saveTime=simTime;
-setInterval(()=>{let now=Date.now(),dt=Math.min(4*3600,Math.max(0,(now-simTime)/1000));simTime=now;if(S.started){for(let left=dt;left>0;left-=10)calc(Math.min(left,10),true);rate=calc(1,false);hud();if(selected!==null){let p=$('panel');let scroll=p.scrollTop;updatePanel();p.scrollTop=scroll;}if(now-saveTime>5000){save();saveTime=now;}}},1000);
+setInterval(()=>{let now=Date.now(),dt=Math.min(4*3600,Math.max(0,(now-simTime)/1000));simTime=now;if(S.started){for(let left=dt;left>0;left-=10)calc(Math.min(left,10),true);rate=calc(1,false);hud();if(selected!==null){$('panel').querySelectorAll('button[data-cost]').forEach(b=>b.disabled=!can(JSON.parse(b.dataset.cost)));}if(now-saveTime>5000){save();saveTime=now;}}},1000);
 resize();ui();requestAnimationFrame(tick);
 })();
 </script></body></html>
