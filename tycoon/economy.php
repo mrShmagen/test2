@@ -6,7 +6,7 @@ try{$actor=empire_admin_id();}catch(Throwable $e){$actor=0;}
 if(!$actor){http_response_code(403);exit('Войдите как администратор сайта. <a href="../admin.php">Вход</a>');}
 if(empty($_SESSION['empire_csrf']))$_SESSION['empire_csrf']=bin2hex(random_bytes(32));
 $csrf=$_SESSION['empire_csrf'];$error='';$cfg=empire_defaults();$rev=0;$ok=false;
-try{$db=empire_db();empire_install($db);$data=empire_config($db);$cfg=$data['config'];$rev=$data['revision'];$ok=true;}catch(Throwable $e){error_log('Empire setup: '.$e->getMessage());$error='Нет доступа к базе u1677858_game_empire. Проверьте права пользователя MySQL и настройки подключения.';}
+try{$db=empire_db();$data=empire_config($db);$cfg=$data['config'];$rev=$data['revision'];$ok=true;}catch(Throwable $e){error_log('Empire setup: '.$e->getMessage());$error='База u1677858_game_empire не готова. Проверьте game_db.local.php, права MySQL и импорт game_empire.sql.';}
 function convert_form($v,$base){if(is_array($base)){if(!is_array($v))throw new RuntimeException('Неполная форма');$out=[];foreach($base as $k=>$b){if(!array_key_exists($k,$v))throw new RuntimeException('Нет поля '.$k);$out[$k]=convert_form($v[$k],$b);}return $out;}if(is_bool($base))return $v==='1';return $v;}
 if($_SERVER['REQUEST_METHOD']==='POST'&&$ok){
  try{if(!is_string($_POST['csrf']??null)||!hash_equals($csrf,$_POST['csrf']))throw new RuntimeException('Обновите страницу: неверный токен.');
