@@ -1,5 +1,5 @@
 <?php
-// Public install metadata only; game contents still require the existing session.
+// Public game and home-screen install metadata.
 if (isset($_GET['manifest'])) {
     header('Content-Type: application/manifest+json; charset=utf-8');
     echo json_encode([
@@ -10,24 +10,7 @@ if (isset($_GET['manifest'])) {
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
-if (session_status() === PHP_SESSION_NONE) session_start();
-header('Cache-Control: private, no-store, max-age=0');
-$u = $_SESSION['user'] ?? [];
-if (!(int)($u['id'] ?? 0) || (($u['role'] ?? '') !== 'admin' && (int)($u['id'] ?? 0) !== 3)) {
-    http_response_code(403);
-    // Home-screen web apps on iOS may have their own cookie/session storage.
-    session_write_close();
-    ?>
-    <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-    <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Пивной рейд"><meta name="theme-color" content="#080f1c"><link rel="manifest" href="index.php?manifest=1"><title>Пивляндия — вход в игру</title>
-    <style>*{box-sizing:border-box}body{margin:0;padding:24px;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#344536,#080f1c);font:16px system-ui,Arial,sans-serif;color:#f8e6bf}.login{width:min(360px,100%);background:#19232c;border:1px solid #aa854e;border-radius:20px;padding:24px;box-shadow:0 12px 55px #0007}h1{font-size:25px;margin:0 0 12px}p{line-height:1.5;color:#d4cbb8}label{display:block;margin:14px 0 6px}input,button{width:100%;padding:12px;border-radius:9px;font:inherit;border:1px solid #9a8b70}input{background:#0e1721;color:white}button{margin-top:15px;background:#edbd69;color:#35271b;font-weight:bold}a{color:#edbd69}#error{color:#ffb5a1;min-height:1.5em}</style></head>
-    <body><main class="login"><h1>🍺 Пивной рейд</h1><p>Закрытая тестовая версия. Войдите в свою учётную запись Пивляндии.</p>
-    <form id="login"><label for="loginName">Логин</label><input id="loginName" autocomplete="username" required><label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password" required><button type="submit">Войти в игру</button><p id="error" role="status"></p></form><a href="../index.php">На главную сайта</a></main>
-    <script>document.getElementById('login').addEventListener('submit',async function(e){e.preventDefault();var b=this.querySelector('button'),err=document.getElementById('error');b.disabled=true;err.textContent='';try{var res=await fetch('../index.php?api=auth',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:document.getElementById('loginName').value,password:document.getElementById('password').value})});var d=await res.json();if(d.success&&d.user&&(d.user.role==='admin'||Number(d.user.id)===3)){location.replace('./');return;}err.textContent=d.success?'Тестовая версия недоступна этому аккаунту.':(d.message||'Не удалось войти.');}catch(ex){err.textContent='Ошибка соединения. Попробуйте ещё раз.';}finally{b.disabled=false;}});</script></body></html>
-    <?php
-    exit;
-}
-session_write_close();
+header('Cache-Control: no-store, max-age=0');
 ?>
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Пивляндия — Большой пивной рейд</title><link rel="manifest" href="index.php?manifest=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Пивной рейд"><meta name="theme-color" content="#080f1c">
@@ -63,7 +46,7 @@ body.game-expanded{position:fixed;inset:0;width:100%;height:100%;padding:0}
 .ios-tip.visible{display:block}.ios-tip button{border:0;background:#e6bc76;color:#36291e;border-radius:6px;padding:5px 12px;margin:7px 0 0;font:inherit}
 @media (display-mode:standalone){.ios-tip{display:none!important}}
 </style></head><body>
-<div class="bar"><a href="../cabinet.php">‹ Кабинет</a><span class="brand">PIVLAND · GAME LAB</span><div><button id="sound" aria-label="Звук">♫</button> <button id="pause" aria-label="Пауза">Ⅱ</button> <button id="full" aria-label="Полный экран">⛶</button></div></div>
+<div class="bar"><a href="../index.php">‹ На главную</a><span class="brand">PIVLAND · GAME LAB</span><div><button id="sound" aria-label="Звук">♫</button> <button id="pause" aria-label="Пауза">Ⅱ</button> <button id="full" aria-label="Полный экран">⛶</button></div></div>
 <div class="game" id="game"><canvas width="960" height="540" id="c" tabindex="0" aria-label="Платформер Большой пивной рейд"></canvas>
 <div class="touch"><div id="joyzone" class="joyzone" aria-label="Джойстик движения"><div id="joybase" class="joybase"><div id="joyknob" class="joyknob"></div></div></div><div class="actions"><button data-key="dash" aria-label="Рывок">»</button><button data-key="attack" aria-label="Бросок бутылки">🍾</button><button data-key="jump" aria-label="Прыжок">↑</button></div></div>
 <div class="ingamebar"><button id="insideSound" aria-label="Звук">♫</button><button id="insidePause" aria-label="Пауза">Ⅱ</button><button id="insideFull" aria-label="Выйти из полноэкранного режима">↙</button></div>
