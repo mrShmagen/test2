@@ -773,13 +773,61 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
         input:checked + .slider:before { transform: translateX(24px); }
         .modal-overlay.active { align-items: flex-start !important; overflow-y: auto; padding: 20px 0; }
         .modal-overlay.active .modal-box { margin: auto; max-height: calc(100vh - 40px); overflow-y: auto; }
+        .admin-mobile-bar, .admin-sidebar-close, .admin-nav-backdrop { display: none; }
+        @media (max-width: 1024px) {
+            .admin-layout { grid-template-columns: minmax(0, 1fr); }
+            .admin-main { padding: 12px 16px 24px; min-width: 0; overflow: visible; }
+            .admin-mobile-bar {
+                display: flex;
+                position: sticky;
+                top: 0;
+                z-index: 20;
+                padding: 8px 0;
+                background: var(--bg-surface);
+                margin-bottom: 12px;
+            }
+            .admin-sidebar {
+                display: none;
+                position: fixed;
+                inset: 0 auto 0 0;
+                z-index: 80;
+                width: min(320px, calc(100% - 44px));
+                height: 100%;
+                padding: 16px;
+                overscroll-behavior: contain;
+            }
+            .admin-nav-open .admin-sidebar { display: flex; }
+            .admin-sidebar-close { display: inline-flex; align-self: flex-start; margin-bottom: 16px; }
+            .admin-nav-open .admin-nav-backdrop {
+                display: block;
+                position: fixed;
+                inset: 0;
+                z-index: 79;
+                background: rgba(0, 0, 0, .68);
+            }
+            html.admin-nav-open { overflow: hidden; }
+            .admin-header, .admin-section-actions { flex-wrap: wrap; gap: 12px; }
+            .admin-header { margin-bottom: 16px; padding-bottom: 12px; }
+            .admin-main .data-table-wrapper { max-width: 100%; overflow-x: auto; }
+            .admin-main .switch { flex: 0 0 50px; margin-left: 12px; }
+            .admin-main .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+            .admin-main .stat-card { padding: 10px; gap: 8px; }
+            .admin-main .stat-label { overflow-wrap: anywhere; }
+            .modal-overlay.active .modal-box { max-width: calc(100% - 20px); }
+        }
+        @media (max-width: 600px) {
+            .admin-form-columns { grid-template-columns: minmax(0, 1fr) !important; }
+        }
     </style>
 </head>
 <body>
 <?php include __DIR__.'/background_bubbles.php'; ?>
 
     <div class="admin-layout">
-        <aside class="admin-sidebar">
+        <aside class="admin-sidebar" id="admin-sidebar" aria-label="Разделы админки">
+            <button type="button" class="btn btn-secondary admin-sidebar-close" id="admin-sidebar-close">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i> Закрыть меню
+            </button>
             <div class="neon-logo">
                 <span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span>
                 <div>
@@ -807,7 +855,13 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             </ul>
         </aside>
 
+        <div class="admin-nav-backdrop" id="admin-nav-backdrop" aria-hidden="true"></div>
         <main class="admin-main">
+            <div class="admin-mobile-bar">
+                <button type="button" class="btn btn-secondary" id="admin-sidebar-toggle" aria-controls="admin-sidebar" aria-expanded="false">
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i> Разделы админки
+                </button>
+            </div>
             <div class="admin-header">
                 <div>
                     <h2 style="font-size: 1.6rem; font-weight: 800;">Панель управления магазинами</h2>
@@ -847,7 +901,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 <?php endforeach; ?>
             <?php endif; ?>
             <?php if ($active_tab === 'products'): ?>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div class="admin-section-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h3>Список сортов пива (<?= count($products) ?>)</h3>
                     <button class="btn btn-primary" onclick="openProductModal()"><i class="fa-solid fa-plus"></i> Добавить новый сорт</button>
                 </div>
@@ -882,7 +936,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             <?php endif; ?>
 
             <?php if ($active_tab === 'categories'): ?>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div class="admin-section-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h3>Категории напитков</h3>
                     <button class="btn btn-primary" onclick="openCategoryModal()"><i class="fa-solid fa-plus"></i> Добавить категорию</button>
                 </div>
@@ -918,7 +972,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             <?php endif; ?>
 
             <?php if ($active_tab === 'combos'): ?>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div class="admin-section-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h3>Комбо-наборы со скидкой</h3>
                     <button class="btn btn-primary" onclick="openComboModal()"><i class="fa-solid fa-plus"></i> Добавить комбо-набор</button>
                 </div>
@@ -972,7 +1026,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             <?php endif; ?>
 
             <?php if ($active_tab === 'attributes'): ?>
-				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+				<div class="admin-section-actions" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
 					<h3>Атрибуты товаров</h3>
 					<button class="btn btn-primary" onclick="openAttributeModal()"><i class="fa-solid fa-plus"></i> Добавить атрибут</button>
 				</div>
@@ -1168,7 +1222,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             <?php endif; ?>
 
 <?php if ($active_tab === 'users'): ?>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div class="admin-section-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h3>Пользователи системы (<?= count($users) ?>)</h3>
                     <button class="btn btn-primary" onclick="openUserModal()"><i class="fa-solid fa-plus"></i> Добавить пользователя</button>
                 </div>
@@ -1379,7 +1433,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 					<label class="form-label">Производитель / Пивоварня</label>
 					<input type="text" name="manufacturer" id="prod-manufacturer" class="form-control" placeholder="Например: Крымская пивоварня" />
 				</div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                <div class="admin-form-columns" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
                     <div class="form-group">
                         <label class="form-label">Категория</label>
                         <select name="category_id" id="prod-cat" class="form-control" required>
@@ -1493,7 +1547,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                     <label class="form-label">Состав (пиво + снеки)</label>
                     <textarea name="description" id="cb-desc" class="form-control" rows="2" placeholder="3л лагера + 500г воблы..." required></textarea>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                <div class="admin-form-columns" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
                     <div class="form-group">
                         <label class="form-label">Цена (руб.)</label>
                         <input type="number" name="price" id="cb-price" class="form-control" placeholder="790" required />
@@ -1813,6 +1867,38 @@ document.addEventListener('DOMContentLoaded',function(){
  window.addEventListener('resize',()=>records.forEach(r=>{if(r.open)r.place()}));
  window.addEventListener('scroll',()=>records.forEach(r=>{if(r.open)r.place()}),true);
 });
+</script>
+<script>
+(function () {
+    const mobile = window.matchMedia('(max-width: 1024px)');
+    const root = document.documentElement;
+    const main = document.querySelector('.admin-main');
+    const sidebar = document.getElementById('admin-sidebar');
+    const toggle = document.getElementById('admin-sidebar-toggle');
+    const close = document.getElementById('admin-sidebar-close');
+    const backdrop = document.getElementById('admin-nav-backdrop');
+
+    function setMenu(open, restoreFocus = true) {
+        root.classList.toggle('admin-nav-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        main.inert = open;
+        if (open) close.focus();
+        else if (restoreFocus) toggle.focus();
+    }
+
+    toggle.addEventListener('click', () => setMenu(true));
+    close.addEventListener('click', () => setMenu(false));
+    backdrop.addEventListener('click', () => setMenu(false));
+    sidebar.addEventListener('click', event => {
+        if (mobile.matches && event.target.closest('.admin-nav-item')) setMenu(false);
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') setMenu(false);
+    });
+    mobile.addListener(event => {
+        if (!event.matches) setMenu(false, false);
+    });
+})();
 </script>
 </body>
 </html>
