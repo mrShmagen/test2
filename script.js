@@ -156,6 +156,9 @@ async function handleAuthSubmit(e) {
         if (data.success) {
             state.user = data.user;
             closeModal('auth-modal');
+            const dest = new URLSearchParams(location.search).get('open_cabinet');
+            if(dest==='card'){location.href='index.php?show_card=1';return;}
+            if(dest==='profile'||dest==='loyalty'){location.href='cabinet.php?tab='+dest;return;}
             updateUserUI();
 
             if (data.role === 'admin') {
