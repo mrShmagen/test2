@@ -50,4 +50,14 @@ function empire_check($v){
  foreach($v['rewards'] as $r)if($r['qty']<1||$r['limit']<1||!isset($v['recipes'][$r['recipe']])||$r['recipe']==='training'||!in_array($r['quality'],['normal','great'],true))throw new RuntimeException('Количество и лимит награды должны быть положительными.');
  return $v;
 }
-function empire_boot(){try{$r=empire_config(empire_db());return ['config'=>$r['config'],'database'=>true,'revision'=>$r['revision']];}catch(Throwable $e){return ['config'=>empire_defaults(),'database'=>false,'revision'=>0];}}
+function empire_boot(){try{$r=empire_config(empire_db());return ['config'=>$r['config'],'database'=>true,'revision'=>$r['revision'],'demo'=>empire_demo_load(empire_db(),empire_demo_token(true))];}catch(Throwable $e){return ['config'=>empire_defaults(),'database'=>false,'revision'=>0];}}
+
+// Opaque, HttpOnly browser identity for DEMO snapshots; not customer identity.
+function empire_demo_token($create=false){
+ $token=$_COOKIE['empire_demo']??'';
+ if(is_string($token)&&preg_match('/^[a-f0-9]{64}$/D',$token))return $token;
+ if(!$create)return null;$token=bin2hex(random_bytes(32));
+ setcookie('empire_demo',$token,['expires'=>time()+86400*365,'path'=>rtrim(dirname($_SERVER['SCRIPT_NAME']),'/').'/','secure'=>!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off','httponly'=>true,'samesite'=>'Strict']);
+ return $token;
+}
+function empire_demo_load($db,$token){$hash=hash('sha256',$token);$s=$db->prepare("SELECT state,revision FROM empire_demo_saves WHERE token_hash=?");$s->bind_param('s',$hash);$s->execute();$r=$s->get_result()->fetch_assoc();return ['key'=>substr($hash,0,24),'csrf'=>hash('sha256','save:'.$token),'revision'=>$r?(int)$r['revision']:0,'state'=>$r?json_decode($r['state'],true,512,JSON_THROW_ON_ERROR):null];}
