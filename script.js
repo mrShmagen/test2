@@ -193,13 +193,19 @@ function showUserMenu() {
 /* =========================================================
    5. КАТАЛОГ: ФИЛЬТРАЦИЯ И ПАГИНАЦИЯ (4 → +8 → +8 ...)
    ========================================================= */
+const CATALOG_PAGE_SIZE = 12;
+
+function getCatalogPageSize(defaultSize) {
+    return document.querySelector('.pv-catalog-page') ? CATALOG_PAGE_SIZE : defaultSize;
+}
+
 const INITIAL_VISIBLE = 4;
 const LOAD_STEP = 8;
 let visibleCount = INITIAL_VISIBLE;
 
 function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true) {
     state.currentCategory = catValue;
-    if (resetPagination) visibleCount = INITIAL_VISIBLE;
+    if (resetPagination) visibleCount = getCatalogPageSize(INITIAL_VISIBLE);
 
     const selectedTab = catValue && Array.from(document.querySelectorAll('.category-tab'))
         .find(tab => tab.dataset.category === catValue);
@@ -320,7 +326,7 @@ function selectCategory(catId) {
 }
 
 function loadMoreProducts() {
-    visibleCount += LOAD_STEP;
+    visibleCount += getCatalogPageSize(LOAD_STEP);
     applyCategoryFilter(state.currentCategory, false, false);
 }
 
