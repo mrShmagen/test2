@@ -685,12 +685,20 @@ if (isset($_POST['change_credentials'])) {
 }
 
 // ==================== НАСТРОЙКИ САЙТА ====================
+if (empty($_SESSION['site_settings_csrf'])) $_SESSION['site_settings_csrf'] = bin2hex(random_bytes(32));
 if (isset($_POST['save_site_settings'])) {
+    $token = $_POST['site_settings_csrf'] ?? '';
+    if (!is_string($token) || !hash_equals($_SESSION['site_settings_csrf'], $token)) {
+        http_response_code(403);
+        exit('Обновите страницу настроек и повторите сохранение.');
+    }
     save_setting('cart_enabled', isset($_POST['cart_enabled']) ? '1' : '0');
     save_setting('combos_enabled', isset($_POST['combos_enabled']) ? '1' : '0');
     save_setting('hide_no_photo', isset($_POST['hide_no_photo']) ? '1' : '0');
     save_setting('prices_enabled', isset($_POST['prices_enabled']) ? '1' : '0');
     save_setting('hide_pwa_install', isset($_POST['hide_pwa_install']) ? '1' : '0');
+    save_setting('cabinet_public_enabled', isset($_POST['cabinet_public_enabled']) ? '1' : '0');
+    save_setting('cabinet_user_3_enabled', isset($_POST['cabinet_user_3_enabled']) ? '1' : '0');
     $message = 'Настройки сайта сохранены!';
 }
 
@@ -730,6 +738,8 @@ $combos_enabled = get_setting('combos_enabled', '1') === '1';
 $hide_no_photo = get_setting('hide_no_photo', '0') === '1';
 $prices_enabled = get_setting('prices_enabled', '1') === '1';
 $hide_pwa_install = get_setting('hide_pwa_install', '0') === '1';
+$cabinet_public_enabled = get_setting('cabinet_public_enabled', '1') === '1';
+$cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -1290,6 +1300,19 @@ $hide_pwa_install = get_setting('hide_pwa_install', '0') === '1';
                                 <span class="slider"></span>
                             </label>
                         </div>
+                        <?php foreach ([
+                            'cabinet_public_enabled' => ['Личный кабинет для обычных пользователей', $cabinet_public_enabled],
+                            'cabinet_user_3_enabled' => ['Личный кабинет для пользователя ID 3', $cabinet_user_3_enabled],
+                        ] as $key => [$label, $enabled]): ?>
+                        <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border-color);">
+                            <label class="form-label" for="<?= $key ?>"><?= $label ?></label>
+                            <label class="switch">
+                                <input id="<?= $key ?>" type="checkbox" name="<?= $key ?>" value="1" <?= $enabled ? 'checked' : '' ?> />
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <?php endforeach; ?>
+                        <input type="hidden" name="site_settings_csrf" value="<?= $_SESSION['site_settings_csrf'] ?>">
                         <button type="submit" name="save_site_settings" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 12px;">
                             <i class="fa-solid fa-floppy-disk"></i> Сохранить настройки
                         </button>

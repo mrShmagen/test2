@@ -2,6 +2,7 @@
 if (session_status() === PHP_SESSION_NONE) { session_start(); }
 
 include 'pass.php';
+require_once __DIR__.'/cabinet_access.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 
 function get_db_connection() {
@@ -45,9 +46,18 @@ function logout_user() { unset($_SESSION['user']); session_destroy(); }
 function is_logged_in() { return isset($_SESSION['user']); }
 
 if (isset($_GET['action']) && $_GET['action'] === 'logout') { logout_user(); header('Location: index.php'); exit; }
-if (!is_logged_in()) { header('Location: index.php?open_cabinet='.(($_GET['tab']??'')==='profile'?'profile':'loyalty')); exit; }
+header('Cache-Control: private, no-store');
+$sessionUser = $_SESSION['user'] ?? null;
+if (!is_logged_in() || !(int)($sessionUser['id'] ?? 0)) {
+    header('Location: index.php?open_cabinet='.(($_GET['tab']??'')==='profile'?'profile':'loyalty'));
+    exit;
+}
 
 $db = get_db_connection();
+if (!pv_cabinet_allowed($db, $sessionUser)) {
+    header('Location: index.php');
+    exit;
+}
 $giftColumn = mysqli_query($db, "SHOW COLUMNS FROM loyalty_levels LIKE 'reward_description'");
 if ($giftColumn && mysqli_num_rows($giftColumn) === 0) mysqli_query($db, "ALTER TABLE loyalty_levels ADD COLUMN reward_description VARCHAR(500) NULL DEFAULT NULL");
 $giftProductColumn = mysqli_query($db, "SHOW COLUMNS FROM loyalty_levels LIKE 'gift_product_id'");

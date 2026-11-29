@@ -9,6 +9,11 @@ if(!$uid) mobile_card_reply(401,['status'=>'auth']);
 session_write_close();
 try {
  require_once __DIR__.'/pass.php';
+ require_once __DIR__.'/cabinet_access.php';
+ $storeDb = mysqli_init();
+ if ($storeDb) mysqli_options($storeDb, MYSQLI_OPT_CONNECT_TIMEOUT, 5);
+ if (!$storeDb || !@mysqli_real_connect($storeDb, DB_HOST, DB_USER, DB_PASS, DB_NAME, 3306)) mobile_card_reply(503,['status'=>'error']);
+ if (!pv_cabinet_allowed($storeDb, $_SESSION['user'] ?? null)) mobile_card_reply(403,['status'=>'disabled']);
  require_once __DIR__.'/loyalty_1c.php';
  $card=loyalty1c_card($uid);
  if(!$card) mobile_card_reply(200,['status'=>'unlinked']);

@@ -42,6 +42,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 include 'pass.php';
+require_once __DIR__.'/cabinet_access.php';
 
 $is_catalog_page = ($renderCatalogPage ?? false) === true;
 
@@ -183,7 +184,11 @@ function is_logged_in() {
 }
 
 function get_current_user_data() {
-    return $_SESSION['user'] ?? null;
+    $user = $_SESSION['user'] ?? null;
+    if ($user === null) return null;
+    unset($user['cabinet_password_verified']);
+    $user['cabinet_allowed'] = pv_cabinet_allowed(get_db_connection(), $_SESSION['user']);
+    return $user;
 }
 
 function authenticate_user($login, $password) {
@@ -204,8 +209,9 @@ function authenticate_user($login, $password) {
         mysqli_stmt_close($stmt);
 
         if ($user) {
-            if ($user['role'] === 'admin' && !password_verify($password, $user['password_hash'])) {
-                return ['success' => false, 'message' => 'Неверный пароль администратора'];
+            $requiresPassword = $user['role'] === 'admin' || (int)$user['id'] === 3;
+            if ($requiresPassword && !password_verify($password, $user['password_hash'] ?? '')) {
+                return ['success' => false, 'message' => 'Неверный пароль'];
             }
             $_SESSION['user'] = [
                 'id'    => (int)$user['id'],
@@ -213,7 +219,8 @@ function authenticate_user($login, $password) {
                 'role'  => $user['role'],
                 'name'  => $user['login']
             ];
-            return ['success' => true, 'role' => $user['role'], 'user' => $_SESSION['user']];
+            if ($requiresPassword) $_SESSION['user']['cabinet_password_verified'] = true;
+            return ['success' => true, 'role' => $user['role'], 'user' => get_current_user_data()];
         }
     }
 
@@ -224,7 +231,7 @@ function authenticate_user($login, $password) {
             'role'  => 'user',
             'name'  => $login
         ];
-        return ['success' => true, 'role' => 'user', 'user' => $_SESSION['user']];
+        return ['success' => true, 'role' => 'user', 'user' => get_current_user_data()];
     }
 
     return ['success' => false, 'message' => 'Пользователь не найден'];
@@ -501,9 +508,10 @@ function handle_api_requests() {
                     'role'  => 'user',
                     'name'  => $login
                 ];
+                $_SESSION['user']['cabinet_password_verified'] = true;
                 send_json_response([
                     'success' => true,
-                    'user'    => $_SESSION['user'],
+                    'user'    => get_current_user_data(),
                     'message' => 'Регистрация успешна'
                 ]);
             } else {
@@ -688,7 +696,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         wrap.className = 'user-menu-wrap';
         wrap.innerHTML = '<button type="button" class="btn btn-outline btn-sm user-menu-toggle"><i class="fa-solid fa-user"></i> <span class="user-menu-name">' + pmEsc(user.login || user.name || 'Профиль') + '</span> <i class="fa-solid fa-chevron-down" style="font-size:.7rem;opacity:.7;"></i></button>'
             + '<div class="user-menu-dropdown">'
-            + '<a href="cabinet.php" class="user-menu-item"><i class="fa-solid fa-id-card"></i> Личный кабинет</a>'
+            + (user.cabinet_allowed ? '<a href="cabinet.php" class="user-menu-item"><i class="fa-solid fa-id-card"></i> Личный кабинет</a>' : '')
             + '<a href="javascript:void(0)" class="user-menu-item" onclick="pmLogout();return false;"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>'
             + '</div>';
         btn.parentNode.replaceChild(wrap, btn);
@@ -1501,8 +1509,12 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     state.user = data.user;
                     closeModal('auth-modal');
                     const mobileDest = new URLSearchParams(location.search).get('open_cabinet');
-                    if (mobileDest === 'card') { location.href = 'index.php?show_card=1'; return; }
-                    if (mobileDest === 'profile' || mobileDest === 'loyalty') { location.href = 'cabinet.php?tab='+mobileDest; return; }
+                    if (data.user.cabinet_allowed && mobileDest === 'card') { location.href = 'index.php?show_card=1'; return; }
+                    if (data.user.cabinet_allowed && (mobileDest === 'profile' || mobileDest === 'loyalty' || mobileDest === 'login')) {
+                        location.href = 'cabinet.php?tab=' + (mobileDest === 'profile' ? 'profile' : 'loyalty');
+                        return;
+                    }
+                    if (['card', 'profile', 'loyalty', 'login'].includes(mobileDest)) { location.href = 'index.php'; return; }
                     if (typeof updateUserUI === 'function') updateUserUI();
                     if (typeof showToast === 'function') {
                         showToast(`Добро пожаловать, ${login}!`);
