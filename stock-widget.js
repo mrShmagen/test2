@@ -23,6 +23,25 @@
         if (event.target === dialog) dialog.close();
     });
 
+    function fitShopText() {
+        if (!dialog.open) return;
+        for (const line of results.querySelectorAll('.stock-shop-name, .stock-shop-addr')) {
+            line.style.fontSize = '';
+            line.classList.remove('stock-shop-wrap');
+            if (line.scrollWidth <= line.clientWidth) continue;
+
+            const original = parseFloat(getComputedStyle(line).fontSize);
+            const minimum = Math.min(10, original);
+            for (let size = Math.max(minimum, original - 0.5); ; size = Math.max(minimum, size - 0.5)) {
+                line.style.fontSize = size + 'px';
+                if (line.scrollWidth <= line.clientWidth || size === minimum) break;
+            }
+            if (line.scrollWidth > line.clientWidth) line.classList.add('stock-shop-wrap');
+        }
+    }
+
+    window.addEventListener('resize', fitShopText);
+
     function renderShops(shops) {
         if (!shops.length) {
             results.textContent = 'Список магазинов пуст.';
@@ -44,6 +63,7 @@
             name.className = 'stock-shop-name';
             address.className = 'stock-shop-addr';
             const location = document.createElement('div');
+            location.className = 'stock-shop-location';
             location.append(name, address);
             const info = document.createElement('div');
             info.className = 'stock-shop-price';
@@ -59,6 +79,8 @@
             list.appendChild(item);
         }
         results.replaceChildren(list);
+        fitShopText();
+        document.fonts?.ready.then(fitShopText);
     }
 
     let requestId = 0;
@@ -66,6 +88,7 @@
         productName.textContent = name;
         results.textContent = 'Загрузка наличия…';
         if (!dialog.open) dialog.showModal();
+        dialog.scrollTop = 0;
 
         const currentRequest = ++requestId;
         try {

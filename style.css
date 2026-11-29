@@ -3048,17 +3048,24 @@ body > footer {
 .stock-shop-row:last-child{border-bottom:none}
 .stock-shop-name{font-weight:600;color:var(--gold-light,#fbbf24)}
 .stock-shop-addr{font-size:.78rem;color:var(--text-muted,#888);margin-top:2px}
-.stock-shop-price{text-align:right;white-space:nowrap}
+.stock-shop-location { flex: 1; min-width: 0; }
+.stock-shop-name, .stock-shop-addr { display: block; white-space: nowrap; }
+.stock-shop-location .stock-shop-wrap { white-space: normal; overflow-wrap: anywhere; }
+.stock-shop-price{text-align:right;white-space:nowrap;flex-shrink:0}
 .stock-shop-price .p-val{font-weight:700;color:var(--gold-light,#fbbf24);font-size:1rem}
 .stock-shop-price .p-status{font-size:.72rem}
 .stock-in{color:#10b981}
 .stock-out{color:#ef4444}
+html:has(.pv-stock-dialog[open]),
+body:has(.pv-stock-dialog[open]) { overflow: hidden; overscroll-behavior: none; }
 .pv-stock-dialog {
     width: min(560px, calc(100% - 24px));
     max-height: 85vh;
+    max-height: 85dvh;
     margin: auto;
     padding: 0;
     overflow: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--border-color);
     border-radius: 14px;
     background: var(--bg-card);
