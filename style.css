@@ -3035,3 +3035,43 @@ body > footer {
 @media (prefers-reduced-motion: reduce) {
     .pv-catalog-rail-panel, .pv-catalog-rail-panel button i { transition: none; }
 }
+
+.stock-badge{display:flex;flex-direction:column;align-items:flex-start;margin-top:10px;padding:5px 9px;border-radius:6px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.3);color:#10b981;font-size:.7rem;line-height:1.25;cursor:pointer;width:fit-content;max-width:100%;position:relative;z-index:2}
+.stock-badge:hover{background:rgba(16,185,129,.16);border-color:#10b981}
+.stock-badge .sb-label{color:var(--text-secondary,#aaa);font-size:.68rem}
+.stock-badge .sb-label i{margin-right:4px}
+.stock-badge strong{font-size:.76rem;color:#10b981}
+.stock-badge.stock-empty{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3);cursor:pointer}
+.stock-badge.stock-empty strong{color:#ef4444}
+.stock-modal-box{max-width:560px}
+.stock-shop-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border-color,#2a3344);gap:12px}
+.stock-shop-row:last-child{border-bottom:none}
+.stock-shop-name{font-weight:600;color:var(--gold-light,#fbbf24)}
+.stock-shop-addr{font-size:.78rem;color:var(--text-muted,#888);margin-top:2px}
+.stock-shop-price{text-align:right;white-space:nowrap}
+.stock-shop-price .p-val{font-weight:700;color:var(--gold-light,#fbbf24);font-size:1rem}
+.stock-shop-price .p-status{font-size:.72rem}
+.stock-in{color:#10b981}
+.stock-out{color:#ef4444}
+.pv-stock-dialog {
+    width: min(560px, calc(100% - 24px));
+    max-height: 85vh;
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+}
+.pv-stock-dialog::backdrop { background: #000b; }
+.pv-stock-dialog-body { padding: 16px; }
+.pv-stock-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pv-stock-dialog-header h2 { margin: 0; font-size: 1.15rem; }
+.pv-stock-dialog-header button {
+    min-width: 40px; min-height: 40px; border: 1px solid var(--border-color);
+    border-radius: 8px; background: transparent; color: inherit; font-size: 1.5rem; cursor: pointer;
+}
+.pv-stock-product-name { margin: 0 0 12px; color: var(--text-secondary); }
+.pv-stock-label { font-family: inherit; text-align: left; }
+.pv-stock-results ul { list-style: none; }
