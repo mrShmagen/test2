@@ -8,21 +8,43 @@ $mobileTab=$_GET['tab']??'loyalty';
  <a href="index.php#catalog-section" data-section="catalog"><i class="fa-solid fa-layer-group"></i><span>Каталог</span></a>
  <a href="cabinet.php?tab=loyalty" class="pv-mobile-card" data-section="loyalty"><i class="fa-solid fa-credit-card"></i><span>Моя карта</span></a>
  <a href="shops.php" data-section="shops"><i class="fa-solid fa-location-dot"></i><span>Магазины</span></a>
- <a href="cabinet.php?tab=profile" data-section="profile"><i class="fa-solid fa-user"></i><span>Кабинет</span></a>
+ <div class="pv-cabinet-nav-slot">
+ <?php if($page==='cabinet.php'): ?>
+ <button type="button" class="pv-cabinet-menu-toggle" aria-label="Меню личного кабинета" aria-expanded="false" aria-controls="pv-cabinet-menu"><i class="fa-solid fa-bars"></i></button>
+ <div id="pv-cabinet-menu" class="pv-cabinet-menu" hidden>
+ <a href="cabinet.php?tab=loyalty"><i class="fa-solid fa-chart-line"></i> Покупки и промокоды</a>
+ <a href="cabinet.php?tab=favorites"><i class="fa-solid fa-heart"></i> Избранное</a>
+ <a href="cabinet.php?tab=security"><i class="fa-solid fa-key"></i> Безопасность</a>
+ <?php if(($_SESSION['user']['role']??'')==='admin'): ?><a href="admin.php"><i class="fa-solid fa-user-shield"></i> Админка</a><?php endif; ?>
+ <a href="cabinet.php?tab=profile"><i class="fa-solid fa-id-card"></i> Профиль</a>
+ <a href="cabinet.php?action=logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
+ </div>
+ <?php endif; ?>
+ <a href="cabinet.php?tab=loyalty" data-section="profile"><i class="fa-solid fa-user"></i><span>Кабинет</span></a>
+ </div>
 </nav>
 <div id="pv-card-overlay" class="pv-card-overlay" hidden>
  <section class="pv-card-dialog" role="dialog" aria-modal="true" aria-labelledby="pv-card-title">
  <button type="button" class="pv-card-close" aria-label="Закрыть">&times;</button>
  <h2 id="pv-card-title">Моя карта</h2><p id="pv-card-cashback"></p>
  <div id="pv-card-qr"></div><p id="pv-card-message" role="status"></p>
- <a id="pv-card-link" class="btn btn-primary" href="cabinet.php?tab=loyalty" hidden>Привязать карту</a>
+ <a id="pv-card-link" class="btn btn-primary" href="cabinet.php?tab=loyalty#cabinet-card" hidden>Привязать карту</a>
  </section>
 </div>
 <script>
 (function(){
  var page=<?= json_encode($page) ?>, tab=<?= json_encode(is_string($mobileTab)?$mobileTab:'loyalty',JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
- function mark(){var active=page==='cabinet.php'?(tab==='loyalty'?'loyalty':'profile'):page==='shops.php'?'shops':page==='product.php'?'catalog':location.hash==='#catalog-section'?'catalog':location.hash==='#shops-section'?'shops':'home';document.querySelectorAll('.pv-mobile-nav a').forEach(function(a){a.classList.toggle('active',a.dataset.section===active);});}
+ function mark(){var active=page==='cabinet.php'?'profile':page==='shops.php'?'shops':page==='product.php'?'catalog':location.hash==='#catalog-section'?'catalog':location.hash==='#shops-section'?'shops':'home';document.querySelectorAll('.pv-mobile-nav a[data-section]').forEach(function(a){a.classList.toggle('active',a.dataset.section===active);});}
  mark();window.addEventListener('hashchange',mark);
+ var menuToggle=document.querySelector('.pv-cabinet-menu-toggle'),menu=document.getElementById('pv-cabinet-menu');
+ if(menuToggle&&menu){
+ function closeMenu(){menu.hidden=true;menuToggle.setAttribute('aria-expanded','false');}
+ menuToggle.addEventListener('click',function(e){e.stopPropagation();menu.hidden=!menu.hidden;menuToggle.setAttribute('aria-expanded',String(!menu.hidden));});
+ document.addEventListener('click',function(e){if(!menu.contains(e.target)&&!menuToggle.contains(e.target))closeMenu();});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu();});
+ menu.querySelectorAll('a').forEach(function(a){var t=new URL(a.href).searchParams.get('tab');if(t===tab)a.classList.add('current');});
+ }
+
  var trigger=document.querySelector('.pv-mobile-card'),overlay=document.getElementById('pv-card-overlay'),qr=document.getElementById('pv-card-qr'),msg=document.getElementById('pv-card-message'),cash=document.getElementById('pv-card-cashback'),link=document.getElementById('pv-card-link'),seq=0,previousOverflow='';
  function closeCard(){seq++;overlay.hidden=true;qr.textContent='';document.body.style.overflow=previousOverflow;trigger.focus();}
  function loadQR(){return new Promise(function(resolve,reject){if(window.QRCode){resolve();return;}var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}
