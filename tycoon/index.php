@@ -124,7 +124,7 @@ function distance(i){return md(i,id(C,C));}
 function clicksNeeded(i){let d=distance(i);return Math.max(1,E.clickCountBase+Math.floor(d*E.clickCountDistance)+Math.floor(d/E.clickStep)*E.clickStepExtra);}
 function revealCost(i){return {cash:CLICK_COST+E.clickDistance*Math.max(0,distance(i)-2),energy:E.clickEnergy};}
 function can(cost){return Object.keys(cost).every(k=>balance(k)+1e-8>=cost[k]);}
-function pay(cost){Object.keys(cost).forEach(k=>{if(k==='energy')S.demoEnergy-=cost[k];else if(k==='gold')S.demoGold-=cost[k];else if(k.includes(':')){let [r,q]=k.split(':');S.special[r][q]-=cost[k];}else S.r[k]-=cost[k];});}
+function pay(cost){Object.keys(cost).forEach(k=>{if(!cost[k])return;if(k==='energy')S.demoEnergy-=cost[k];else if(k==='gold')S.demoGold-=cost[k];else if(k.includes(':')){let [r,q]=k.split(':');S.special[r][q]-=cost[k];}else S.r[k]-=cost[k];});}
 function gain(o){Object.keys(o).forEach(k=>{if(k==='gold')S.demoGold+=o[k];else if(k==='energy')S.demoEnergy+=o[k];else S.r[k]+=o[k];});}
 function fmt(n){return Math.floor(n).toLocaleString('ru-RU');}
 function compact(n){if(Math.abs(n)<100000)return fmt(n);let m=Math.abs(n)>=1e9?1e9:Math.abs(n)>=1e6?1e6:1e3;return (n/m).toFixed(1)+(m===1e9?' млрд':m===1e6?' млн':' тыс');}
