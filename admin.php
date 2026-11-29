@@ -843,7 +843,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 <li><a href="?tab=combos" class="admin-nav-item <?= $active_tab === 'combos' ? 'active' : '' ?>"><i class="fa-solid fa-fire"></i> Комбо-наборы</a></li>
                 <li><a href="?tab=shops" class="admin-nav-item <?= $active_tab === 'shops' ? 'active' : '' ?>"><i class="fa-solid fa-shop"></i> Магазины (7 точек)</a></li>
                 <li><a href="?tab=loyalty" class="admin-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-award"></i> Программа лояльности</a></li>
-                <li><a href="tycoon/admin.php" class="admin-nav-item"><i class="fa-solid fa-gamepad"></i> Империя пивоваров · тест</a></li>
+                <li><a href="tycoon/economy.php" class="admin-nav-item"><i class="fa-solid fa-gamepad"></i> Империя пивоваров</a></li>
                 <li><a href="?tab=profile_requests" class="admin-nav-item <?= $active_tab==='profile_requests'?'active':'' ?>"><i class="fa-solid fa-bell"></i> Изменения профиля <?php if($profile_pending): ?><strong style="background:#dc2626;color:white;border-radius:20px;padding:2px 8px"><?= $profile_pending ?></strong><?php endif; ?></a></li>
                 <li><a href="?tab=users" class="admin-nav-item <?= $active_tab === 'users' ? 'active' : '' ?>"><i class="fa-solid fa-users"></i> Пользователи</a></li>
 				<li><a href="?tab=visits" class="admin-nav-item <?= $active_tab === 'visits' ? 'active' : '' ?>">
