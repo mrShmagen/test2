@@ -27,17 +27,17 @@ function empire_admin_id(){
 // Strict shape validation for balance values. Strings are escaped at rendering and cannot be scripts.
 function empire_validate($v,$base,$path=''){
  if(is_array($base)){
-  if(!is_array($v)||array_keys($v)!==array_keys($base))throw new RuntimeException('Неверные поля: '.$path);
+  if(!is_array($v)||count($v)!==count($base)||array_diff_key($v,$base)||array_diff_key($base,$v))throw new RuntimeException('Неверные поля: '.$path);
   foreach($base as $k=>$b)$v[$k]=empire_validate($v[$k],$b,$path.'/'.$k);return $v;
  }
  if(is_bool($base)){if(!is_bool($v))throw new RuntimeException('Ожидается true/false: '.$path);return $v;}
  if(is_int($base)||is_float($base)){
   if(!is_numeric($v)||!is_finite((float)$v)||(float)$v<0||(float)$v>1000000000)throw new RuntimeException('Недопустимое число: '.$path);
-  if(is_int($base)&&floor((float)$v)!=(float)$v)throw new RuntimeException('Ожидается целое: '.$path);return is_int($base)?(int)$v:(float)$v;
+  if(is_int($base)&&!preg_match('~/(input|out)/~',$path)&&floor((float)$v)!=(float)$v)throw new RuntimeException('Ожидается целое: '.$path);return is_int($base)&&!preg_match('~/(input|out)/~',$path)?(int)$v:(float)$v;
  }
- if(!is_string($v)||strlen($v)>1000)throw new RuntimeException('Недопустимый текст: '.$path);
+ if(!is_string($v)||strlen($v)>1000||preg_match('/[<>&]/u',$v))throw new RuntimeException('Недопустимый текст: '.$path);
  if(preg_match('~/(roof|wall)$~',$path)&&!preg_match('/^#[0-9a-fA-F]{6}$/D',$v))throw new RuntimeException('Цвет: #RRGGBB');
- if(preg_match('~/allowed/|/kind$|/tier$|/recipe$|/quality$|/id$~',$path)&&$v!==$base)throw new RuntimeException('Системное поле: '.$path);
+ if(preg_match('~/allowed/|/kind$|/tier$|/id$~',$path)&&$v!==$base)throw new RuntimeException('Системное поле: '.$path);
  return $v;
 }
 function empire_check($v){
@@ -47,7 +47,7 @@ function empire_check($v){
  foreach($v['market'] as $a)if($a['lot']<1||$a['price']<1)throw new RuntimeException('Лот и цена должны быть положительными.');
  foreach($v['recipes'] as $k=>$r)if($r['seconds']<1||$r['seconds']>86400||($k!=='training'&&($r['price']<1||$r['yield']<1||$r['value']<1)))throw new RuntimeException('Проверьте рецепт '.$k);
  foreach(['forest','hill','village'] as $k)if($e[$k.'LootMin']>$e[$k.'LootMax'])throw new RuntimeException('Минимум добычи превышает максимум.');
- foreach($v['rewards'] as $r)if($r['qty']<1||$r['limit']<1)throw new RuntimeException('Количество и лимит награды должны быть положительными.');
+ foreach($v['rewards'] as $r)if($r['qty']<1||$r['limit']<1||!isset($v['recipes'][$r['recipe']])||$r['recipe']==='training'||!in_array($r['quality'],['normal','great'],true))throw new RuntimeException('Количество и лимит награды должны быть положительными.');
  return $v;
 }
 function empire_boot(){try{$r=empire_config(empire_db());return ['config'=>$r['config'],'database'=>true,'revision'=>$r['revision']];}catch(Throwable $e){return ['config'=>empire_defaults(),'database'=>false,'revision'=>0];}}
