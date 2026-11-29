@@ -1,0 +1,447 @@
+{
+  "buildings": {
+    "farm": {
+      "name": "Ячменное поле",
+      "desc": "Даёт зерно для варки.",
+      "cost": {
+        "cash": 85,
+        "wood": 12
+      },
+      "allowed": [
+        "grain"
+      ],
+      "out": {
+        "grain": 1.4
+      }
+    },
+    "hop": {
+      "name": "Хмельник",
+      "desc": "Выращивает ароматный хмель.",
+      "cost": {
+        "cash": 95,
+        "wood": 15
+      },
+      "allowed": [
+        "hop"
+      ],
+      "out": {
+        "hop": 0.75
+      }
+    },
+    "well": {
+      "name": "Колодец",
+      "desc": "Снабжает пивоварни чистой водой.",
+      "cost": {
+        "cash": 90,
+        "wood": 12
+      },
+      "allowed": [
+        "spring"
+      ],
+      "out": {
+        "water": 2.4
+      }
+    },
+    "brewery": {
+      "name": "Пивоварня",
+      "desc": "Перерабатывает ячмень, хмель и воду в пиво.",
+      "cost": {
+        "cash": 260,
+        "wood": 38
+      },
+      "allowed": [
+        "field",
+        "village"
+      ],
+      "out": {
+        "beer": 1.2
+      },
+      "input": {
+        "grain": 1,
+        "hop": 0.45,
+        "water": 1.6
+      }
+    },
+    "tavern": {
+      "name": "Трактир",
+      "desc": "Продаёт пиво жителям ближайшего открытого города.",
+      "cost": {
+        "cash": 180,
+        "wood": 24
+      },
+      "allowed": [
+        "field",
+        "village"
+      ],
+      "out": {
+        "cash": 8
+      },
+      "input": {
+        "beer": 0.8
+      }
+    },
+    "lumber": {
+      "name": "Лесопилка",
+      "desc": "Заготавливает строительные материалы.",
+      "cost": {
+        "cash": 125,
+        "wood": 8
+      },
+      "allowed": [
+        "forest"
+      ],
+      "out": {
+        "wood": 0.8
+      }
+    },
+    "dock": {
+      "name": "Речная станция",
+      "desc": "Забирает воду из реки.",
+      "cost": {
+        "cash": 130,
+        "wood": 18
+      },
+      "allowed": [
+        "water"
+      ],
+      "out": {
+        "water": 4
+      }
+    },
+    "store": {
+      "name": "Склад",
+      "desc": "Улучшает логистику: +3% к производству за уровень подключённого склада (до +30%).",
+      "cost": {
+        "cash": 145,
+        "wood": 22
+      },
+      "allowed": [
+        "field",
+        "village",
+        "hill"
+      ],
+      "out": {}
+    }
+  },
+  "missions": [
+    {
+      "title": "Первые шаги",
+      "desc": "Откройте ещё 3 участка долины.",
+      "target": 12,
+      "kind": "explore",
+      "reward": {
+        "cash": 150,
+        "wood": 25
+      }
+    },
+    {
+      "title": "Собственная лесопилка",
+      "desc": "Постройте и подключите лесопилку в лесном массиве.",
+      "target": 1,
+      "kind": "lumber",
+      "reward": {
+        "cash": 220,
+        "wood": 35
+      }
+    },
+    {
+      "title": "Пивная дорога",
+      "desc": "Подключите 4 дорожные клетки к главной пивоварне.",
+      "target": 4,
+      "kind": "road",
+      "reward": {
+        "cash": 250,
+        "wood": 35
+      }
+    },
+    {
+      "title": "Новые трактиры",
+      "desc": "Подключите 2 трактира рядом с открытыми городами.",
+      "target": 2,
+      "kind": "tavern",
+      "reward": {
+        "cash": 350,
+        "wood": 50
+      }
+    },
+    {
+      "title": "Расширение производства",
+      "desc": "Доведите суммарный уровень пивоварен до 4.",
+      "target": 4,
+      "kind": "brewery",
+      "reward": {
+        "cash": 500,
+        "wood": 75
+      }
+    },
+    {
+      "title": "Хозяин долины",
+      "desc": "Исследуйте 50 участков.",
+      "target": 50,
+      "kind": "explore",
+      "reward": {
+        "cash": 1200,
+        "wood": 150
+      }
+    },
+    {
+      "title": "Пивная империя",
+      "desc": "Исследуйте 150 участков.",
+      "target": 150,
+      "kind": "explore",
+      "reward": {
+        "cash": 2500,
+        "wood": 250
+      }
+    }
+  ],
+  "recipes": {
+    "training": {
+      "name": "Учебный заказ",
+      "icon": "📜",
+      "tier": "common",
+      "price": 0,
+      "skill": 0,
+      "seconds": 10,
+      "xp": 3,
+      "input": {
+        "grain": 4,
+        "water": 5
+      },
+      "yield": 0,
+      "desc": "Рабочий заказ гильдии. Расходует сырьё, повышает мастерство без товарного результата."
+    },
+    "lager": {
+      "name": "Золотой лагер",
+      "icon": "🍺",
+      "tier": "common",
+      "price": 12,
+      "skill": 0,
+      "seconds": 20,
+      "xp": 4,
+      "input": {
+        "grain": 8,
+        "hop": 3,
+        "water": 12
+      },
+      "yield": 3,
+      "value": 2,
+      "desc": "Первый авторский сорт."
+    },
+    "amber": {
+      "name": "Янтарный эль",
+      "icon": "🍺",
+      "tier": "rare",
+      "price": 35,
+      "skill": 10,
+      "seconds": 35,
+      "xp": 6,
+      "input": {
+        "grain": 14,
+        "hop": 6,
+        "water": 18
+      },
+      "yield": 4,
+      "value": 4,
+      "desc": "Редкий янтарный сорт."
+    },
+    "stout": {
+      "name": "Чёрный бархат",
+      "icon": "🍺",
+      "tier": "epic",
+      "price": 80,
+      "skill": 25,
+      "seconds": 55,
+      "xp": 9,
+      "input": {
+        "grain": 22,
+        "hop": 9,
+        "water": 25
+      },
+      "yield": 4,
+      "value": 7,
+      "desc": "Редкий тёмный сорт."
+    },
+    "imperial": {
+      "name": "Имперский резерв",
+      "icon": "🏆",
+      "tier": "legendary",
+      "price": 180,
+      "skill": 50,
+      "seconds": 90,
+      "xp": 15,
+      "input": {
+        "grain": 38,
+        "hop": 18,
+        "water": 40
+      },
+      "yield": 5,
+      "value": 12,
+      "desc": "Легендарный рецепт для опытных пивоваров."
+    }
+  },
+  "market": {
+    "energy": {
+      "lot": 10,
+      "price": 3
+    },
+    "cash": {
+      "lot": 10,
+      "price": 1
+    },
+    "grain": {
+      "lot": 10,
+      "price": 1
+    },
+    "hop": {
+      "lot": 10,
+      "price": 2
+    },
+    "water": {
+      "lot": 10,
+      "price": 1
+    },
+    "wood": {
+      "lot": 10,
+      "price": 2
+    }
+  },
+  "start": {
+    "cash": 420,
+    "grain": 55,
+    "hop": 35,
+    "water": 70,
+    "beer": 28,
+    "wood": 65,
+    "energy": 100,
+    "gold": 0
+  },
+  "economy": {
+    "tickSeconds": 10,
+    "offlineHours": 4,
+    "baseCashPerSecond": 1.2,
+    "levelProduction": 0.68,
+    "storageBonus": 0.03,
+    "storageCap": 0.3,
+    "upgradeCashBase": 1.35,
+    "upgradeCashFactor": 2,
+    "upgradeWoodBase": 1.25,
+    "upgradeWoodFactor": 1.65,
+    "maxLevel": 10,
+    "clickBase": 10,
+    "clickDistance": 2,
+    "clickEnergy": 1,
+    "clickCountBase": 2,
+    "clickCountDistance": 0.85,
+    "clickStep": 10,
+    "clickStepExtra": 2,
+    "roadCash": 45,
+    "roadWood": 8,
+    "bridgeCash": 90,
+    "bridgeWood": 20,
+    "cityRadius": 2,
+    "resourceSpacing": 3,
+    "citySpacing": 20,
+    "cityRegion": 24,
+    "marketMin": 1,
+    "marketMax": 3,
+    "marketMinutes": 10,
+    "beerLot": 10,
+    "queueLimit": 5,
+    "batchLimit": 100,
+    "skillScale": 2,
+    "skillMax": 100,
+    "critBase": 12,
+    "critFactor": 0.6,
+    "critMax": 45,
+    "successBase": 85,
+    "successFactor": 0.8,
+    "forestLootMin": 12,
+    "forestLootMax": 24,
+    "hillLootMin": 4,
+    "hillLootMax": 10,
+    "villageLootMin": 15,
+    "villageLootMax": 25
+  },
+  "terraform": {
+    "hill": {
+      "cash": 500,
+      "wood": 30
+    },
+    "grain": {
+      "gold": 20
+    },
+    "hop": {
+      "gold": 35
+    }
+  },
+  "breweryLevels": [
+    {
+      "cash": 5000
+    },
+    {
+      "gold": 150
+    },
+    {
+      "gold": 300,
+      "lager:normal": 20
+    },
+    {
+      "gold": 600,
+      "amber:normal": 20
+    },
+    {
+      "gold": 1200,
+      "amber:great": 15
+    },
+    {
+      "gold": 2400,
+      "stout:normal": 30
+    },
+    {
+      "gold": 4800,
+      "stout:great": 20
+    },
+    {
+      "gold": 9600,
+      "imperial:normal": 30
+    },
+    {
+      "gold": 19200,
+      "imperial:great": 30
+    }
+  ],
+  "skins": [
+    {
+      "name": "Классическая",
+      "roof": "#59645e",
+      "wall": "#c5b99d"
+    },
+    {
+      "name": "Баварская",
+      "roof": "#92583d",
+      "wall": "#e3d3ae"
+    },
+    {
+      "name": "Медная",
+      "roof": "#98704b",
+      "wall": "#b8b2a1"
+    },
+    {
+      "name": "Имперская",
+      "roof": "#4a586e",
+      "wall": "#ded4b5"
+    }
+  ],
+  "rewards": [
+    {
+      "id": "sample1",
+      "name": "Тестовый купон",
+      "recipe": "lager",
+      "quality": "normal",
+      "qty": 20,
+      "limit": 1,
+      "enabled": false
+    }
+  ]
+}
