@@ -22,11 +22,11 @@ session_write_close();
 .touch .actions button{width:63px;height:63px;font-size:26px;box-shadow:0 4px 12px #0004,inset 0 0 12px #fff3;background:#30282278;color:#fff4d3}
 .touch .actions button[data-key=jump]{width:83px;height:83px;font-size:37px;transform:translateY(-13px)}
 .touch .actions button[data-key=dash]{width:48px;height:48px;font-size:22px}
-.game.expanded,.game:fullscreen,.game:-webkit-full-screen{position:fixed;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none;max-height:none;aspect-ratio:auto;border:0;border-radius:0;z-index:9999;display:block;margin:0}
-.game.expanded canvas,.game:fullscreen canvas,.game:-webkit-full-screen canvas{width:100%;height:100%;object-fit:fill}
+.game.expanded{position:fixed;inset:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none;max-height:none;aspect-ratio:auto;border:0;border-radius:0;z-index:9999;display:block;margin:0}
+.game.expanded canvas{width:100%;height:100%;object-fit:fill}
 body.game-expanded{overflow:hidden;padding:0}
 .ingamebar{display:none;position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:4;gap:6px;left:auto}
-.game.expanded .ingamebar,.game:fullscreen .ingamebar,.game:-webkit-full-screen .ingamebar{display:flex}
+.game.expanded .ingamebar{display:flex}
 .ingamebar button{border:1px solid #fff7;border-radius:8px;color:#fff4df;background:#251f23ab;padding:8px 11px;font-size:17px;cursor:pointer}
 @media(any-pointer:coarse),(max-width:760px){.touch{display:flex}.ingamebar{bottom:auto;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}.game:not(.expanded) .joybase{width:76px;height:76px;bottom:8px;left:10px}.game:not(.expanded) .joyknob{width:34px;height:34px}.game:not(.expanded) .touch .actions{bottom:8px;right:9px;gap:6px}.game:not(.expanded) .touch .actions button{width:43px;height:43px;font-size:20px}.game:not(.expanded) .touch .actions button[data-key=jump]{width:54px;height:54px;font-size:27px;transform:none}.game:not(.expanded) .touch .actions button[data-key=dash]{width:36px;height:36px;font-size:16px}}
 @media(max-height:350px){.game.expanded .joybase{width:90px;height:90px}.game.expanded .touch .actions button{width:49px;height:49px}.game.expanded .touch .actions button[data-key=jump]{width:65px;height:65px}.game.expanded .touch .actions button[data-key=dash]{width:39px;height:39px}}
@@ -206,12 +206,12 @@ function monster(e,big){if(e.hp<=0)return;if(e.x<camera-140||e.x>camera+W+140)re
 function gate(){var x=5730,y=455;house(x-112,y,220,161,true);glow(x,y-34,80,boss.dead?'#fce19b99':'#e0b26522');fillRound(x-23,y-64,46,64,5,boss.dead?'#f5cc7e':'#654631');if(boss.dead){text('ОТКРЫТО',x,y-75,14,'#fff1b6','center');}else{text('ЗАКРЫТО',x,y-75,14,'#fff1b6','center');}}
 
 function hud(){
- var narrow=W<620, top=13, hudW=narrow?164:218;
+ var narrow=W<620, top=13, hudW=narrow?174:218;
  fillRound(12,top,hudW,61,12,'#3a3028d9');for(var i=0;i<5;i++){var x=27+i*22,y=35;g.save();g.translate(x,y);g.beginPath();g.moveTo(0,6);g.bezierCurveTo(-15,-4,-6,-15,0,-8);g.bezierCurveTo(6,-15,15,-4,0,6);g.fillStyle=i<p.hp?'#f58979':'#66534c';g.fill();g.restore();}
  mug(narrow?139:148,35,.65);text(''+score,narrow?158:169,41,narrow?14:18,'#ffecbc');
  text('РЫВОК',24,64,10,'#f2dfbe');fillRound(72,55,hudW-80,7,3,'#78654c');if(p.dc<.9)fillRound(72,55,(hudW-80)*(1-p.dc/.9),7,3,'#f6c875');
  var progressY=narrow?85:15, bw=Math.min(210,W-24);fillRound(W/2-bw/2,progressY,bw,28,9,'#3a3028c9');text('ДОРОГА В ТРАКТИР',W/2,progressY+18,11,'#fff1cc','center');fillRound(W/2-bw*.43,progressY+33,bw*.86,4,2,'#624f3c66');if(p.x>0)fillRound(W/2-bw*.43,progressY+33,bw*.86*p.x/world,4,2,'#e9b449');
- if(!narrow)text(Math.floor(elapsed/60)+':'+('0'+Math.floor(elapsed%60)).slice(-2),W-24,36,18,'#46382d','right');
+ if(!narrow&&!stage.classList.contains('expanded'))text(Math.floor(elapsed/60)+':'+('0'+Math.floor(elapsed%60)).slice(-2),W-24,36,18,'#46382d','right');
  if(boss.active&&!boss.dead){var bb=Math.min(350,W-24), by=narrow?133:79;fillRound(W/2-bb/2,by,bb,43,11,'#4b3027e0');text('СЕРДИТЫЙ ТРАКТИРЩИК',W/2,by+17,11,'#ffdfb5','center');fillRound(W/2-bb/2+14,by+25,bb-28,7,3,'#785346');if(boss.hp>0)fillRound(W/2-bb/2+14,by+25,(bb-28)*boss.hp/boss.max,7,3,'#ef8b60');}
  if(bannerTime>0){var bWidth=Math.min(W-24,560), yy=narrow?191:141;g.save();g.globalAlpha=Math.min(1,bannerTime*2);fillRound(W/2-bWidth/2,yy,bWidth,35,9,'#49392cc9');g.font='600 13px system-ui,Arial';g.fillStyle='#fff0bf';g.textAlign='center';g.fillText(banner,W/2,yy+22,bWidth-12);g.restore();}
 }
@@ -233,14 +233,14 @@ window.addEventListener('keyup',function(e){var k=mapping[e.code];if(k)keys[k]=f
 document.querySelectorAll('[data-key]').forEach(function(b){var k=b.dataset.key;function up(e){touches[k]=false;b.classList.remove('held');}b.addEventListener('pointerdown',function(e){e.preventDefault();if(state!=='play')return;b.setPointerCapture(e.pointerId);if(!touches[k])pressed[k]=true;touches[k]=true;b.classList.add('held');});b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);});
 window.addEventListener('blur',function(){keys={};pressed={};touches={};clearJoy();document.querySelectorAll('.held').forEach(function(b){b.classList.remove('held')});if(state==='play')pause();});
 document.addEventListener('visibilitychange',function(){if(document.hidden&&state==='play')pause();});
-play.addEventListener('click',start);document.getElementById('pause').addEventListener('click',pause);
+play.addEventListener('click',function(){var first=state==='menu';start();if(first&&window.matchMedia&&window.matchMedia('(any-pointer:coarse)').matches&&!stage.classList.contains('expanded'))toggleFull();});document.getElementById('pause').addEventListener('click',pause);
 document.getElementById('sound').addEventListener('click',function(){muted=!muted;this.textContent=muted?'♪×':'♫';if(!muted)sound('check')});
 var zone=document.getElementById('joyzone'),base=document.getElementById('joybase'),knob=document.getElementById('joyknob'),joyX=0,joyY=0;
 function clearJoy(){joy=0;joyPointer=null;base.style.left='';base.style.bottom='';base.style.top='';knob.style.transform='translate(-50%,-50%)';}
 function joyMove(e){if(e.pointerId!==joyPointer)return;var dx=e.clientX-joyX,dy=e.clientY-joyY,r=base.offsetWidth*.32,mag=Math.sqrt(dx*dx+dy*dy),ratio=mag>r?r/mag:1;joy=clamp(dx/r,-1,1);knob.style.transform='translate(calc(-50% + '+dx*ratio+'px),calc(-50% + '+dy*ratio+'px))';}
 zone.addEventListener('pointerdown',function(e){if(state!=='play'||joyPointer!==null)return;e.preventDefault();joyPointer=e.pointerId;zone.setPointerCapture(e.pointerId);var r=zone.getBoundingClientRect(),bw=base.offsetWidth,bh=base.offsetHeight;joyX=clamp(e.clientX,r.left+bw/2,r.right-bw/2);joyY=clamp(e.clientY,r.top+bh/2,r.bottom-bh/2);base.style.left=(joyX-r.left-bw/2)+'px';base.style.top=(joyY-r.top-bh/2)+'px';base.style.bottom='auto';joyMove(e);});
 zone.addEventListener('pointermove',joyMove);['pointerup','pointercancel','lostpointercapture'].forEach(function(ev){zone.addEventListener(ev,function(e){if(e.pointerId===joyPointer)clearJoy();});});
-function resizeGame(){var rect=stage.getBoundingClientRect();if(!rect.width||!rect.height)return;var portrait=rect.width<rect.height;H=portrait?540:540;W=Math.max(280,Math.min(1900,Math.round(H*rect.width/rect.height)));canvas.width=W;canvas.height=H;camera=clamp(camera,0,Math.max(0,world-W));}
+function resizeGame(){var rect=stage.getBoundingClientRect();if(!rect.width||!rect.height)return;H=540;W=Math.max(220,Math.min(2300,Math.round(H*rect.width/rect.height)));canvas.width=W;canvas.height=H;camera=clamp(camera,0,Math.max(0,world-W));}
 function actualFull(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
 function expanded(on){stage.classList.toggle('expanded',on);document.body.classList.toggle('game-expanded',on);document.getElementById('full').textContent=on?'↙':'⛶';clearJoy();resizeGame();}
 function closeFull(){expanded(false);try{var exit=document.exitFullscreen||document.webkitExitFullscreen;if(actualFull()&&exit){var out=exit.call(document);if(out&&out.catch)out.catch(function(){});}}catch(e){}}
