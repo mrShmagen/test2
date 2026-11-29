@@ -888,6 +888,9 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                             <i class="fa-solid fa-map-location-dot"></i> Найти магазин
                         </a>
                     </div>
+                    <a href="game/" class="btn btn-outline btn-sm" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;max-width:100%;border-color:var(--gold-primary);color:var(--gold-primary);" aria-label="Играть в Большой пивной рейд">
+                        <i class="fa-solid fa-gamepad" aria-hidden="true"></i> Играть в «Пивной рейд»
+                    </a>
                 </div>
                 <div class="hero-visual">
                     <div class="hero-card-glow">
