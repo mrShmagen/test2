@@ -40,7 +40,6 @@ const state = {
    2. ИНИЦИАЛИЗАЦИЯ
    ========================================================= */
 document.addEventListener('DOMContentLoaded', () => {
-    initBubbles();
     initAgeGate();
     initDescriptionToggles();
     initApp();
@@ -1133,32 +1132,6 @@ function showToast(message) {
    14. ВИЗУАЛЬНЫЕ ЭФФЕКТЫ
    ========================================================= */
 
-/* --- 14.1. Белые пузырьки на фоне --- */
-function initBubbles() {
-    const container = document.querySelector('.bg-bubbles');
-    if (!container) return;
-
-    // На мобильных делаем меньше пузырьков, чтобы не грузить процессор
-    const isMobile = window.innerWidth < 768;
-    const count = isMobile ? 24 : 60;
-
-    for (let i = 0; i < count; i++) {
-        const li = document.createElement('li');
-
-        const size = Math.random() * 18 + 4;   // случайный размер 4–22px
-        const left = Math.random() * 100;      // случайная позиция по горизонтали
-        const duration = Math.random() * 15 + 10; // скорость 10–25с
-        const delay = Math.random() * 15;      // случайная задержка
-
-        li.style.width = `${size}px`;
-        li.style.height = `${size}px`;
-        li.style.left = `${left}%`;
-        li.style.animationDuration = `${duration}s`;
-        li.style.animationDelay = `-${delay}s`; // отрицательная задержка раскидывает их сразу
-
-        container.appendChild(li);
-    }
-}
 
 /* --- 14.2. Анимация появления текста по буквам --- */
 function initLetterAnimation() {

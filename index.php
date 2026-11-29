@@ -724,7 +724,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <!-- =========================================================
          12. HTML: фон и 18+ модалка
          ========================================================= -->
-    <ul class="bg-bubbles"></ul>
+    <?php include __DIR__.'/background_bubbles.php'; ?>
 
     <div id="age-modal" class="modal-overlay">
         <div class="modal-box" style="text-align: center;">

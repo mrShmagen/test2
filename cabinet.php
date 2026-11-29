@@ -625,7 +625,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
     </style>
 </head>
 <body data-cabinet="<?= htmlspecialchars($active_tab) ?>">
-    <ul class="bg-bubbles"></ul>
+    <?php include __DIR__.'/background_bubbles.php'; ?>
 
     <header class="site-header">
         <div class="container">

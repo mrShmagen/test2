@@ -251,7 +251,7 @@ if (isset($_SESSION['user'])) {
     </style>
 </head>
 <body data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>">
-    <ul class="bg-bubbles"></ul>
+    <?php include __DIR__.'/background_bubbles.php'; ?>
 
     <div id="age-modal" class="modal-overlay">
         <div class="modal-box" style="text-align: center;">

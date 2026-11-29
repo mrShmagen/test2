@@ -279,6 +279,7 @@ if (!is_admin()) {
         <link rel="stylesheet" href="style.css?v=<?= @filemtime('style.css') ?: time() ?>">
     </head>
     <body class="setup-body">
+<?php include __DIR__.'/background_bubbles.php'; ?>
         <div class="setup-container" style="max-width: 440px;">
             <div class="setup-card">
                 <div class="setup-header">
@@ -765,6 +766,7 @@ $hide_pwa_install = get_setting('hide_pwa_install', '0') === '1';
     </style>
 </head>
 <body>
+<?php include __DIR__.'/background_bubbles.php'; ?>
 
     <div class="admin-layout">
         <aside class="admin-sidebar">
