@@ -2913,19 +2913,23 @@ body > footer {
  .pv-cabinet-nav-slot:has(> .pv-cabinet-menu-toggle){
   --cabinet-border:#917039;
   --cabinet-surface:linear-gradient(165deg,#3d4656 0%,#263140 42%,#1d2634 80%);
-  border:1px solid var(--cabinet-border);
-  border-radius:13px;
-  background:var(--cabinet-surface);
-  box-shadow:inset 0 1px 0 #fff2,0 3px 9px #0005;
+  --cabinet-shadow:inset 0 1px 0 #fff2,0 3px 9px #0005;
+  --cabinet-menu-height:29px;
+  isolation:isolate;
+ }
+ .pv-cabinet-nav-slot:has(> .pv-cabinet-menu-toggle)::before{
+  content:"";position:absolute;inset:calc(-1 * var(--cabinet-menu-height)) 0 0;z-index:-1;
+  border:1px solid var(--cabinet-border);border-radius:13px;
+  background:var(--cabinet-surface);box-shadow:var(--cabinet-shadow);pointer-events:none;
  }
  .pv-cabinet-nav-slot:has(> .pv-cabinet-menu-toggle[aria-expanded=true]){
   --cabinet-border:#f1bc51;
   --cabinet-surface:linear-gradient(165deg,#665029 0%,#3c3122 45%,#272a31 90%);
-  box-shadow:inset 0 2px 6px #0006,0 0 10px #fbbf2440;
+  --cabinet-shadow:inset 0 2px 6px #0006,0 0 10px #fbbf2440;
  }
- .pv-cabinet-nav-slot:has(> .pv-cabinet-menu-toggle) > a[data-section=profile]{min-height:48px;gap:4px}
  .pv-cabinet-menu-toggle{
-  display:grid;place-items:center;position:relative;width:100%;height:29px;
+  display:grid;place-items:center;position:absolute;bottom:100%;left:0;width:100%;
+  height:var(--cabinet-menu-height);
   border:0;border-bottom:1px solid #fbbf243d;border-radius:12px 12px 0 0;
   background:transparent;color:#fbbf24;cursor:pointer;overflow:hidden;
  }
@@ -2942,7 +2946,7 @@ body > footer {
  }
  @keyframes pv-cabinet-gloss{0%,85%{transform:translateX(-110%)} 95%,100%{transform:translateX(110%)}}
  @media(prefers-reduced-motion:reduce){.pv-cabinet-menu-toggle::before{transition:none}.pv-cabinet-menu-toggle::after{animation:none}}
- .pv-cabinet-menu{position:absolute;bottom:calc(100% + 8px);right:0;width:min(250px,calc(100vw - 16px));background:#202734;border:1px solid #735b30;box-shadow:0 10px 30px #0008;border-radius:12px;padding:5px;display:flex;flex-direction:column;gap:2px}
+ .pv-cabinet-menu{position:absolute;bottom:calc(100% + var(--cabinet-menu-height) + 8px);right:0;width:min(250px,calc(100vw - 16px));background:#202734;border:1px solid #735b30;box-shadow:0 10px 30px #0008;border-radius:12px;padding:5px;display:flex;flex-direction:column;gap:2px}
  .pv-mobile-nav .pv-cabinet-menu a{min-height:40px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;white-space:normal;text-align:left;font-size:13px;padding:9px 10px;border-radius:7px}
  .pv-mobile-nav .pv-cabinet-menu a i{font-size:15px;width:19px;text-align:center;color:#e5ad35}
  .pv-mobile-nav .pv-cabinet-menu a.current{color:#fbbf24;background:#fbbf2414}
