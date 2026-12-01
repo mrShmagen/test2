@@ -53,6 +53,7 @@ if (!is_logged_in() || !(int)($sessionUser['id'] ?? 0)) {
     exit;
 }
 
+require_once __DIR__.'/cabinet_menu.php';
 $db = get_db_connection();
 if (!pv_cabinet_allowed($db, $sessionUser)) {
     header('Location: index.php');
@@ -69,7 +70,7 @@ $message = '';
 $error = '';
 $minAge = 18;
 $active_tab = $_GET['tab'] ?? 'loyalty';
-if (!in_array($active_tab, ['profile', 'security', 'favorites', 'loyalty', 'receipts', 'lottery'], true)) $active_tab = 'loyalty';
+if (!is_string($active_tab)||!array_key_exists($active_tab,pv_cabinet_sections())) $active_tab = 'loyalty';
 
 $stmt = mysqli_prepare($db, 'SELECT id, login, role, name, birth_date, created_at FROM users WHERE id = ?');
 mysqli_stmt_bind_param($stmt, 'i', $user_id);
@@ -272,7 +273,7 @@ if ($favorites_product_ids) {
 }
 
 if (isset($_POST['choose_favorite_drink'])) {
-    $active_tab = 'loyalty';
+    $active_tab = 'drink';
     $product_id = (int)($_POST['favorite_drink_product_id'] ?? 0);
     $currentQ = mysqli_prepare($db, "SELECT change_available_at FROM favorite_drinks WHERE user_id=?");
     mysqli_stmt_bind_param($currentQ, 'i', $user_id);
@@ -713,12 +714,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                             <i class="fa-solid fa-chevron-down" style="font-size:.7rem;opacity:.7;"></i>
                         </button>
                         <div class="user-menu-dropdown">
-                            <a href="cabinet.php?tab=profile" class="user-menu-item"><i class="fa-solid fa-id-card"></i> Профиль</a>
-                            <a href="cabinet.php?tab=loyalty" class="user-menu-item"><i class="fa-solid fa-credit-card"></i> Карта и бонусы</a>
-                            <a href="cabinet.php?tab=security" class="user-menu-item"><i class="fa-solid fa-key"></i> Безопасность</a>
-                            <a href="cabinet.php?tab=receipts" class="user-menu-item"><i class="fa-solid fa-receipt"></i> История покупок</a>
-                            <a href="cabinet.php?tab=lottery" class="user-menu-item"><i class="fa-solid fa-gift"></i> Розыгрыш</a>
-                <a href="cabinet.php?tab=favorites" class="user-menu-item"><i class="fa-solid fa-heart"></i> Избранное</a>
+                            <?= pv_cabinet_menu_links('user-menu-item',$active_tab) ?>
                             <div class="user-menu-divider"></div>
                             <a href="cabinet.php?action=logout" class="user-menu-item cabinet-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
                         </div>
@@ -738,20 +734,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 </div>
             </div>
 
-            <nav class="cabinet-nav">
-                <a href="cabinet.php?tab=loyalty" class="cabinet-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-credit-card"></i> <span>Покупки и промокоды</span></a>
-                <a href="cabinet.php?tab=receipts" class="cabinet-nav-item <?= $active_tab === 'receipts' ? 'active' : '' ?>"><i class="fa-solid fa-receipt"></i> <span>История покупок</span></a>
-                <a href="cabinet.php?tab=lottery" class="cabinet-nav-item <?= $active_tab === 'lottery' ? 'active' : '' ?>"><i class="fa-solid fa-gift"></i> <span>Розыгрыш</span></a>
-                <a href="cabinet.php?tab=favorites" class="cabinet-nav-item <?= $active_tab === 'favorites' ? 'active' : '' ?>">
-                    <i class="fa-solid fa-heart"></i> <span>Избранное</span>
-                </a>
-                <a href="cabinet.php?tab=security" class="cabinet-nav-item <?= $active_tab === 'security' ? 'active' : '' ?>">
-                    <i class="fa-solid fa-key"></i> <span>Безопасность</span>
-                </a>
-                <a href="cabinet.php?tab=profile" class="cabinet-nav-item <?= $active_tab === 'profile' ? 'active' : '' ?>">
-                    <i class="fa-solid fa-user"></i> <span>Профиль</span>
-                </a>
-
+            <nav class="cabinet-nav" aria-label="Разделы личного кабинета">
+                <?= pv_cabinet_menu_links('cabinet-nav-item',$active_tab) ?>
             </nav>
 
             <div class="cabinet-sidebar-footer">
@@ -804,7 +788,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
             </div>
 
             <div class="cabinet-panel <?= $active_tab === 'loyalty' ? 'active' : '' ?>">
-                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-chart-line" style="color:var(--gold-primary);"></i> Личный кабинет</h2></div>
+                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-chart-line" style="color:var(--gold-primary);"></i> Прогресс и промокоды</h2></div>
                 <div class="pv-cabinet-card-section" id="cabinet-card">
                     <div class="loyalty-section-title">Моя дисконтная карта</div>
                 <?php if ($loyalty_unavailable): ?>
@@ -854,7 +838,10 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 ?>
                 <div class="loyalty-promo-card" id="promo-<?= hash('sha256',(string)$promo['code']) ?>"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button></div>
                 <?php endforeach; else: ?><p class="loyalty-empty">Промокодов пока нет.</p><?php endif; ?>
-                <div class="loyalty-section-title">Мой любимый напиток</div>
+            </div>
+
+            <div class="cabinet-panel <?= $active_tab === 'drink' ? 'active' : '' ?>">
+                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-beer-mug-empty" style="color:var(--gold-primary);margin-right:8px"></i>Любимый напиток</h2></div>
                 <div class="loyalty-progress-card favorite-drink-card">
                     <?php if ($favorite_drink && !empty($favorite_drink['product_id'])): ?>
                         <div class="favorite-drink-photo"><img src="<?= htmlspecialchars($favorite_drink['image'] ?? get_no_photo_url($favorite_drink['category_name'] ?? null)) ?>" alt="<?= htmlspecialchars($favorite_drink['product_name'] ?? 'Любимый напиток') ?>"></div>
@@ -877,7 +864,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <?php if ($favorite_drink_products): ?>
                         <?php $canChangeFavorite = !$favorite_drink || empty($favorite_drink['change_available_at']) || strtotime($favorite_drink['change_available_at']) <= time(); ?>
                         <?php if ($canChangeFavorite): ?>
-                            <form method="POST" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px;">
+                            <form method="POST" action="cabinet.php?tab=drink" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px;">
                                 <div class="form-group" style="flex:1;min-width:220px;margin:0;">
                                     <label class="form-label"><?= $favorite_drink && !empty($favorite_drink['product_id']) ? 'Выбрать новый сорт' : 'Выберите любимый напиток' ?></label>
                                     <?php $selectedFavorite=null; foreach($favorite_drink_products as $fp)if($favorite_drink&&(int)$favorite_drink['product_id']===(int)$fp['id']){$selectedFavorite=$fp;break;} ?>
@@ -899,9 +886,9 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php if($active_tab==='lottery') require __DIR__.'/lottery_view.php'; ?>
             </div>
             <div class="cabinet-panel <?= $active_tab === 'receipts' ? 'active' : '' ?>">
-                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-receipt" style="color:var(--gold-primary);margin-right:8px"></i>История покупок</h2></div>
+                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-receipt" style="color:var(--gold-primary);margin-right:8px"></i>Мои баллы</h2></div>
                 <?php if ($receipt_error || $loyalty_unavailable): ?>
-                    <p class="loyalty-empty">История покупок временно недоступна.</p>
+                    <p class="loyalty-empty">Сведения о баллах временно недоступны.</p>
                 <?php elseif (!$real_card || (int)$real_card['is_active']!==1): ?>
                     <p class="loyalty-empty">Для просмотра покупок нужна активная привязанная карта.</p>
                     <a class="btn btn-primary" href="cabinet.php?tab=loyalty#cabinet-card">Моя карта</a>
