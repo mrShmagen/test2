@@ -82,7 +82,7 @@ try {$ui=lottery_ui_state($ls);}catch(Throwable $e){
 <div class="pv-lottery">
 <h3 id="pvLotteryPrize"><?= lottery_e($ui['prize']) ?></h3>
 <p id="pvLotteryTest" <?= $ui['test']?'':'hidden' ?>>Тестовый режим — реальные промокоды не выдаются.</p>
-<div id="pvLotteryMeta" class="pv-lottery-meta" <?= $ui['test']?'hidden':'' ?>><div><small>Покупки за вчера</small><strong id="pvLotteryAmount"><?= number_format($ui['amount'],2,',',' ') ?> ₽</strong><small>Без табака</small></div><div><small>Осталось попыток</small><strong id="pvLotteryLeft"><?= $ui['left'] ?></strong></div></div>
+<div id="pvLotteryMeta" class="pv-lottery-meta" <?= $ui['test']?'hidden':'' ?>><div><small id="pvLotteryPeriod">Покупки за <?= !empty($ui['same_day'])?'сегодня':'вчера' ?></small><strong id="pvLotteryAmount"><?= number_format($ui['amount'],2,',',' ') ?> ₽</strong><small>Без табака</small></div><div><small>Осталось попыток</small><strong id="pvLotteryLeft"><?= $ui['left'] ?></strong></div></div>
 <p id="pvLotteryGift" <?= $ui['gift']&&!$ui['test']?'':'hidden' ?>>Для вас доступен разовый гарантированный подарок.</p>
 <div class="pv-lottery-select" aria-label="Расстановка выигрышных полей">
 <button type="button" id="pvLotteryAuto" aria-pressed="true">Авторасстановка</button>
@@ -135,13 +135,13 @@ try {$ui=lottery_ui_state($ls);}catch(Throwable $e){
 <div class="pv-lottery-rules">
 <h4>Как участвовать?</h4>
 <ol>
-<li>Совершайте покупки с привязанной картой лояльности. За каждые полные <b><?= lottery_e(number_format($ui['step_amount'],2,',',' ')) ?> ₽</b> в одном чеке без табака начисляется одна попытка на следующий день. Остатки чеков не складываются.</li>
+<li>Совершайте покупки с привязанной картой лояльности. За каждые полные <b><?= lottery_e(number_format($ui['step_amount'],2,',',' ')) ?> ₽</b> в одном чеке без табака начисляется одна попытка <?= !empty($ui['same_day'])?'сегодня (для теста)':'на следующий день' ?>. Остатки чеков не складываются.</li>
 <li>Попытка даёт <?= (int)$ui['step'] ?>% шанса. Выберите количество автоматически или нажимайте на поля колеса вручную.</li>
 <li>Запустите колесо. Золотое поле означает выигрыш, тёмное — проигрыш. Максимальный шанс <?= (int)$ui['max'] ?>%.</li>
 <li>Выигранный приз сохраняется в разделе «Мои промокоды».</li>
-<?php if($ui['boost_enabled']): ?><li>Усиление ×2: <?= lottery_e($ui['boost_title']) ?>. Подходящий товар должен быть в чеке, который даёт попытку. При выполнении условия вчера можно удвоить шанс без дополнительных попыток, до установленного максимума.</li><?php endif; ?>
+<?php if($ui['boost_enabled']): ?><li>Усиление ×2: <?= lottery_e($ui['boost_title']) ?>. Подходящий товар должен быть в чеке, который даёт попытку. При выполнении условия за <?= !empty($ui['same_day'])?'сегодня':'вчера' ?> можно удвоить шанс без дополнительных попыток, до установленного максимума.</li><?php endif; ?>
 </ol>
-<p style="margin:9px 0 0">Участие 18+. Учитываются покупки предыдущего календарного дня по Москве. Возвраты и отменённые чеки не участвуют.</p>
+<p style="margin:9px 0 0">Участие 18+. Учитываются покупки <?= !empty($ui['same_day'])?'сегодня (тестовый режим)':'предыдущего календарного дня' ?> по Москве. Возвраты и отменённые чеки не участвуют.</p>
 </div>
 </div>
 <script>
@@ -241,7 +241,7 @@ function updateControls(preserveWheel){
  boostButton.disabled=locked||!state.boost_eligible||selectedUnits<1||baseChance()>=Number(state.max);
  boostButton.setAttribute('aria-pressed',String(boostOn));
  form.elements.lottery_boost.value=boostOn?'1':'0';
- boostHint.textContent=state.boost_eligible?(boostOn?'Усиление включено: дополнительные поля не расходуют попытки.':'Условие выполнено — доступен двойной шанс.'):'Условие вчерашней покупки: '+(state.boost_title||'уточняется')+'.';
+ boostHint.textContent=state.boost_eligible?(boostOn?'Усиление включено: дополнительные поля не расходуют попытки.':'Условие выполнено — доступен двойной шанс.'):'Условие покупки за '+(state.same_day?'сегодня':'вчера')+': '+(state.boost_title||'уточняется')+'.';
  unitsInput.min=state.available?1:0;unitsInput.max=Math.max(0,state.left);
  unitsInput.value=String(selectedUnits);form.elements.lottery_units.value=String(selectedUnits);
  unitsInput.disabled=locked||!state.custom_units;
@@ -327,6 +327,7 @@ function sync(s){
  byId('pvLotteryTest').hidden=!s.test;byId('pvLotteryMeta').hidden=!!s.test;byId('pvLotteryGift').hidden=!s.gift||s.test;
  byId('pvLotteryAmount').textContent=Number(s.amount).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
  byId('pvLotteryLeft').textContent=s.left;
+ byId('pvLotteryPeriod').textContent='Покупки за '+(s.same_day?'сегодня':'вчера');
  if(manualMode){selection=selection.slice(0,manualLimit());refreshManualUnits();}
  else {
   selectedUnits=s.available?Math.max(1,Math.min(s.left,selectedUnits)):0;
