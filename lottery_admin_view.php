@@ -26,7 +26,7 @@
 </form>
 <?php endforeach; ?>
 <h3 style="margin-top:24px">Последние 100 вращений</h3>
-<div style="overflow:auto"><table class="admin-table"><thead><tr><th>Дата</th><th>Участник</th><th>Режим</th><th>Шанс</th><th>Результат</th><th>Код</th></tr></thead><tbody>
-<?php foreach($lottery_log as $r): ?><tr><td><?= lottery_e($r['created_at']) ?></td><td><?= lottery_e($r['login']) ?> #<?= (int)$r['user_id'] ?></td><td><?= $r['play_mode']==='combined'?'Общий':'По одному' ?></td><td><?= (int)$r['chance'] ?>%</td><td><?= $r['won']?($r['special_gift']?'Персональный подарок':'Выигрыш'):'Проигрыш' ?></td><td><?= lottery_e($r['prize_code']) ?></td></tr><?php endforeach; ?>
+<div style="overflow:auto"><table class="admin-table"><thead><tr><th>Дата</th><th>Участник</th><th>Попыток потрачено</th><th>Шанс</th><th>Результат</th><th>Код</th></tr></thead><tbody>
+<?php foreach($lottery_log as $r): ?><tr><td><?= lottery_e($r['created_at']) ?></td><td><?= lottery_e($r['login']) ?> #<?= (int)$r['user_id'] ?></td><td><?= (int)$r['spin_units'] ?></td><td><?= (int)$r['chance'] ?>%</td><td><?= $r['won']?($r['special_gift']?'Персональный подарок':'Выигрыш'):'Проигрыш' ?></td><td><?= lottery_e($r['prize_code']) ?></td></tr><?php endforeach; ?>
 </tbody></table></div>
 <?php endif; ?>
