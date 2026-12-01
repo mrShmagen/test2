@@ -266,7 +266,7 @@ function get_products($category_id = null, $exclude_hidden = false) {
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);
     } else {
-        $result = mysqli_query($db, "SELECT p.*, c.name as category_name FROM products p LEFT JOIN categories c ON p.category_id = c.id WHERE 1=1 $vis_filter ORDER BY p.sort_order ASC, p.id ASC");
+        $result = mysqli_query($db, "SELECT p.*, c.name as category_name FROM products p LEFT JOIN categories c ON p.category_id = c.id WHERE 1=1 $vis_filter ORDER BY (c.id IS NULL) ASC, c.sort_order ASC, c.id ASC, p.sort_order ASC, p.id ASC");
     }
     if (!$result) return [];
     $products = [];
