@@ -59,6 +59,12 @@ try {$ui=lottery_ui_state($ls);}catch(Throwable $e){
 .pv-lottery-win-inner h3{margin:0 0 9px;color:#fff;font-size:clamp(23px,6vw,32px);line-height:1.15;text-shadow:0 2px 5px #035a2d}
 .pv-lottery-win-inner p{margin:8px 0;line-height:1.45;font-size:.94rem;color:#effff4;overflow-wrap:anywhere}
 .pv-lottery-win-inner strong{display:block;padding:10px 7px;margin:12px 0;border:1px solid #bdffd08a;border-radius:12px;background:#06552e6b;color:#fff;font-size:clamp(18px,5vw,25px);letter-spacing:.07em;overflow-wrap:anywhere}
+.pv-lottery-win-qr{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:min(192px,100%);aspect-ratio:1;margin:15px auto 10px;padding:12px;border:1px solid #d5ffe2;border-radius:15px;background:#fff;color:#155d36;box-shadow:0 6px 20px #00492577}
+.pv-lottery-win-qr canvas,.pv-lottery-win-qr img{display:block;max-width:100%;height:auto;image-rendering:pixelated}
+.pv-lottery-win-dialog.is-leaving{animation:pvLotteryWinLeave .28s ease-in both}
+@keyframes pvLotteryWinLeave{to{opacity:0;transform:translateY(-8px) scale(.96)}}
+html.pv-prize-leaving .cabinet-panel.active{opacity:0;transition:opacity .28s ease-in}
+@media(prefers-reduced-motion:reduce){.pv-lottery-win-dialog.is-leaving{animation:none}html.pv-prize-leaving .cabinet-panel.active{transition:none}}
 .pv-lottery-win-inner a{display:inline-block;margin:3px 0 12px;color:#e3ffeb;text-decoration:underline;font-weight:750}
 .pv-lottery-win-close{display:block;width:100%;min-height:44px;margin:12px 0 0;padding:8px;border:1px solid #d5ffe2;border-radius:11px;background:linear-gradient(180deg,#f0fff4,#b4f5c9);color:#075b2d;font:inherit;font-weight:850;cursor:pointer;box-shadow:0 4px 12px #004b2860}
 .pv-lottery-win-inner .pv-lottery-confetti{z-index:2}
@@ -160,7 +166,7 @@ try {$ui=lottery_ui_state($ls);}catch(Throwable $e){
 <div class="pv-lottery-win-icon" aria-hidden="true">✓</div>
 <h3 id="pvLotteryWinTitle">Поздравляем!</h3>
 <div id="pvLotteryWinContent"></div>
-<button type="button" class="pv-lottery-win-close" id="pvLotteryWinClose" autofocus>Закрыть</button>
+<button type="button" class="pv-lottery-win-close" id="pvLotteryWinClose" autofocus>Добавить QR в личный кабинет</button>
 </div>
 </dialog>
 <div class="pv-lottery-rules">
@@ -413,11 +419,22 @@ function animate(angle){
   timer=setTimeout(finish,matchMedia('(prefers-reduced-motion: reduce)').matches?300:6700);
  });
 }
+let prizeDestination=null,prizeNavigating=false;
 function closeWin(){
+ if(prizeDestination){
+  if(prizeNavigating)return;
+  prizeNavigating=true;winClose.disabled=true;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!reduced){winDialog.classList.add('is-leaving');document.documentElement.classList.add('pv-prize-leaving');}
+  const go=()=>{location.assign(prizeDestination);};
+  if(reduced)go();else setTimeout(go,280);
+  return;
+ }
  if(typeof winDialog.close==='function'&&winDialog.open)winDialog.close();
  else {winDialog.removeAttribute('open');winDialog.classList.remove('is-fallback');if(!button.disabled)button.focus();}
 }
 winClose.addEventListener('click',closeWin);
+winDialog.addEventListener('cancel',e=>{if(prizeDestination)e.preventDefault();});
 winDialog.addEventListener('close',()=>{if(!button.disabled)button.focus();});
 function showResult(r,changed){
  result.replaceChildren();result.hidden=!!r.won;
@@ -426,7 +443,17 @@ function showResult(r,changed){
  if(!r.won){const h=document.createElement('h3');h.textContent='В этот раз не повезло';target.append(h);}
  const p=document.createElement('p');p.textContent=r.won?(r.test?'Промокод для этого вращения не предусмотрен.':r.prize+' — выигрыш сохранён в личном кабинете.'):(state.available?'Остались попытки — можно сразу крутить колесо снова.':'Все попытки на сегодня использованы.');target.append(p);
  if(changed){const n=document.createElement('p');n.textContent='Доступный шанс обновился на сервере: '+r.chance+'%.';target.append(n);}
- if(r.code){const c=document.createElement('strong');c.textContent=r.code;target.append(c);const note=document.createElement('p');note.textContent='Промокод пока ожидает подключения касс.';target.append(note);const link=document.createElement('a');link.href='cabinet.php?tab=loyalty';link.textContent='Мои промокоды';target.append(link);}
+ prizeDestination=null;prizeNavigating=false;winClose.disabled=false;winDialog.classList.remove('is-leaving');
+ if(r.won&&r.code){
+  const qr=document.createElement('div');qr.className='pv-lottery-win-qr';qr.setAttribute('role','img');qr.setAttribute('aria-label','QR-код выигранного промокода');target.append(qr);
+  try{
+   if(typeof QRCode==='undefined')throw Error('QR unavailable');
+   new QRCode(qr,{text:String(r.code),width:164,height:164,correctLevel:QRCode.CorrectLevel.H});
+  }catch(e){qr.replaceChildren();qr.textContent='QR-код доступен в личном кабинете.';}
+  const note=document.createElement('p');note.textContent='Промокод ожидает активации.';target.append(note);
+  prizeDestination='cabinet.php?tab=loyalty'+(/^[a-f0-9]{64}$/.test(r.promo_focus||'')?'&prize_focus='+r.promo_focus:'');
+  winClose.textContent='Добавить QR в личный кабинет';
+ }else if(r.won){winClose.textContent='Закрыть';}
  if(r.won){
   winInner.querySelectorAll('.pv-lottery-confetti').forEach(c=>c.remove());
   for(let i=0;i<55;i++){const c=document.createElement('i');c.className='pv-lottery-confetti';c.style.left=Math.random()*100+'%';c.style.background=['#ffc33d','#fff','#ed713e','#66cc99'][i%4];c.style.animationDelay=Math.random()*.7+'s';c.style.setProperty('--drift',(Math.random()*180-90)+'px');winInner.append(c);}
