@@ -1,0 +1,29 @@
+<?php
+if (!defined('DB_NAME')||!function_exists('is_admin')||!is_admin()) {http_response_code(403);exit;}
+try {
+$p=lottery_db();
+if (isset($_POST['lottery_admin_action'])) {
+    lottery_check_csrf();
+    $p->beginTransaction();lottery_settings($p,true);
+    $action=$_POST['lottery_admin_action'];
+    if ($action==='settings') {
+        $amount=filter_var($_POST['step_amount']??null,FILTER_VALIDATE_FLOAT);
+        $chance=filter_var($_POST['step_chance']??null,FILTER_VALIDATE_INT);
+        $max=filter_var($_POST['max_chance']??null,FILTER_VALIDATE_INT);
+        $title=trim((string)($_POST['prize_title']??''));
+        if ($amount===false||$amount<1||$amount>1000000||$chance===false||$chance<1||$chance>100||$max===false||$max<$chance||$max>100||$title===''||mb_strlen($title)>150) throw new RuntimeException('Проверьте параметры.');
+        $p->prepare('UPDATE lottery_settings SET enabled=?,step_amount=?,step_chance=?,max_chance=?,prize_title=? WHERE id=1')->execute([isset($_POST['enabled'])?1:0,number_format($amount,2,'.',''),$chance,$max,$title]);
+    } elseif ($action==='user') {
+        $uid=filter_var($_POST['lottery_user']??null,FILTER_VALIDATE_INT);$mode=$_POST['lottery_mode']??'';
+        if (!$uid||!lottery_one($p,'SELECT id FROM users WHERE id=?',[$uid])||!in_array($mode,['normal','excluded','gift','test_win','test_loss'],true)) throw new RuntimeException('Проверьте пользователя и режим.');
+        $p->prepare('INSERT INTO lottery_user_settings(user_id,mode,updated_by) VALUES(?,?,?) ON DUPLICATE KEY UPDATE mode=VALUES(mode),updated_by=VALUES(updated_by)')->execute([$uid,$mode,(int)$_SESSION['user']['id']]);
+    } else throw new RuntimeException('Неизвестная команда.');
+    $p->commit();$message='Настройки розыгрыша сохранены.';
+}
+$lottery_admin_settings=lottery_settings($p);
+$lottery_search=trim((string)($_GET['lottery_search']??''));
+$uq=$p->prepare("SELECT u.id,u.login,u.name,COALESCE(l.mode,'normal') AS mode FROM users u LEFT JOIN lottery_user_settings l ON l.user_id=u.id WHERE u.login LIKE ? OR COALESCE(u.name,'') LIKE ? OR CAST(u.id AS CHAR)=? ORDER BY (l.mode IS NOT NULL AND l.mode<>'normal') DESC,u.id DESC LIMIT 100");
+$uq->execute(['%'.$lottery_search.'%','%'.$lottery_search.'%',$lottery_search]);$lottery_users=$uq->fetchAll(PDO::FETCH_ASSOC);
+$lottery_log=$p->query('SELECT s.*,u.login,d.play_date,d.play_mode,d.eligible_total,d.total_units FROM lottery_spins s JOIN lottery_days d ON d.id=s.day_id LEFT JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
+$lottery_stats=$p->query('SELECT COUNT(*) AS spins,COALESCE(SUM(won),0) AS wins FROM lottery_spins')->fetch(PDO::FETCH_ASSOC);
+} catch(Throwable $e) {if(isset($p)&&$p->inTransaction())$p->rollBack();error_log('Lottery admin: '.$e->getMessage());$error=$e instanceof PDOException?'Не удалось открыть розыгрыш. Проверьте установку SQL.':$e->getMessage();$lottery_admin_settings=null;}
