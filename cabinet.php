@@ -69,7 +69,7 @@ $message = '';
 $error = '';
 $minAge = 18;
 $active_tab = $_GET['tab'] ?? 'loyalty';
-if (!in_array($active_tab, ['profile', 'security', 'favorites', 'loyalty', 'receipts'], true)) $active_tab = 'loyalty';
+if (!in_array($active_tab, ['profile', 'security', 'favorites', 'loyalty', 'receipts', 'lottery'], true)) $active_tab = 'loyalty';
 
 $stmt = mysqli_prepare($db, 'SELECT id, login, role, name, birth_date, created_at FROM users WHERE id = ?');
 mysqli_stmt_bind_param($stmt, 'i', $user_id);
@@ -77,6 +77,19 @@ mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 if (!$user) { logout_user(); header('Location: index.php'); exit; }
+require_once __DIR__.'/loyalty_1c.php';
+require_once __DIR__.'/lottery.php';
+if ($active_tab==='lottery' && isset($_POST['lottery_play'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    try {
+        $lr=lottery_play($user_id,(string)($_POST['lottery_choice']??''),(string)($_POST['lottery_token']??''),(string)($_POST['lottery_day']??''));
+    } catch(Throwable $e) {
+        error_log('Lottery play: '.$e->getMessage());
+        http_response_code(400);
+        $lr=['ok'=>false,'error'=>$e instanceof RuntimeException && !($e instanceof PDOException)?$e->getMessage():'Не удалось выполнить вращение. Повторите попытку.'];
+    }
+    echo json_encode($lr,JSON_UNESCAPED_UNICODE);exit;
+}
 
 // Любимый напиток: доступен только из категории разливного пива.
 $favorite_drink = null;
@@ -168,6 +181,7 @@ mysqli_stmt_bind_param($pq, 'i', $user_id);
 mysqli_stmt_execute($pq);
 $pr = mysqli_stmt_get_result($pq);
 while ($promo = mysqli_fetch_assoc($pr)) $loyalty_promos[] = $promo;
+try {$loyalty_promos=array_merge(lottery_promos($user_id),$loyalty_promos);}catch(Throwable $e){error_log('Lottery prizes unavailable: '.get_class($e));}
 
 $is_admin_view = ($user['role'] ?? '') === 'admin';
 $prices_enabled = $is_admin_view || get_setting('prices_enabled', '1') === '1';
@@ -696,6 +710,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                             <a href="cabinet.php?tab=loyalty" class="user-menu-item"><i class="fa-solid fa-credit-card"></i> Карта и бонусы</a>
                             <a href="cabinet.php?tab=security" class="user-menu-item"><i class="fa-solid fa-key"></i> Безопасность</a>
                             <a href="cabinet.php?tab=receipts" class="user-menu-item"><i class="fa-solid fa-receipt"></i> История покупок</a>
+                            <a href="cabinet.php?tab=lottery" class="user-menu-item"><i class="fa-solid fa-gift"></i> Розыгрыш</a>
                 <a href="cabinet.php?tab=favorites" class="user-menu-item"><i class="fa-solid fa-heart"></i> Избранное</a>
                             <div class="user-menu-divider"></div>
                             <a href="cabinet.php?action=logout" class="user-menu-item cabinet-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
@@ -719,6 +734,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
             <nav class="cabinet-nav">
                 <a href="cabinet.php?tab=loyalty" class="cabinet-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-credit-card"></i> <span>Покупки и промокоды</span></a>
                 <a href="cabinet.php?tab=receipts" class="cabinet-nav-item <?= $active_tab === 'receipts' ? 'active' : '' ?>"><i class="fa-solid fa-receipt"></i> <span>История покупок</span></a>
+                <a href="cabinet.php?tab=lottery" class="cabinet-nav-item <?= $active_tab === 'lottery' ? 'active' : '' ?>"><i class="fa-solid fa-gift"></i> <span>Розыгрыш</span></a>
                 <a href="cabinet.php?tab=favorites" class="cabinet-nav-item <?= $active_tab === 'favorites' ? 'active' : '' ?>">
                     <i class="fa-solid fa-heart"></i> <span>Избранное</span>
                 </a>
@@ -804,9 +820,9 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php if ($loyalty_promos): foreach($loyalty_promos as $promo):
                     $expired=$promo['expires_at'] && strtotime($promo['expires_at']) < time();
                     $notStarted=$promo['starts_at'] && strtotime($promo['starts_at']) > time();
-                    $status=$promo['status']==='redeemed'?'Использован':($promo['status']==='disabled'?'Отключён':($expired?'Истёк':($notStarted?'Ещё не действует':'Действует')));
+                    $status=$promo['status']==='lottery_pending'?'Ожидает активации':($promo['status']==='redeemed'?'Использован':($promo['status']==='disabled'?'Отключён':($expired?'Истёк':($notStarted?'Ещё не действует':'Действует'))));
                 ?>
-                <div class="loyalty-promo-card"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button></div>
+                <div class="loyalty-promo-card"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><?php if($promo['status']==='lottery_pending'): ?><small>Код: <strong><?= lottery_e($promo['code']) ?></strong></small><?php else: ?><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button><?php endif; ?></div>
                 <?php endforeach; else: ?><p class="loyalty-empty">Промокодов пока нет.</p><?php endif; ?>
                 <div class="loyalty-section-title">Мой любимый напиток</div>
                 <div class="loyalty-progress-card favorite-drink-card">
@@ -871,6 +887,9 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 </div>
             </div>
 
+            <div class="cabinet-panel <?= $active_tab === 'lottery' ? 'active' : '' ?>">
+                <?php if($active_tab==='lottery') require __DIR__.'/lottery_view.php'; ?>
+            </div>
             <div class="cabinet-panel <?= $active_tab === 'receipts' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header"><h2><i class="fa-solid fa-receipt" style="color:var(--gold-primary);margin-right:8px"></i>История покупок</h2></div>
                 <?php if ($receipt_error || $loyalty_unavailable): ?>
