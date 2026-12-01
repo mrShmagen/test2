@@ -148,6 +148,7 @@ function lottery_ui_state(array $ls): array {
 function lottery_play(int $uid,string $choice,string $token,string $day): array {
     $result=lottery_play_transaction($uid,$choice,$token,$day);
     $result['state']=lottery_ui_state(lottery_state($uid));
+    if (!empty($result['code'])) $result['promo_focus']=hash('sha256',(string)$result['code']);
     return $result;
 }
 function lottery_play_transaction(int $uid,string $choice,string $token,string $day): array {
