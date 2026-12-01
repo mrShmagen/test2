@@ -663,7 +663,14 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         .loyalty-progress-heading span{color:var(--gold-light);font-weight:700}.loyalty-progress-track{height:10px;background:rgba(255,255,255,.1);border-radius:20px;overflow:hidden;margin:10px 0}
         .loyalty-progress-fill{height:100%;background:linear-gradient(90deg,#b45309,#fbbf24);border-radius:20px}.loyalty-progress-meta{font-size:.78rem;color:var(--text-secondary);flex-wrap:wrap}
         .loyalty-level-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.loyalty-level-chips span{font-size:.72rem;padding:5px 8px;border-radius:20px;background:rgba(255,255,255,.06);color:var(--text-secondary)}.loyalty-level-chips .reached{color:#6ee7b7;background:rgba(16,185,129,.13)}
-        .loyalty-promo-card{display:flex;justify-content:space-between;align-items:center;gap:15px}
+        .loyalty-promo-card{display:flex;justify-content:space-between;align-items:center;gap:15px;scroll-margin-block:110px}
+        .loyalty-promo-card.is-prize-focus{position:relative;z-index:2;animation:pvPrizePulse 1s ease-in-out 3}
+        .loyalty-promo-card.is-prize-focus .loyalty-promo-qr{animation:pvPrizeQrPulse 1s ease-in-out 3}
+        @keyframes pvPrizePulse{0%,100%{transform:scale(1);box-shadow:none}45%{transform:scale(1.025);border-color:#65e8a0;box-shadow:0 0 0 2px #38d68175,0 0 24px #22c55e88}}
+        @keyframes pvPrizeQrPulse{0%,100%{transform:scale(1)}45%{transform:scale(1.09)}}
+        @keyframes pvCabinetEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+        .pv-prize-arrival .cabinet-panel.active{animation:pvCabinetEnter .32s ease-out both}
+        @media(prefers-reduced-motion:reduce){.pv-prize-arrival .cabinet-panel.active,.loyalty-promo-card.is-prize-focus,.loyalty-promo-card.is-prize-focus .loyalty-promo-qr{animation:none}.loyalty-promo-card.is-prize-focus{outline:2px solid #39d982;outline-offset:3px}}
         .favorite-drink-card{position:relative;overflow:hidden}.favorite-drink-photo{width:100%;height:190px;border-radius:12px;overflow:hidden;margin-bottom:14px;background:#10151e}.favorite-drink-photo img{width:100%;height:100%;object-fit:cover;display:block}
         .loyalty-progress-card{position:relative;padding-bottom:48px}.loyalty-gift-btn{position:absolute;right:14px;bottom:12px;border:0;background:transparent;color:#22c55e;font-size:1.55rem;cursor:pointer;filter:drop-shadow(0 0 8px rgba(34,197,94,.48));animation:giftOccasionalSpin 6.5s ease-in-out infinite}.loyalty-gift-btn:hover{transform:scale(1.18);filter:drop-shadow(0 0 11px rgba(34,197,94,.75))}@keyframes giftOccasionalSpin{0%,82%,100%{transform:rotate(0deg) scale(1)}86%{transform:rotate(-18deg) scale(1.08)}90%{transform:rotate(380deg) scale(1.12)}94%{transform:rotate(360deg) scale(1)} }
         .loyalty-gift-info{display:none;position:absolute;right:52px;bottom:10px;max-width:min(70%,360px);padding:10px 13px;border-radius:10px;background:#242b39;border:1px solid rgba(251,191,36,.4);color:#fff;font-size:.82rem;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.35)}.loyalty-gift-info.open{display:block}.loyalty-promo-qr{cursor:zoom-in;border:0;outline:0}.loyalty-promo-card code,.loyalty-promo-card small{display:block;margin:8px 0}.loyalty-promo-card code{color:var(--gold-light);font-size:1rem}.loyalty-promo-card p{color:var(--text-secondary)}.loyalty-promo-card b{color:#6ee7b7}.loyalty-empty{color:var(--text-secondary);padding:14px}
@@ -798,6 +805,29 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
 
             <div class="cabinet-panel <?= $active_tab === 'loyalty' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header"><h2><i class="fa-solid fa-chart-line" style="color:var(--gold-primary);"></i> Личный кабинет</h2></div>
+                <div class="pv-cabinet-card-section" id="cabinet-card">
+                    <div class="loyalty-section-title">Моя дисконтная карта</div>
+                <?php if ($loyalty_unavailable): ?>
+                    <div class="loyalty-progress-card">Сервис дисконтных карт временно недоступен.</div>
+                <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
+                    <div class="loyalty-card">
+                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>КАРТА ПРИВЯЗАНА</span></div>
+                        <div class="loyalty-card-bottom"><div><div>Ваш кешбэк</div><div class="loyalty-discount"><?= $real_card['cashback_percent']===null ? '—' : number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
+                    </div>
+                <?php elseif ($real_card): ?>
+                    <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
+                <?php else: ?>
+                    <div class="loyalty-card">
+                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>ПРИВЯЗКА КАРТЫ</span></div>
+                        <p style="margin:18px 0">Предъявите карту кассиру и получите одноразовый код привязки.</p>
+                        <form method="POST" action="cabinet.php?tab=loyalty">
+                            <input type="hidden" name="loyalty_csrf" value="<?= htmlspecialchars($_SESSION['loyalty_csrf'],ENT_QUOTES) ?>">
+                            <div class="form-group"><label class="form-label" for="link_code">Код от кассира</label><input class="form-control" id="link_code" name="link_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
+                            <button class="btn btn-primary" type="submit" name="link_1c_card">Привязать карту</button>
+                        </form>
+                    </div>
+                <?php endif; ?>
+                </div>
                 <div class="loyalty-section-title">Прогресс покупок по категориям</div>
                 <?php foreach ($loyalty_categories as $lc):
                     $bought=(float)$lc['purchased']; $next=null; $current=null;
@@ -822,7 +852,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     $notStarted=$promo['starts_at'] && strtotime($promo['starts_at']) > time();
                     $status=$promo['status']==='lottery_pending'?'Ожидает активации':($promo['status']==='redeemed'?'Использован':($promo['status']==='disabled'?'Отключён':($expired?'Истёк':($notStarted?'Ещё не действует':'Действует'))));
                 ?>
-                <div class="loyalty-promo-card"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><?php if($promo['status']==='lottery_pending'): ?><small>Код: <strong><?= lottery_e($promo['code']) ?></strong></small><?php else: ?><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button><?php endif; ?></div>
+                <div class="loyalty-promo-card" id="promo-<?= hash('sha256',(string)$promo['code']) ?>"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button></div>
                 <?php endforeach; else: ?><p class="loyalty-empty">Промокодов пока нет.</p><?php endif; ?>
                 <div class="loyalty-section-title">Мой любимый напиток</div>
                 <div class="loyalty-progress-card favorite-drink-card">
@@ -862,29 +892,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                         <p class="loyalty-empty">Сорта для выбора пока не найдены. Для выбора категория товара должна содержать слово «Разлив».</p>
                     <?php endif; ?>
                 </div>
-                <div class="pv-cabinet-card-section" id="cabinet-card">
-                    <div class="loyalty-section-title">Моя дисконтная карта</div>
-                <?php if ($loyalty_unavailable): ?>
-                    <div class="loyalty-progress-card">Сервис дисконтных карт временно недоступен.</div>
-                <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
-                    <div class="loyalty-card">
-                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>КАРТА ПРИВЯЗАНА</span></div>
-                        <div class="loyalty-card-bottom"><div><div>Ваш кешбэк</div><div class="loyalty-discount"><?= $real_card['cashback_percent']===null ? '—' : number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
-                    </div>
-                <?php elseif ($real_card): ?>
-                    <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
-                <?php else: ?>
-                    <div class="loyalty-card">
-                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>ПРИВЯЗКА КАРТЫ</span></div>
-                        <p style="margin:18px 0">Предъявите карту кассиру и получите одноразовый код привязки.</p>
-                        <form method="POST" action="cabinet.php?tab=loyalty">
-                            <input type="hidden" name="loyalty_csrf" value="<?= htmlspecialchars($_SESSION['loyalty_csrf'],ENT_QUOTES) ?>">
-                            <div class="form-group"><label class="form-label" for="link_code">Код от кассира</label><input class="form-control" id="link_code" name="link_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
-                            <button class="btn btn-primary" type="submit" name="link_1c_card">Привязать карту</button>
-                        </form>
-                    </div>
-                <?php endif; ?>
-                </div>
+
             </div>
 
             <div class="cabinet-panel <?= $active_tab === 'lottery' ? 'active' : '' ?>">
@@ -1214,6 +1222,42 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
       lightbox.addEventListener('click',function(e){if(e.target===lightbox)closeQr();});
       document.addEventListener('keydown',function(e){if(e.key==='Escape'&&lightbox.classList.contains('active'))closeQr();});
     });
+    </script>
+    <script>
+    (function(){
+      const url=new URL(location.href),focus=url.searchParams.get('prize_focus');
+      if(url.searchParams.get('tab')!=='loyalty'||!/^[a-f0-9]{64}$/.test(focus||''))return;
+      const card=document.getElementById('promo-'+focus);
+      // The target comes only from the current user's rendered promo list.
+      if(!card)return;
+      document.documentElement.classList.add('pv-prize-arrival');
+      const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      url.searchParams.delete('prize_focus');
+      try{history.replaceState(history.state,'',url.pathname+url.search+url.hash);}catch(e){}
+      function start(){
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          card.scrollIntoView({behavior:reduced?'instant':'smooth',block:'center',inline:'nearest'});
+          let done=false,timeout,frame;
+          const beginPulse=()=>{
+            if(done)return;done=true;clearTimeout(timeout);cancelAnimationFrame(frame);
+            card.classList.add('is-prize-focus');
+            const clean=()=>card.classList.remove('is-prize-focus');
+            card.addEventListener('animationend',e=>{if(e.target===card&&e.animationName==='pvPrizePulse')clean();},{once:true});
+            setTimeout(clean,3100);
+          };
+          if(reduced){beginPulse();return;}
+          let last=card.getBoundingClientRect().top,stable=0,steps=0;
+          function wait(){
+            const r=card.getBoundingClientRect(),top=r.top;
+            stable=Math.abs(top-last)<.5?stable+1:0;last=top;steps++;
+            if(steps>8&&stable>=6&&r.bottom>0&&r.top<innerHeight){beginPulse();return;}
+            frame=requestAnimationFrame(wait);
+          }
+          frame=requestAnimationFrame(wait);timeout=setTimeout(beginPulse,1600);
+        }));
+      }
+      if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});
+    })();
     </script>
     <script src="script.js?v=<?= @filemtime('script.js') ?: time() ?>"></script>
     <script>
