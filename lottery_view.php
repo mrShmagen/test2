@@ -34,6 +34,17 @@ $ui=lottery_ui_state($ls);
 .pv-lottery-counter,.pv-lottery-hint,.pv-lottery-message{font-size:.79rem;color:var(--text-secondary);margin:7px 0;line-height:1.4}
 .pv-lottery-counter{font-weight:750;color:var(--gold-primary,#c8942c)}
 .pv-lottery [hidden]{display:none!important}
+.pv-lottery-amount-select{margin:16px 0;display:grid;gap:8px}
+.pv-lottery-amount-select>label{font-weight:750;font-size:.86rem}
+.pv-lottery-stepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center}
+.pv-lottery-stepper button,.pv-lottery-quick button{min-height:44px;border:1px solid var(--border-color);border-radius:11px;color:inherit;background:rgba(127,127,127,.06);font:inherit;font-weight:750;cursor:pointer}
+.pv-lottery-stepper button{font-size:1.35rem}
+.pv-lottery-stepper input{width:100%;min-width:0;box-sizing:border-box;min-height:48px;text-align:center;border:1px solid #d5a030;border-radius:11px;background:transparent;color:inherit;font:inherit;font-size:1.2rem;font-weight:800;appearance:textfield;-moz-appearance:textfield}
+.pv-lottery-stepper input::-webkit-inner-spin-button,.pv-lottery-stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.pv-lottery-quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pv-lottery-stepper button:disabled,.pv-lottery-quick button:disabled,.pv-lottery-stepper input:disabled{opacity:.5;cursor:default}
+.pv-lottery-current-chance{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border:1px solid #d5a03088;border-radius:12px;background:#d5a03013;font-size:.85rem}
+.pv-lottery-current-chance strong{color:var(--gold-primary,#c8942c);font-size:1.65rem;line-height:1.15}
 .pv-lottery-hub{position:absolute;inset:35%;z-index:2;display:grid;place-content:center;border-radius:50%;background:radial-gradient(circle at 30% 20%,#55535a,#17181b 65%);border:3px solid #e8b955;box-shadow:0 0 0 3px #241c0d,0 0 0 5px #c08a2b,0 3px 14px #0009;color:#ffe4a3;line-height:1.05;pointer-events:none}
 .pv-lottery-hub strong{font-size:clamp(18px,5.5vw,36px);font-weight:850}
 .pv-lottery-hub small{font-size:clamp(8px,2.2vw,13px);letter-spacing:.15em;margin-top:4px}
@@ -84,31 +95,46 @@ $ui=lottery_ui_state($ls);
 <div class="pv-lottery-legend"><span style="color:#d5a030">● Выигрыш</span><span>● Без выигрыша</span></div>
 <form id="pvLotteryForm" method="post" action="cabinet.php?tab=lottery">
 <input type="hidden" name="lottery_play" value="1"><input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_day" value="<?= lottery_e($ui['day']) ?>"><input type="hidden" name="lottery_token" value="<?= lottery_e($ui['token']) ?>">
-<div class="pv-lottery-modes">
-<label class="pv-lottery-mode"><input type="radio" name="lottery_choice" value="split" checked><span class="pv-lottery-mode-body"><span class="pv-lottery-mode-title">По одной</span><b id="pvLotterySplit"><?= $ui['split'] ?>%</b><small>1 попытка</small></span></label>
-<label class="pv-lottery-mode"><input type="radio" name="lottery_choice" value="combined"><span class="pv-lottery-mode-body"><span class="pv-lottery-mode-title">Все сразу</span><b id="pvLotteryCombined"><?= $ui['combined'] ?>%</b><small id="pvLotteryCombinedCount"><?= $ui['left'] ?> из <?= $ui['left'] ?> попыток</small></span></label>
+<input type="hidden" name="lottery_choice" value="split">
+<input type="hidden" name="lottery_units" value="1">
+<div class="pv-lottery-amount-select">
+<label for="pvLotteryUnits">Сколько попыток использовать?</label>
+<div class="pv-lottery-stepper">
+<button type="button" id="pvLotteryMinus" aria-label="Уменьшить количество попыток">−</button>
+<input id="pvLotteryUnits" type="number" inputmode="numeric" min="1" max="<?= $ui['left'] ?>" step="1" value="1" aria-label="Количество попыток">
+<button type="button" id="pvLotteryPlus" aria-label="Увеличить количество попыток">+</button>
 </div>
-<button class="btn btn-primary pv-lottery-spin" type="submit" id="pvLotteryButton" disabled>Крутить рулетку</button>
+<div class="pv-lottery-quick">
+<button type="button" id="pvLotteryOne">Одна попытка</button>
+<button type="button" id="pvLotteryMax">Все попытки</button>
+</div>
+<div class="pv-lottery-current-chance"><span>Шанс выигрыша</span><strong id="pvLotteryChance"><?= $ui['split'] ?>%</strong></div>
+<small class="pv-lottery-hint" id="pvLotteryUnitsHint" hidden>Пока доступны одна или все попытки.</small>
+</div>
+<button class="btn btn-primary pv-lottery-spin" type="submit" id="pvLotteryButton" disabled>Крутить колесо</button>
 </form>
 <p id="pvLotteryMessage" class="pv-lottery-message" role="status" hidden></p>
 <div id="pvLotteryResult" role="status" aria-live="polite" hidden class="pv-lottery-result"></div>
-<button type="button" class="btn btn-secondary" id="pvLotteryNext" hidden>Продолжить</button>
 </div>
 <script>
 (function(){
 "use strict";
 const byId=id=>document.getElementById(id);
-const form=byId('pvLotteryForm'),wheel=byId('pvLotteryWheel'),button=byId('pvLotteryButton'),result=byId('pvLotteryResult'),next=byId('pvLotteryNext'),face=byId('pvLotterySectors'),auto=byId('pvLotteryAuto'),manual=byId('pvLotteryManual'),counter=byId('pvLotteryCounter'),hint=byId('pvLotteryHint'),message=byId('pvLotteryMessage');
-const radios=Array.from(form.querySelectorAll('input[type=radio]'));
+const form=byId('pvLotteryForm'),wheel=byId('pvLotteryWheel'),button=byId('pvLotteryButton'),result=byId('pvLotteryResult'),face=byId('pvLotterySectors'),auto=byId('pvLotteryAuto'),manual=byId('pvLotteryManual'),counter=byId('pvLotteryCounter'),hint=byId('pvLotteryHint'),message=byId('pvLotteryMessage');
+const unitsInput=byId('pvLotteryUnits'),minus=byId('pvLotteryMinus'),plus=byId('pvLotteryPlus'),one=byId('pvLotteryOne'),maxButton=byId('pvLotteryMax'),chanceLabel=byId('pvLotteryChance'),unitsHint=byId('pvLotteryUnitsHint');
 let state=<?= json_encode($ui,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
 const storageKey='pvLotteryAngle:v2:<?= (int)$user_id ?>:'+state.day;
 const NS='http://www.w3.org/2000/svg',COUNT=20,STEP=18;
-let selection=[],manualMode=false,busy=false,awaitContinue=false,pending=null;
+let selection=[],manualMode=false,busy=false,pending=null,selectedUnits=1,showingLast=false,lastChance=null;
 const mod=a=>((a%360)+360)%360;
 let rotation=0;
 try {const saved=sessionStorage.getItem(storageKey);if(saved!==null&&Number.isFinite(Number(saved)))rotation=mod(Number(saved));}catch(e){}
 wheel.style.transform='rotate('+rotation+'deg)';
-function chance(){const checked=radios.find(x=>x.checked);return Number(state[checked?checked.value:'split'])||0;}
+function chance(){
+ if(!state.available||selectedUnits<1)return 0;
+ if(state.gift||state.test)return Number(state.split)||0;
+ return Math.min(Number(state.max),selectedUnits*Number(state.step));
+}
 function need(p){return Math.ceil(p/5);}
 function automatic(p){const n=need(p);return Array.from({length:n},(_,i)=>Math.floor(i*COUNT/n));}
 function fit(p,fill){const n=need(p);selection=selection.slice(0,n);if(fill){for(const i of automatic(p).concat(Array.from({length:COUNT},(_,i)=>i))){if(selection.length===n)break;if(!selection.includes(i))selection.push(i);}}}
@@ -129,7 +155,7 @@ for(let i=0;i<COUNT;i++){
  g.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle(i);}});
  sectors.push({g,gold,label});
 }
-function isEditable(){return state.available&&!busy&&!awaitContinue&&!pending&&manualMode;}
+function isEditable(){return state.available&&!busy&&!pending&&manualMode;}
 function paint(p){
  sectors.forEach(({g,gold,label},i)=>{
   const size=goldSize(i,p),active=selection.includes(i);
@@ -143,28 +169,54 @@ function paint(p){
 }
 function setMessage(t){message.textContent=t||'';message.hidden=!t;}
 function updateControls(preserveWheel){
- const p=chance(),n=need(p),locked=busy||awaitContinue||!!pending||!state.available;
- radios.forEach(x=>x.disabled=locked);
+ const p=chance(),n=need(p),locked=busy||!!pending||!state.available;
+ unitsInput.min=state.available?1:0;unitsInput.max=Math.max(0,state.left);
+ unitsInput.value=String(selectedUnits);form.elements.lottery_units.value=String(selectedUnits);
+ unitsInput.disabled=locked||!state.custom_units;
+ minus.disabled=locked||!state.custom_units||selectedUnits<=1;
+ plus.disabled=locked||!state.custom_units||selectedUnits>=state.left;
+ one.disabled=locked||selectedUnits===1;maxButton.disabled=locked||selectedUnits===state.left;
+ maxButton.textContent='Все попытки ('+state.left+')';
+ unitsHint.hidden=!!state.custom_units||!state.available;
+ chanceLabel.textContent=p+'%';
  auto.disabled=manual.disabled=locked;
  auto.setAttribute('aria-pressed',String(!manualMode));manual.setAttribute('aria-pressed',String(manualMode));
- button.disabled=busy||awaitContinue||!state.available||(!pending&&selection.length!==n);
- // A failed request can only be retried with its original token and selection.
- if(pending&&!busy&&!awaitContinue)button.disabled=false;
- button.textContent=busy?'Рулетка вращается…':pending?'Повторить запрос':state.available?'Крутить рулетку':'Попыток нет';
+ button.disabled=busy||!state.available||(!pending&&selection.length!==n);
+ if(pending&&!busy)button.disabled=false;
+ button.textContent=busy?'Рулетка вращается…':pending?'Повторить запрос':state.available?'Крутить колесо':'Попыток нет';
+ counter.textContent=state.available?'Выбрано '+selection.length+' из '+n+' полей':'Нет доступных попыток';
+ const remainder=p%5;
+ hint.textContent=state.available?(manualMode?'Нажимайте на поля колеса. Повторное нажатие снимает выбор.':'Золотые поля расставлены автоматически.')+(remainder?' Последнее выбранное поле золотое только на '+remainder+'% всей окружности (из 5% поля).':''):'';
  if(preserveWheel){
-  counter.textContent=state.available?'Следующее вращение: '+p+'% · полей: '+n:'Все доступные попытки использованы';
-  hint.textContent=state.available?'Нажмите «Продолжить», чтобы подготовить следующее вращение.':'';
-  sectors.forEach(({g})=>{g.classList.remove('is-selectable');g.setAttribute('tabindex','-1');g.setAttribute('aria-disabled','true');});
+  if(state.available&&lastChance!==p)hint.textContent='Колесо показывает предыдущий результат. Поля следующего вращения обновятся при выборе количества, поля или запуске.';
+  sectors.forEach(({g})=>{g.classList.toggle('is-selectable',isEditable());g.setAttribute('tabindex',isEditable()?'0':'-1');g.setAttribute('aria-disabled',String(!isEditable()));});
   return;
  }
- counter.textContent='Выбрано '+selection.length+' из '+n+' полей';
- const remainder=p%5;
- hint.textContent=(manualMode?'Нажимайте на поля колеса. Повторное нажатие снимает выбор.':'Золотые поля расставлены автоматически.')+(remainder?' Последнее выбранное поле золотое только на '+remainder+'% всей окружности (из 5% поля).':'');
- if(!state.available){counter.textContent='Нет доступных попыток';hint.textContent='';}
- paint(p);
+ showingLast=false;paint(p);
 }
+function prepareUnits(value){
+ if(busy||pending||!state.available)return;
+ let n=Number(value);
+ if(!Number.isSafeInteger(n))n=selectedUnits;
+ n=Math.max(1,Math.min(state.left,n));
+ if(!state.custom_units&&n!==1&&n!==state.left)n=1;
+ selectedUnits=n;
+ if(manualMode)fit(chance(),false);else selection=automatic(chance());
+ setMessage('');updateControls(false);
+}
+minus.addEventListener('click',()=>prepareUnits(selectedUnits-1));
+plus.addEventListener('click',()=>prepareUnits(selectedUnits+1));
+one.addEventListener('click',()=>prepareUnits(1));
+maxButton.addEventListener('click',()=>prepareUnits(state.left));
+unitsInput.addEventListener('input',()=>{
+ const n=Number(unitsInput.value);
+ if(unitsInput.value!==''&&Number.isSafeInteger(n)&&n>=1&&n<=state.left)prepareUnits(n);
+ else button.disabled=true;
+});
+unitsInput.addEventListener('change',()=>prepareUnits(unitsInput.value===''?selectedUnits:unitsInput.value));
 function toggle(i){
  if(!isEditable())return;
+ if(showingLast)updateControls(false);
  const ix=selection.indexOf(i);
  if(ix>=0)selection.splice(ix,1);
  else if(selection.length<need(chance()))selection.push(i);
@@ -172,19 +224,19 @@ function toggle(i){
  setMessage('');updateControls(false);
 }
 function chooseMode(isManual){
- if(busy||awaitContinue||pending||!state.available||manualMode===isManual)return;
+ if(busy||pending||!state.available)return;
+ if(manualMode===isManual){if(showingLast)updateControls(false);return;}
  manualMode=isManual;selection=isManual?[]:automatic(chance());setMessage('');updateControls(false);
 }
 auto.addEventListener('click',()=>chooseMode(false));
 manual.addEventListener('click',()=>chooseMode(true));
-form.addEventListener('change',()=>{if(busy||awaitContinue||pending)return;if(manualMode)fit(chance(),false);else selection=automatic(chance());setMessage('');updateControls(false);});
 function sync(s){
  state=s;byId('pvLotteryPrize').textContent=s.prize||byId('pvLotteryPrize').textContent;
  byId('pvLotteryTest').hidden=!s.test;byId('pvLotteryMeta').hidden=!!s.test;byId('pvLotteryGift').hidden=!s.gift||s.test;
  byId('pvLotteryAmount').textContent=Number(s.amount).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
  byId('pvLotteryLeft').textContent=s.left;
- byId('pvLotterySplit').textContent=s.split+'%';byId('pvLotteryCombined').textContent=s.combined+'%';
- byId('pvLotteryCombinedCount').textContent=s.left+' из '+s.left+' попыток';
+ selectedUnits=s.available?Math.max(1,Math.min(s.left,selectedUnits)):0;
+ if(!s.custom_units&&selectedUnits!==1&&selectedUnits!==s.left)selectedUnits=1;
  form.elements.lottery_day.value=s.day;form.elements.lottery_token.value=s.token;
  setMessage(s.available?'':s.reason||'Все попытки на сегодня использованы.');
 }
@@ -217,19 +269,13 @@ function animate(angle){
 function showResult(r,changed){
  result.replaceChildren();result.hidden=false;
  const h=document.createElement('h3');h.textContent=r.won?'Поздравляем!':'В этот раз не повезло';result.append(h);
- const p=document.createElement('p');p.textContent=r.won?(r.test?'Тестовый выигрыш, промокод не выдан.':r.prize+' — выигрыш сохранён в личном кабинете.'):(state.available?'Остались попытки — можно продолжить.':'Все попытки на сегодня использованы.');result.append(p);
+ const p=document.createElement('p');p.textContent=r.won?(r.test?'Тестовый выигрыш, промокод не выдан.':r.prize+' — выигрыш сохранён в личном кабинете.'):(state.available?'Остались попытки — можно сразу крутить колесо снова.':'Все попытки на сегодня использованы.');result.append(p);
  if(changed){const n=document.createElement('p');n.textContent='Доступный шанс обновился на сервере: '+r.chance+'%.';result.append(n);}
  if(r.code){const c=document.createElement('strong');c.textContent=r.code;result.append(c);const note=document.createElement('p');note.textContent='Промокод пока ожидает подключения касс.';result.append(note);const link=document.createElement('a');link.href='cabinet.php?tab=loyalty';link.textContent='Мои промокоды';result.append(link);}
  if(r.won)for(let i=0;i<55;i++){const c=document.createElement('i');c.className='pv-lottery-confetti';c.style.left=Math.random()*100+'%';c.style.background=['#ffc33d','#fff','#ed713e','#66cc99'][i%4];c.style.animationDelay=Math.random()*.7+'s';c.style.setProperty('--drift',(Math.random()*180-90)+'px');result.append(c);}
 }
-next.addEventListener('click',()=>{
- if(busy||!awaitContinue||!state.available)return;
- awaitContinue=false;next.hidden=true;result.hidden=true;
- if(manualMode)fit(chance(),false);else selection=automatic(chance());
- setMessage('');updateControls(false);
-});
 form.addEventListener('submit',async e=>{
- e.preventDefault();if(button.disabled||busy||awaitContinue)return;
+ e.preventDefault();if(button.disabled||busy)return;
  if(!pending){
   if(!state.available||selection.length!==need(chance()))return;
   pending={data:new FormData(form),chance:chance(),selection:selection.slice()};
@@ -247,9 +293,11 @@ form.addEventListener('submit',async e=>{
   paint(p);
   await animate(stopAngle(p,r.won));
   sync(r.state);
-  pending=null;busy=false;awaitContinue=true;
+  pending=null;busy=false;lastChance=p;showingLast=true;
+  // Keep the result wheel visible until the next interaction, not a reload.
+  if(state.available){if(manualMode)fit(chance(),true);else if(chance()!==p)selection=automatic(chance());}
   updateControls(true);
-  showResult(r,changed);next.hidden=!state.available;
+  showResult(r,changed);
  }catch(err){
   busy=false;setMessage((err.message||'Ошибка соединения')+' Повтор запроса использует тот же токен. Если ошибка сохраняется, обновите страницу вручную.');
   updateControls(false);
