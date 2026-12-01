@@ -13,6 +13,13 @@ if (isset($_POST['lottery_admin_action'])) {
         $title=trim((string)($_POST['prize_title']??''));
         if ($amount===false||$amount<1||$amount>1000000||$chance===false||$chance<1||$chance>100||$max===false||$max<$chance||$max>100||$title===''||mb_strlen($title)>150) throw new RuntimeException('Проверьте параметры.');
         $p->prepare('UPDATE lottery_settings SET enabled=?,step_amount=?,step_chance=?,max_chance=?,prize_title=? WHERE id=1')->execute([isset($_POST['enabled'])?1:0,number_format($amount,2,'.',''),$chance,$max,$title]);
+    } elseif ($action==='boost') {
+        $current=lottery_settings($p);
+        if (!array_key_exists('boost_enabled',$current)) throw new RuntimeException('Сначала выполните SQL обновления усиления.');
+        $title=trim((string)($_POST['boost_title']??''));
+        $codes=lottery_boost_config(['boost_enabled'=>1,'boost_codes'=>(string)($_POST['boost_codes']??'')])['codes'];
+        if (mb_strlen($title)>255||count($codes)>100||array_filter($codes,static function($v){return mb_strlen($v)>100;})|| (isset($_POST['boost_enabled'])&&(!$codes||$title===''))) throw new RuntimeException('Укажите условие и коды товаров (до 100).');
+        $p->prepare('UPDATE lottery_settings SET boost_enabled=?,boost_title=?,boost_codes=? WHERE id=1')->execute([isset($_POST['boost_enabled'])?1:0,$title,implode("\n",$codes)]);
     } elseif ($action==='user') {
         $uid=filter_var($_POST['lottery_user']??null,FILTER_VALIDATE_INT);$mode=$_POST['lottery_mode']??'';
         if (!$uid||!lottery_one($p,'SELECT id FROM users WHERE id=?',[$uid])||!in_array($mode,['normal','excluded','gift','test_win','test_loss'],true)) throw new RuntimeException('Проверьте пользователя и режим.');
