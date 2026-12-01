@@ -35,7 +35,9 @@ $ui=lottery_ui_state($ls);
 .pv-lottery-counter{font-weight:750;color:var(--gold-primary,#c8942c)}
 .pv-lottery [hidden]{display:none!important}
 .pv-lottery-amount-select{margin:16px 0;display:grid;gap:8px}
-.pv-lottery-amount-select>label{font-weight:750;font-size:.86rem}
+.pv-lottery-auto-units{display:grid;gap:8px}
+.pv-lottery-auto-units>label{font-weight:750;font-size:.86rem}
+.pv-lottery-sector.is-manual-anchor .pv-lottery-sector-base{stroke:#fff1b1;stroke-width:1.6}
 .pv-lottery-stepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center}
 .pv-lottery-stepper button,.pv-lottery-quick button{min-height:44px;border:1px solid var(--border-color);border-radius:11px;color:inherit;background:rgba(127,127,127,.06);font:inherit;font-weight:750;cursor:pointer}
 .pv-lottery-stepper button{font-size:1.35rem}
@@ -98,6 +100,7 @@ $ui=lottery_ui_state($ls);
 <input type="hidden" name="lottery_choice" value="split">
 <input type="hidden" name="lottery_units" value="1">
 <div class="pv-lottery-amount-select">
+<div class="pv-lottery-auto-units" id="pvLotteryAutoUnits">
 <label for="pvLotteryUnits">Сколько попыток использовать?</label>
 <div class="pv-lottery-stepper">
 <button type="button" id="pvLotteryMinus" aria-label="Уменьшить количество попыток">−</button>
@@ -108,8 +111,9 @@ $ui=lottery_ui_state($ls);
 <button type="button" id="pvLotteryOne">Одна попытка</button>
 <button type="button" id="pvLotteryMax">Все попытки</button>
 </div>
-<div class="pv-lottery-current-chance"><span>Шанс выигрыша</span><strong id="pvLotteryChance"><?= $ui['split'] ?>%</strong></div>
 <small class="pv-lottery-hint" id="pvLotteryUnitsHint" hidden>Пока доступны одна или все попытки.</small>
+</div>
+<div class="pv-lottery-current-chance"><span>Шанс выигрыша</span><strong id="pvLotteryChance"><?= $ui['split'] ?>%</strong></div>
 </div>
 <button class="btn btn-primary pv-lottery-spin" type="submit" id="pvLotteryButton" disabled>Крутить колесо</button>
 </form>
@@ -121,7 +125,7 @@ $ui=lottery_ui_state($ls);
 "use strict";
 const byId=id=>document.getElementById(id);
 const form=byId('pvLotteryForm'),wheel=byId('pvLotteryWheel'),button=byId('pvLotteryButton'),result=byId('pvLotteryResult'),face=byId('pvLotterySectors'),auto=byId('pvLotteryAuto'),manual=byId('pvLotteryManual'),counter=byId('pvLotteryCounter'),hint=byId('pvLotteryHint'),message=byId('pvLotteryMessage');
-const unitsInput=byId('pvLotteryUnits'),minus=byId('pvLotteryMinus'),plus=byId('pvLotteryPlus'),one=byId('pvLotteryOne'),maxButton=byId('pvLotteryMax'),chanceLabel=byId('pvLotteryChance'),unitsHint=byId('pvLotteryUnitsHint');
+const unitsInput=byId('pvLotteryUnits'),minus=byId('pvLotteryMinus'),plus=byId('pvLotteryPlus'),one=byId('pvLotteryOne'),maxButton=byId('pvLotteryMax'),chanceLabel=byId('pvLotteryChance'),unitsHint=byId('pvLotteryUnitsHint'),autoUnits=byId('pvLotteryAutoUnits');
 let state=<?= json_encode($ui,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
 const storageKey='pvLotteryAngle:v2:<?= (int)$user_id ?>:'+state.day;
 const NS='http://www.w3.org/2000/svg',COUNT=20,STEP=18;
@@ -136,9 +140,28 @@ function chance(){
  return Math.min(Number(state.max),selectedUnits*Number(state.step));
 }
 function need(p){return Math.ceil(p/5);}
+function manualLimit(){
+ if(!state.available)return 0;
+ if(state.gift||state.test||!state.custom_units)return 1;
+ return Math.min(COUNT,state.left,Math.max(1,Math.ceil(Number(state.max)/Math.max(1,Number(state.step)))));
+}
+function refreshManualUnits(){if(manualMode)selectedUnits=selection.length;}
 function automatic(p){const n=need(p);return Array.from({length:n},(_,i)=>Math.floor(i*COUNT/n));}
 function fit(p,fill){const n=need(p);selection=selection.slice(0,n);if(fill){for(const i of automatic(p).concat(Array.from({length:COUNT},(_,i)=>i))){if(selection.length===n)break;if(!selection.includes(i))selection.push(i);}}}
-function goldSize(i,p){const rank=selection.indexOf(i);return rank<0?0:Math.min(STEP,Math.max(0,p*3.6-rank*STEP));}
+function goldSize(i,p){
+ const rank=selection.indexOf(i);
+ const total=p*3.6;
+ if(!manualMode)return rank<0?0:Math.min(STEP,Math.max(0,total-rank*STEP));
+ // A tap consumes one attempt. Preserve the exact winning area for custom odds:
+ // small chances use part of each chosen field; larger chances fill additional fields.
+ if(!selection.length)return 0;
+ if(rank>=0)return Math.min(STEP,total/selection.length);
+ const extra=total-selection.length*STEP;
+ if(extra<=0)return 0;
+ let otherRank=0;
+ for(let j=0;j<i;j++)if(!selection.includes(j))otherRank++;
+ return Math.min(STEP,Math.max(0,extra-otherRank*STEP));
+}
 function point(a,r){const t=a*Math.PI/180;return [100+r*Math.sin(t),100-r*Math.cos(t)];}
 function wedge(start,end){const a=point(start,100),b=point(end,100);return 'M 100 100 L '+a.join(' ')+' A 100 100 0 0 1 '+b.join(' ')+' Z';}
 function svg(tag,attrs){const el=document.createElementNS(NS,tag);Object.keys(attrs).forEach(k=>el.setAttribute(k,attrs[k]));return el;}
@@ -155,21 +178,26 @@ for(let i=0;i<COUNT;i++){
  g.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle(i);}});
  sectors.push({g,gold,label});
 }
-function isEditable(){return state.available&&!busy&&!pending&&manualMode;}
+function isEditable(){return state.available&&!busy&&!pending;}
 function paint(p){
  sectors.forEach(({g,gold,label},i)=>{
   const size=goldSize(i,p),active=selection.includes(i);
   if(size>0){gold.setAttribute('d',wedge(i*STEP,i*STEP+size));gold.removeAttribute('display');}else gold.setAttribute('display','none');
-  label.textContent=size>=STEP-.0001?'★':(size>0?'◐':'·');
+  const anchor=manualMode&&active;
+  const specialAnchor=anchor&&(size<STEP-.0001||p!==selection.length*5);
+  g.classList.toggle('is-manual-anchor',specialAnchor);
+  label.textContent=size>=STEP-.0001?'★':(size>0?'◐':(anchor?'✓':'·'));
   label.setAttribute('fill',size>STEP/2?'#43270b':'#d0d2d8');
-  g.setAttribute('aria-label','Поле '+(i+1)+(size>0?(size<STEP-.0001?', частично выигрышное':', выигрышное'):', тёмное'));
+  g.setAttribute('aria-label','Поле '+(i+1)+(anchor?', выбрано':'')+(size>0?(size<STEP-.0001?', частично выигрышное':', выигрышное'):', тёмное'));
   g.classList.toggle('is-selectable',isEditable());
-  g.setAttribute('role','button');g.setAttribute('tabindex',isEditable()?'0':'-1');g.setAttribute('aria-pressed',String(active));g.setAttribute('aria-disabled',String(!isEditable()));
+  g.setAttribute('role','button');g.setAttribute('tabindex',isEditable()?'0':'-1');g.setAttribute('aria-pressed',String(manualMode?active:size>0));g.setAttribute('aria-disabled',String(!isEditable()));
  });
 }
 function setMessage(t){message.textContent=t||'';message.hidden=!t;}
 function updateControls(preserveWheel){
- const p=chance(),n=need(p),locked=busy||!!pending||!state.available;
+ refreshManualUnits();
+ const p=chance(),n=need(p),locked=busy||!!pending||!state.available,limit=manualLimit();
+ autoUnits.hidden=manualMode;
  unitsInput.min=state.available?1:0;unitsInput.max=Math.max(0,state.left);
  unitsInput.value=String(selectedUnits);form.elements.lottery_units.value=String(selectedUnits);
  unitsInput.disabled=locked||!state.custom_units;
@@ -181,27 +209,34 @@ function updateControls(preserveWheel){
  chanceLabel.textContent=p+'%';
  auto.disabled=manual.disabled=locked;
  auto.setAttribute('aria-pressed',String(!manualMode));manual.setAttribute('aria-pressed',String(manualMode));
- button.disabled=busy||!state.available||(!pending&&selection.length!==n);
+ button.disabled=busy||!state.available||(!pending&&(manualMode?selection.length===0:selection.length!==n));
  if(pending&&!busy)button.disabled=false;
  button.textContent=busy?'Рулетка вращается…':pending?'Повторить запрос':state.available?'Крутить колесо':'Попыток нет';
- counter.textContent=state.available?'Выбрано '+selection.length+' из '+n+' полей':'Нет доступных попыток';
+ counter.textContent=state.available?'Выбрано '+selection.length+' из '+(manualMode?limit:n)+' полей':'Нет доступных попыток';
  const remainder=p%5;
- hint.textContent=state.available?(manualMode?'Нажимайте на поля колеса. Повторное нажатие снимает выбор.':'Золотые поля расставлены автоматически.')+(remainder?' Последнее выбранное поле золотое только на '+remainder+'% всей окружности (из 5% поля).':''):'';
+ if(!state.available)hint.textContent='';
+ else if(manualMode){
+  hint.textContent=selection.length===0?'Выберите хотя бы одно поле на колесе.':'Нажмите на поле, чтобы добавить попытку или снять выбор.';
+  if(!state.custom_units&&state.left>1)hint.textContent+=' Пока в ручном режиме доступна одна попытка.';
+  else if(state.gift||state.test)hint.textContent+=' Доступен специальный режим.';
+  else if(Number(state.step)!==5||Number(state.max)%5!==0)hint.textContent+=' Одно нажатое поле — одна попытка; золотая площадь соответствует шансу.';
+  if(state.custom_units&&!state.gift&&!state.test&&limit===COUNT&&state.left>COUNT&&Number(state.max)>COUNT*Number(state.step))hint.textContent+=' Для большего количества используйте авторасстановку.';
+ }else hint.textContent='Нажмите на любое поле, чтобы перейти к ручному выбору.'+(remainder?' Последнее золотое поле окрашено частично.':'');
  if(preserveWheel){
-  if(state.available&&lastChance!==p)hint.textContent='Колесо показывает предыдущий результат. Поля следующего вращения обновятся при выборе количества, поля или запуске.';
+  if(state.available&&lastChance!==p&&(!manualMode||selection.length>0))hint.textContent='Колесо показывает предыдущий результат. Поля следующего вращения обновятся при выборе количества, поля или запуске.';
   sectors.forEach(({g})=>{g.classList.toggle('is-selectable',isEditable());g.setAttribute('tabindex',isEditable()?'0':'-1');g.setAttribute('aria-disabled',String(!isEditable()));});
   return;
  }
  showingLast=false;paint(p);
 }
 function prepareUnits(value){
- if(busy||pending||!state.available)return;
+ if(busy||pending||!state.available||manualMode)return;
  let n=Number(value);
  if(!Number.isSafeInteger(n))n=selectedUnits;
  n=Math.max(1,Math.min(state.left,n));
  if(!state.custom_units&&n!==1&&n!==state.left)n=1;
  selectedUnits=n;
- if(manualMode)fit(chance(),false);else selection=automatic(chance());
+ selection=automatic(chance());
  setMessage('');updateControls(false);
 }
 minus.addEventListener('click',()=>prepareUnits(selectedUnits-1));
@@ -216,17 +251,26 @@ unitsInput.addEventListener('input',()=>{
 unitsInput.addEventListener('change',()=>prepareUnits(unitsInput.value===''?selectedUnits:unitsInput.value));
 function toggle(i){
  if(!isEditable())return;
- if(showingLast)updateControls(false);
+ if(!manualMode){
+  // The first touch replaces the automatic layout with the chosen field.
+  manualMode=true;selection=[];
+ }
  const ix=selection.indexOf(i);
  if(ix>=0)selection.splice(ix,1);
- else if(selection.length<need(chance()))selection.push(i);
- else {setMessage('Сначала снимите выделение с одного из выбранных полей.');return;}
- setMessage('');updateControls(false);
+ else if(selection.length<manualLimit())selection.push(i);
+ else {setMessage('Достигнут лимит полей. Можно снять выделение с любого выбранного поля.');return;}
+ refreshManualUnits();setMessage('');updateControls(false);
 }
 function chooseMode(isManual){
  if(busy||pending||!state.available)return;
  if(manualMode===isManual){if(showingLast)updateControls(false);return;}
- manualMode=isManual;selection=isManual?[]:automatic(chance());setMessage('');updateControls(false);
+ if(isManual){manualMode=true;selection=[];selectedUnits=0;}
+ else {
+  manualMode=false;selectedUnits=Math.max(1,Math.min(state.left,selectedUnits));
+  if(!state.custom_units&&selectedUnits!==1&&selectedUnits!==state.left)selectedUnits=1;
+  selection=automatic(chance());
+ }
+ setMessage('');updateControls(false);
 }
 auto.addEventListener('click',()=>chooseMode(false));
 manual.addEventListener('click',()=>chooseMode(true));
@@ -235,8 +279,11 @@ function sync(s){
  byId('pvLotteryTest').hidden=!s.test;byId('pvLotteryMeta').hidden=!!s.test;byId('pvLotteryGift').hidden=!s.gift||s.test;
  byId('pvLotteryAmount').textContent=Number(s.amount).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
  byId('pvLotteryLeft').textContent=s.left;
- selectedUnits=s.available?Math.max(1,Math.min(s.left,selectedUnits)):0;
- if(!s.custom_units&&selectedUnits!==1&&selectedUnits!==s.left)selectedUnits=1;
+ if(manualMode){selection=selection.slice(0,manualLimit());refreshManualUnits();}
+ else {
+  selectedUnits=s.available?Math.max(1,Math.min(s.left,selectedUnits)):0;
+  if(!s.custom_units&&selectedUnits!==1&&selectedUnits!==s.left)selectedUnits=1;
+ }
  form.elements.lottery_day.value=s.day;form.elements.lottery_token.value=s.token;
  setMessage(s.available?'':s.reason||'Все попытки на сегодня использованы.');
 }
@@ -277,7 +324,7 @@ function showResult(r,changed){
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(button.disabled||busy)return;
  if(!pending){
-  if(!state.available||selection.length!==need(chance()))return;
+  if(!state.available||(manualMode?selection.length===0:selection.length!==need(chance())))return;
   pending={data:new FormData(form),chance:chance(),selection:selection.slice()};
  }
  busy=true;result.hidden=true;setMessage('');updateControls(false);
@@ -289,13 +336,13 @@ form.addEventListener('submit',async e=>{
   const p=Number(r.chance);
   if(!Number.isInteger(p)||p<0||p>100||typeof r.won!=='boolean')throw Error('Некорректный ответ сервера.');
   const changed=p!==pending.chance;
-  selection=pending.selection.slice();fit(p,true);
+  selection=pending.selection.slice();if(!manualMode)fit(p,true);
   paint(p);
   await animate(stopAngle(p,r.won));
   sync(r.state);
   pending=null;busy=false;lastChance=p;showingLast=true;
   // Keep the result wheel visible until the next interaction, not a reload.
-  if(state.available){if(manualMode)fit(chance(),true);else if(chance()!==p)selection=automatic(chance());}
+  if(state.available&&!manualMode&&chance()!==p)selection=automatic(chance());
   updateControls(true);
   showResult(r,changed);
  }catch(err){
