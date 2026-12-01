@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS lottery_spins (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, day_id BIGINT UNSIGNED NOT NULL,
  user_id INT UNSIGNED NOT NULL, request_token CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  chance INT UNSIGNED NOT NULL, won TINYINT NOT NULL, special_gift TINYINT NOT NULL DEFAULT 0,
+ used_units INT UNSIGNED DEFAULT NULL,
  prize_code CHAR(10) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
  prize_title VARCHAR(150) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  UNIQUE KEY user_request(user_id,request_token), UNIQUE KEY prize_code(prize_code), KEY day_id(day_id), KEY user_id(user_id)
