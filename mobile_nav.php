@@ -21,15 +21,12 @@ $navColumns = $navCabinetAllowed ? 5 : ($navLogin ? 4 : 3);
  <a href="shops.php" data-section="shops"><i class="fa-solid fa-location-dot"></i><span>Магазины</span></a>
  <?php if ($navCabinetAllowed): ?>
  <div class="pv-cabinet-nav-slot">
- <?php if($page==='cabinet.php'): ?>
- <button type="button" class="pv-cabinet-menu-toggle" aria-label="Меню личного кабинета" aria-expanded="false" aria-controls="pv-cabinet-menu"><i class="fa-solid fa-bars"></i></button>
+ <button type="button" class="pv-cabinet-menu-toggle" data-section="profile" aria-label="Открыть меню личного кабинета" aria-expanded="false" aria-controls="pv-cabinet-menu"><i class="fa-solid fa-chevron-up pv-cabinet-chevron" aria-hidden="true"></i><i class="fa-solid fa-user" aria-hidden="true"></i><span>Кабинет</span></button>
  <div id="pv-cabinet-menu" class="pv-cabinet-menu" hidden>
  <?= pv_cabinet_menu_links() ?>
  <?php if(($_SESSION['user']['role']??'')==='admin'): ?><a href="admin.php"><i class="fa-solid fa-user-shield"></i> Админка</a><?php endif; ?>
  <a href="cabinet.php?action=logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
  </div>
- <?php endif; ?>
- <a href="cabinet.php?tab=loyalty" data-section="profile"><i class="fa-solid fa-user"></i><span>Кабинет</span></a>
  </div>
  <?php elseif ($navLogin): ?>
  <a href="index.php?open_cabinet=login"><i class="fa-solid fa-right-to-bracket"></i><span>Войти</span></a>
@@ -48,15 +45,16 @@ $navColumns = $navCabinetAllowed ? 5 : ($navLogin ? 4 : 3);
 <script>
 (function(){
  var page=<?= json_encode($page) ?>, tab=<?= json_encode(isset($active_tab)&&is_string($active_tab)?$active_tab:(is_string($mobileTab)?$mobileTab:'loyalty'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
- function mark(){var active=page==='cabinet.php'?'profile':page==='shops.php'?'shops':(page==='product.php'||page==='catalog.php')?'catalog':location.hash==='#catalog-section'?'catalog':location.hash==='#shops-section'?'shops':'home';document.querySelectorAll('.pv-mobile-nav a[data-section]').forEach(function(a){a.classList.toggle('active',a.dataset.section===active);});}
+ function mark(){var active=page==='cabinet.php'?'profile':page==='shops.php'?'shops':(page==='product.php'||page==='catalog.php')?'catalog':location.hash==='#catalog-section'?'catalog':location.hash==='#shops-section'?'shops':'home';document.querySelectorAll('.pv-mobile-nav [data-section]').forEach(function(a){a.classList.toggle('active',a.dataset.section===active);});}
  mark();window.addEventListener('hashchange',mark);
  var menuToggle=document.querySelector('.pv-cabinet-menu-toggle'),menu=document.getElementById('pv-cabinet-menu');
  if(menuToggle&&menu){
  function closeMenu(){menu.hidden=true;menuToggle.setAttribute('aria-expanded','false');}
  menuToggle.addEventListener('click',function(e){e.stopPropagation();menu.hidden=!menu.hidden;menuToggle.setAttribute('aria-expanded',String(!menu.hidden));});
  document.addEventListener('click',function(e){if(!menu.contains(e.target)&&!menuToggle.contains(e.target))closeMenu();});
- document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu();});
- menu.querySelectorAll('a').forEach(function(a){var t=new URL(a.href).searchParams.get('tab');if(t===tab){a.classList.add('current');a.setAttribute('aria-current','page');}});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!menu.hidden){closeMenu();menuToggle.focus();}});
+ menu.addEventListener('click',function(e){if(e.target.closest('a'))closeMenu();});
+ menu.querySelectorAll('a').forEach(function(a){var t=new URL(a.href).searchParams.get('tab');if(page==='cabinet.php'&&t===tab){a.classList.add('current');a.setAttribute('aria-current','page');}});
  }
 
  var trigger=document.querySelector('.pv-mobile-card'),overlay=document.getElementById('pv-card-overlay'),qr=document.getElementById('pv-card-qr'),msg=document.getElementById('pv-card-message'),cash=document.getElementById('pv-card-cashback'),link=document.getElementById('pv-card-link'),seq=0,previousOverflow='';
@@ -64,6 +62,7 @@ $navColumns = $navCabinetAllowed ? 5 : ($navLogin ? 4 : 3);
  function closeCard(){seq++;overlay.hidden=true;qr.textContent='';document.body.style.overflow=previousOverflow;trigger.focus();}
  function loadQR(){return new Promise(function(resolve,reject){if(window.QRCode){resolve();return;}var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}
  function openCard(){
+ if(menuToggle&&menu){menu.hidden=true;menuToggle.setAttribute('aria-expanded','false');}
  var run=++seq;if(overlay.hidden)previousOverflow=document.body.style.overflow;overlay.hidden=false;document.body.style.overflow='hidden';qr.textContent='';cash.textContent='';msg.textContent='Загрузка карты…';link.hidden=true;overlay.querySelector('button').focus();
  fetch('mobile_card.php',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
  if(run!==seq)return;
