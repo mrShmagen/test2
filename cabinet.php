@@ -69,7 +69,7 @@ $message = '';
 $error = '';
 $minAge = 18;
 $active_tab = $_GET['tab'] ?? 'loyalty';
-if (!in_array($active_tab, ['profile', 'security', 'favorites', 'loyalty'], true)) $active_tab = 'loyalty';
+if (!in_array($active_tab, ['profile', 'security', 'favorites', 'loyalty', 'receipts'], true)) $active_tab = 'loyalty';
 
 $stmt = mysqli_prepare($db, 'SELECT id, login, role, name, birth_date, created_at FROM users WHERE id = ?');
 mysqli_stmt_bind_param($stmt, 'i', $user_id);
@@ -126,6 +126,28 @@ try {
     $loyalty_unavailable=true;
     if (isset($_POST['link_1c_card'])) $error='Сервис карт временно недоступен. Попробуйте позднее.';
     error_log('Cabinet loyalty service unavailable: '.get_class($e));
+}
+$receipt_rows = [];
+$receipt_error = false;
+$receipt_more = false;
+$receipt_page = max(1,min(1000,(int)($_GET['receipt_page']??1)));
+if ($active_tab === 'receipts' && !$loyalty_unavailable && $real_card && (int)$real_card['is_active']===1) {
+    try {
+        $offset=($receipt_page-1)*20;
+        // Never trust a card identifier supplied by the browser. Match the owner
+        // as well, so a reassigned card cannot expose its previous owner's receipts.
+        $rq=loyalty1c_db()->prepare("SELECT r.receipt_number,r.receipt_date,r.store_name,r.total_amount,r.bonus_accrued,r.bonus_spent,r.is_return
+          FROM loyalty_receipts r INNER JOIN loyalty_cards_1c c ON c.card_guid=r.card_guid AND c.owner_guid=r.owner_guid
+          WHERE c.user_id=? AND c.is_active=1 AND r.is_cancelled=0
+          ORDER BY r.receipt_date DESC,r.id DESC LIMIT 21 OFFSET ".$offset);
+        $rq->execute([$user_id]);
+        $receipt_rows=$rq->fetchAll(PDO::FETCH_ASSOC);
+        $receipt_more=count($receipt_rows)>20;
+        if ($receipt_more) array_pop($receipt_rows);
+    } catch (Throwable $e) {
+        $receipt_error=true;
+        error_log('Receipt history unavailable: '.get_class($e));
+    }
 }
 $loyalty_categories = [];
 $lcRes = mysqli_query($db, "SELECT c.id,c.name,COALESCE(SUM(lp.quantity),0) purchased FROM categories c LEFT JOIN loyalty_purchases lp ON lp.category_id=c.id AND lp.user_id=" . (int)$user_id . " WHERE COALESCE(c.is_visible,1)=1 GROUP BY c.id,c.name ORDER BY c.sort_order,c.id");
@@ -673,7 +695,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                             <a href="cabinet.php?tab=profile" class="user-menu-item"><i class="fa-solid fa-id-card"></i> Профиль</a>
                             <a href="cabinet.php?tab=loyalty" class="user-menu-item"><i class="fa-solid fa-credit-card"></i> Карта и бонусы</a>
                             <a href="cabinet.php?tab=security" class="user-menu-item"><i class="fa-solid fa-key"></i> Безопасность</a>
-                            <a href="cabinet.php?tab=favorites" class="user-menu-item"><i class="fa-solid fa-heart"></i> Избранное</a>
+                            <a href="cabinet.php?tab=receipts" class="cabinet-nav-item <?= $active_tab === 'receipts' ? 'active' : '' ?>"><i class="fa-solid fa-receipt"></i> <span>История покупок</span></a>
+                <a href="cabinet.php?tab=favorites" class="user-menu-item"><i class="fa-solid fa-heart"></i> Избранное</a>
                             <div class="user-menu-divider"></div>
                             <a href="cabinet.php?action=logout" class="user-menu-item cabinet-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
                         </div>
@@ -845,6 +868,36 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     </div>
                 <?php endif; ?>
                 </div>
+            </div>
+
+            <div class="cabinet-panel <?= $active_tab === 'receipts' ? 'active' : '' ?>">
+                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-receipt" style="color:var(--gold-primary);margin-right:8px"></i>История покупок</h2><p>Покупки и операции с бонусами по вашей дисконтной карте</p></div>
+                <?php if ($receipt_error || $loyalty_unavailable): ?>
+                    <p class="loyalty-empty">История покупок временно недоступна.</p>
+                <?php elseif (!$real_card || (int)$real_card['is_active']!==1): ?>
+                    <p class="loyalty-empty">Для просмотра покупок нужна активная привязанная карта.</p>
+                    <a class="btn btn-primary" href="cabinet.php?tab=loyalty#cabinet-card">Моя карта</a>
+                <?php elseif (!$receipt_rows): ?>
+                    <p class="loyalty-empty">Покупок пока нет на этой странице.</p>
+                <?php else: foreach ($receipt_rows as $receipt): ?>
+                    <div class="loyalty-progress-card" style="padding:16px;margin-bottom:12px">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+                            <div><strong><?= htmlspecialchars($receipt['store_name'],ENT_QUOTES,'UTF-8') ?></strong><div style="color:var(--text-secondary);font-size:.85rem;margin-top:5px"><?= htmlspecialchars(date('d.m.Y H:i',strtotime($receipt['receipt_date']))) ?> · Чек <?= htmlspecialchars($receipt['receipt_number']??'',ENT_QUOTES,'UTF-8') ?></div></div>
+                            <div style="text-align:right"><strong style="font-size:1.2rem"><?= (int)$receipt['is_return']===1?'−':'' ?><?= number_format(abs((float)$receipt['total_amount']),2,',',' ') ?> ₽</strong><?php if ((int)$receipt['is_return']===1): ?><div style="color:var(--text-secondary);font-size:.85rem">Возврат</div><?php endif; ?></div>
+                        </div>
+                        <div style="display:flex;gap:8px 20px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-color);font-size:.9rem">
+                            <span>Начисление: <strong style="color:#22a06b"><?= number_format((float)$receipt['bonus_accrued'],2,',',' ') ?></strong></span>
+                            <span><?= (int)$receipt['is_return']===1?'Бонусы по оплате':'Списано' ?>: <strong><?= number_format((float)$receipt['bonus_spent'],2,',',' ') ?></strong></span>
+                        </div>
+                    </div>
+                <?php endforeach; endif; ?>
+                <?php if (!$receipt_error && ($receipt_page>1 || $receipt_more)): ?>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px">
+                    <?php if ($receipt_page>1): ?><a class="btn btn-secondary" href="cabinet.php?tab=receipts&amp;receipt_page=<?= $receipt_page-1 ?>">Назад</a><?php else: ?><span></span><?php endif; ?>
+                    <span>Страница <?= $receipt_page ?></span>
+                    <?php if ($receipt_more && $receipt_page<1000): ?><a class="btn btn-secondary" href="cabinet.php?tab=receipts&amp;receipt_page=<?= $receipt_page+1 ?>">Далее</a><?php else: ?><span></span><?php endif; ?>
+                </div>
+                <?php endif; ?>
             </div>
 
             <div class="cabinet-panel <?= $active_tab === 'security' ? 'active' : '' ?>">
