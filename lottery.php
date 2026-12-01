@@ -53,7 +53,7 @@ function lottery_state(int $uid): array {
     if ($d) {
         if (strtolower($card['owner_guid'])!==$d['owner_guid']) return array_merge($base,['reason'=>'Карта была изменена после начала игры.']);
         $left=(int)$d['total_units']-(int)$d['used_units'];
-        return array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>$d['play_mode'],'step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title']]);
+        return array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title']]);
     }
     if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid=? AND play_date=?',[strtolower($card['owner_guid']),$base['day']])) return array_merge($base,['reason'=>'Попытки этой карты уже зарегистрированы.']);
     $r=lottery_receipts($card,$s,$base['day']);
@@ -86,7 +86,7 @@ function lottery_play(int $uid,string $choice,string $token,string $day): array 
             $q->execute([$uid,$owner,$day,$choice,$r['units'],$r['amount'],$s['step_amount'],$s['step_chance'],$s['max_chance'],$s['prize_title']]);
             $d=lottery_one($p,'SELECT * FROM lottery_days WHERE id=?',[$p->lastInsertId()]);
         }
-        if ($d['owner_guid']!==$owner||$d['play_mode']!==$choice) throw new RuntimeException('Режим уже выбран. Обновите страницу.');
+        if ($d['owner_guid']!==$owner) throw new RuntimeException('Карта была изменена после начала игры.');
         $left=(int)$d['total_units']-(int)$d['used_units'];
         if ($left<1) throw new RuntimeException('Все попытки использованы.');
         $use=$choice==='combined'?$left:1;
@@ -105,7 +105,7 @@ function lottery_play(int $uid,string $choice,string $token,string $day): array 
         $p->prepare('UPDATE lottery_days SET used_units=used_units+? WHERE id=?')->execute([$use,$d['id']]);
         if ($gift) $p->prepare("UPDATE lottery_user_settings SET mode='normal' WHERE user_id=? AND mode='gift'")->execute([$uid]);
         $p->commit();
-        return lottery_result(['won'=>$won,'chance'=>$chance,'prize_code'=>$code,'prize_title'=>$d['prize_title']]);
+        return array_merge(lottery_result(['won'=>$won,'chance'=>$chance,'prize_code'=>$code,'prize_title'=>$d['prize_title']]),['left'=>$left-$use]);
     } catch(Throwable $e) {if($p->inTransaction())$p->rollBack();throw $e;}
 }
 function lottery_promos(int $uid): array {
