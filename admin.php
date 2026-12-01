@@ -716,6 +716,10 @@ try {
 } catch(Throwable $e){error_log('Profile admin unavailable: '.get_class($e));}
 // ==================== ЗАГРУЗКА ДАННЫХ ДЛЯ РЕНДЕРА ====================
 $active_tab = $_GET['tab'] ?? 'products';
+if ($active_tab==='lottery') {
+    require_once __DIR__.'/lottery.php';
+    require __DIR__.'/lottery_admin.php';
+}
 $stats      = get_stats();
 
 $categories = in_array($active_tab, ['products', 'categories', 'attributes'], true) ? get_categories() : [];
@@ -843,6 +847,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 <li><a href="?tab=combos" class="admin-nav-item <?= $active_tab === 'combos' ? 'active' : '' ?>"><i class="fa-solid fa-fire"></i> Комбо-наборы</a></li>
                 <li><a href="?tab=shops" class="admin-nav-item <?= $active_tab === 'shops' ? 'active' : '' ?>"><i class="fa-solid fa-shop"></i> Магазины (7 точек)</a></li>
                 <li><a href="?tab=loyalty" class="admin-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-award"></i> Программа лояльности</a></li>
+                <li><a href="?tab=lottery" class="admin-nav-item <?= $active_tab === 'lottery' ? 'active' : '' ?>"><i class="fa-solid fa-gift"></i> Розыгрыш</a></li>
                 <li><a href="tycoon/economy.php" class="admin-nav-item"><i class="fa-solid fa-gamepad"></i> Империя пивоваров</a></li>
                 <li><a href="?tab=profile_requests" class="admin-nav-item <?= $active_tab==='profile_requests'?'active':'' ?>"><i class="fa-solid fa-bell"></i> Изменения профиля <?php if($profile_pending): ?><strong style="background:#dc2626;color:white;border-radius:20px;padding:2px 8px"><?= $profile_pending ?></strong><?php endif; ?></a></li>
                 <li><a href="?tab=users" class="admin-nav-item <?= $active_tab === 'users' ? 'active' : '' ?>"><i class="fa-solid fa-users"></i> Пользователи</a></li>
@@ -901,6 +906,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
+            <?php if ($active_tab === 'lottery') require __DIR__.'/lottery_admin_view.php'; ?>
             <?php if ($active_tab === 'products'): ?>
                 <div class="admin-section-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h3>Список сортов пива (<?= count($products) ?>)</h3>
