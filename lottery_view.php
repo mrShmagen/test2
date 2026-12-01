@@ -435,6 +435,7 @@ function closeWin(){
 }
 winClose.addEventListener('click',closeWin);
 winDialog.addEventListener('cancel',e=>{if(prizeDestination)e.preventDefault();});
+window.addEventListener('pageshow',e=>{if(e.persisted){document.documentElement.classList.remove('pv-prize-leaving');winDialog.classList.remove('is-leaving');prizeNavigating=false;winClose.disabled=false;}});
 winDialog.addEventListener('close',()=>{if(!button.disabled)button.focus();});
 function showResult(r,changed){
  result.replaceChildren();result.hidden=!!r.won;
@@ -449,6 +450,7 @@ function showResult(r,changed){
   try{
    if(typeof QRCode==='undefined')throw Error('QR unavailable');
    new QRCode(qr,{text:String(r.code),width:164,height:164,correctLevel:QRCode.CorrectLevel.H});
+   qr.removeAttribute('title');
   }catch(e){qr.replaceChildren();qr.textContent='QR-код доступен в личном кабинете.';}
   const note=document.createElement('p');note.textContent='Промокод ожидает активации.';target.append(note);
   prizeDestination='cabinet.php?tab=loyalty'+(/^[a-f0-9]{64}$/.test(r.promo_focus||'')?'&prize_focus='+r.promo_focus:'');
