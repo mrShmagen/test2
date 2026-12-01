@@ -24,6 +24,11 @@ $lottery_admin_settings=lottery_settings($p);
 $lottery_search=trim((string)($_GET['lottery_search']??''));
 $uq=$p->prepare("SELECT u.id,u.login,u.name,COALESCE(l.mode,'normal') AS mode FROM users u LEFT JOIN lottery_user_settings l ON l.user_id=u.id WHERE u.login LIKE ? OR COALESCE(u.name,'') LIKE ? OR CAST(u.id AS CHAR)=? ORDER BY (l.mode IS NOT NULL AND l.mode<>'normal') DESC,u.id DESC LIMIT 100");
 $uq->execute(['%'.$lottery_search.'%','%'.$lottery_search.'%',$lottery_search]);$lottery_users=$uq->fetchAll(PDO::FETCH_ASSOC);
-$lottery_log=$p->query('SELECT s.*,u.login,d.play_date,d.eligible_total,d.total_units,CASE WHEN s.id=(SELECT MAX(x.id) FROM lottery_spins x WHERE x.day_id=d.id) THEN GREATEST(1,d.used_units-(SELECT COUNT(*) FROM lottery_spins y WHERE y.day_id=d.id)+1) ELSE 1 END AS spin_units FROM lottery_spins s JOIN lottery_days d ON d.id=s.day_id LEFT JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
+// New spins record exact consumption. Reconstruct only pre-migration spins
+// using the original rule (one per spin, except the last legacy spin).
+$spinUnitsExpr=lottery_has_spin_units($p)
+    ? 'CASE WHEN s.used_units IS NOT NULL THEN s.used_units WHEN s.id=(SELECT MAX(x.id) FROM lottery_spins x WHERE x.day_id=d.id AND x.used_units IS NULL) THEN GREATEST(1,d.used_units-COALESCE((SELECT SUM(y.used_units) FROM lottery_spins y WHERE y.day_id=d.id),0)-(SELECT COUNT(*) FROM lottery_spins z WHERE z.day_id=d.id AND z.used_units IS NULL)+1) ELSE 1 END'
+    : 'CASE WHEN s.id=(SELECT MAX(x.id) FROM lottery_spins x WHERE x.day_id=d.id) THEN GREATEST(1,d.used_units-(SELECT COUNT(*) FROM lottery_spins y WHERE y.day_id=d.id)+1) ELSE 1 END';
+$lottery_log=$p->query('SELECT s.*,u.login,d.play_date,d.eligible_total,d.total_units,'.$spinUnitsExpr.' AS spin_units FROM lottery_spins s JOIN lottery_days d ON d.id=s.day_id LEFT JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
 $lottery_stats=$p->query('SELECT COUNT(*) AS spins,COALESCE(SUM(won),0) AS wins FROM lottery_spins')->fetch(PDO::FETCH_ASSOC);
 } catch(Throwable $e) {if(isset($p)&&$p->inTransaction())$p->rollBack();error_log('Lottery admin: '.$e->getMessage());$error=$e instanceof PDOException?'Не удалось открыть розыгрыш. Проверьте установку SQL.':$e->getMessage();$lottery_admin_settings=null;}
