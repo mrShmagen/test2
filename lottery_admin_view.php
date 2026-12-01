@@ -15,6 +15,17 @@
 </form>
 <p>Чеки за предыдущий календарный день (Москва). Настройки уже начатой игры сохраняются. Призы пока не погашаются в кассе.</p>
 </div>
+<div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
+<h3>Усилить ×2</h3>
+<?php if(!array_key_exists('boost_enabled',$s)): ?><p>Для настройки усиления выполните SQL обновления.</p><?php else: ?>
+<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px">
+<input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="boost">
+<label><input type="checkbox" name="boost_enabled" <?= $s['boost_enabled']?'checked':'' ?>> Включить усиление</label>
+<label>Условие для покупателя<input class="form-control" name="boost_title" maxlength="255" value="<?= lottery_e($s['boost_title']) ?>" placeholder="Например: леденец или пачка чипсов"></label>
+<label>Коды номенклатуры из 1С (по одному на строку, любой из списка)<textarea class="form-control" name="boost_codes" rows="5"><?= lottery_e($s['boost_codes']) ?></textarea></label>
+<p>Условие: вчера в одном действующем чеке с суммой без табака не меньше порога попытки куплен хотя бы один указанный товар. Усиление удваивает шанс, но не списывает дополнительные попытки. Действует на все вращения дня до максимума шанса.</p>
+<button class="btn btn-primary">Сохранить усиление</button>
+</form><?php endif; ?></div>
 <h3>Участники</h3>
 <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><input type="hidden" name="tab" value="lottery"><input class="form-control" name="lottery_search" value="<?= lottery_e($lottery_search) ?>" placeholder="Логин, телефон, имя или ID" style="max-width:350px"><button class="btn btn-secondary">Найти</button></form>
 <?php $modes=['normal'=>'Обычный','excluded'=>'Исключён из акции','gift'=>'Разовый гарантированный подарок','test_win'=>'Тест: выигрыш без промокода','test_loss'=>'Тест: проигрыш без промокода']; ?>
@@ -26,7 +37,7 @@
 </form>
 <?php endforeach; ?>
 <h3 style="margin-top:24px">Последние 100 вращений</h3>
-<div style="overflow:auto"><table class="admin-table"><thead><tr><th>Дата</th><th>Участник</th><th>Попыток потрачено</th><th>Шанс</th><th>Результат</th><th>Код</th></tr></thead><tbody>
-<?php foreach($lottery_log as $r): ?><tr><td><?= lottery_e($r['created_at']) ?></td><td><?= lottery_e($r['login']) ?> #<?= (int)$r['user_id'] ?></td><td><?= (int)$r['spin_units'] ?></td><td><?= (int)$r['chance'] ?>%</td><td><?= $r['won']?($r['special_gift']?'Персональный подарок':'Выигрыш'):'Проигрыш' ?></td><td><?= lottery_e($r['prize_code']) ?></td></tr><?php endforeach; ?>
+<div style="overflow:auto"><table class="admin-table"><thead><tr><th>Дата</th><th>Участник</th><th>Попыток потрачено</th><th>Шанс</th><th>×2</th><th>Результат</th><th>Код</th></tr></thead><tbody>
+<?php foreach($lottery_log as $r): ?><tr><td><?= lottery_e($r['created_at']) ?></td><td><?= lottery_e($r['login']) ?> #<?= (int)$r['user_id'] ?></td><td><?= (int)$r['spin_units'] ?></td><td><?= (int)$r['chance'] ?>%</td><td><?= !empty($r['boosted'])?'Да':'—' ?></td><td><?= $r['won']?($r['special_gift']?'Персональный подарок':'Выигрыш'):'Проигрыш' ?></td><td><?= lottery_e($r['prize_code']) ?></td></tr><?php endforeach; ?>
 </tbody></table></div>
 <?php endif; ?>
