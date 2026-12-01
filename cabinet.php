@@ -872,7 +872,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
             </div>
 
             <div class="cabinet-panel <?= $active_tab === 'receipts' ? 'active' : '' ?>">
-                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-receipt" style="color:var(--gold-primary);margin-right:8px"></i>История покупок</h2><p>Покупки и операции с бонусами по вашей дисконтной карте</p></div>
+                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-receipt" style="color:var(--gold-primary);margin-right:8px"></i>История покупок</h2></div>
                 <?php if ($receipt_error || $loyalty_unavailable): ?>
                     <p class="loyalty-empty">История покупок временно недоступна.</p>
                 <?php elseif (!$real_card || (int)$real_card['is_active']!==1): ?>
@@ -881,14 +881,17 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php elseif (!$receipt_rows): ?>
                     <p class="loyalty-empty">Покупок пока нет на этой странице.</p>
                 <?php else: foreach ($receipt_rows as $receipt): ?>
-                    <div class="loyalty-progress-card" style="padding:16px;margin-bottom:12px">
-                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-                            <div><strong><?= htmlspecialchars($receipt['store_name'],ENT_QUOTES,'UTF-8') ?></strong><div style="color:var(--text-secondary);font-size:.85rem;margin-top:5px"><?= htmlspecialchars(date('d.m.Y H:i',strtotime($receipt['receipt_date']))) ?> · Чек <?= htmlspecialchars($receipt['receipt_number']??'',ENT_QUOTES,'UTF-8') ?></div></div>
-                            <div style="text-align:right"><strong style="font-size:1.2rem"><?= (int)$receipt['is_return']===1?'−':'' ?><?= number_format(abs((float)$receipt['total_amount']),2,',',' ') ?> ₽</strong><?php if ((int)$receipt['is_return']===1): ?><div style="color:var(--text-secondary);font-size:.85rem">Возврат</div><?php endif; ?></div>
+                    <div class="loyalty-progress-card" style="padding:10px 12px;margin-bottom:8px;display:grid;gap:4px">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;line-height:1.35">
+                            <strong style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="<?= htmlspecialchars($receipt['store_name'],ENT_QUOTES,'UTF-8') ?>"><?= htmlspecialchars($receipt['store_name'],ENT_QUOTES,'UTF-8') ?></strong>
+                            <strong style="white-space:nowrap;flex-shrink:0"><?= (int)$receipt['is_return']===1?'−':'' ?><?= number_format(abs((float)$receipt['total_amount']),2,',',' ') ?> ₽</strong>
                         </div>
-                        <div style="display:flex;gap:8px 20px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-color);font-size:.9rem">
-                            <span>Начисление: <strong style="color:#22a06b"><?= number_format((float)$receipt['bonus_accrued'],2,',',' ') ?></strong></span>
-                            <span><?= (int)$receipt['is_return']===1?'Бонусы по оплате':'Списано' ?>: <strong><?= number_format((float)$receipt['bonus_spent'],2,',',' ') ?></strong></span>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap;font-size:clamp(.65rem,2.7vw,.85rem);line-height:1.35">
+                            <span style="color:var(--text-secondary)"><?= htmlspecialchars(date('d.m.Y',strtotime($receipt['receipt_date']))) ?><?= (int)$receipt['is_return']===1?' · Возврат':'' ?></span>
+                            <span style="display:flex;gap:clamp(4px,1vw,12px);min-width:0">
+                                <span>Начисление: <strong style="color:#22a06b"><?= rtrim(rtrim(number_format((float)$receipt['bonus_accrued'],2,',',' '),'0'),',') ?></strong></span>
+                                <span><?= (int)$receipt['is_return']===1?'По оплате':'Списано' ?>: <strong><?= rtrim(rtrim(number_format((float)$receipt['bonus_spent'],2,',',' '),'0'),',') ?></strong></span>
+                            </span>
                         </div>
                     </div>
                 <?php endforeach; endif; ?>
