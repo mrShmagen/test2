@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS lottery_settings (
  step_chance INT UNSIGNED NOT NULL DEFAULT 5,
  max_chance INT UNSIGNED NOT NULL DEFAULT 100,
  prize_title VARCHAR(150) NOT NULL DEFAULT '1 литр пива',
+ same_day_user_id INT UNSIGNED NOT NULL DEFAULT 0,
  boost_enabled TINYINT NOT NULL DEFAULT 0,
  boost_title VARCHAR(255) NOT NULL DEFAULT '',
  boost_codes TEXT NULL,
