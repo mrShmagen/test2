@@ -61,6 +61,11 @@ function lottery_state(int $uid): array {
 }
 function lottery_result(array $r): array {return ['ok'=>true,'won'=>(bool)$r['won'],'chance'=>(int)$r['chance'],'code'=>$r['prize_code'],'prize'=>$r['prize_title'],'test'=>false];}
 // Only public, user-specific display data is sent to the browser.
+function lottery_has_spin_units(PDO $p): bool {
+    static $has=null;
+    if ($has===null) $has=(bool)$p->query("SHOW COLUMNS FROM lottery_spins LIKE 'used_units'")->fetch(PDO::FETCH_ASSOC);
+    return $has;
+}
 function lottery_ui_state(array $ls): array {
     $left=max(0,(int)($ls['left']??0));
     $available=!empty($ls['available'])&&$left>0;
@@ -74,7 +79,7 @@ function lottery_ui_state(array $ls): array {
     return ['available'=>$available,'reason'=>(string)($ls['reason']??''),
         'day'=>(string)($ls['day']??''),'left'=>$left,'units'=>(int)($ls['units']??0),
         'amount'=>(float)($ls['amount']??0),'prize'=>(string)($ls['prize']??''),
-        'test'=>$test,'gift'=>$gift,'split'=>$split,'combined'=>$combined,
+        'test'=>$test,'gift'=>$gift,'split'=>$split,'combined'=>$combined,'step'=>$step,'max'=>$max,'custom_units'=>lottery_has_spin_units(lottery_db()),
         'token'=>bin2hex(random_bytes(16))];
 }
 // The draw remains entirely server-side. Replays return the original result
@@ -87,14 +92,21 @@ function lottery_play(int $uid,string $choice,string $token,string $day): array 
 function lottery_play_transaction(int $uid,string $choice,string $token,string $day): array {
     lottery_check_csrf();
     if (!in_array($choice,['combined','split'],true)||!preg_match('/\A[a-f0-9]{32}\z/',$token)) throw new RuntimeException('Некорректный запрос.');
-    $p=lottery_db();$p->beginTransaction();
+    // A numeric count is accepted only with split (legacy combined still means all).
+    $requested=null;
+    if (array_key_exists('lottery_units',$_POST)) {
+        $raw=$_POST['lottery_units'];
+        if ($choice!=='split'||!is_string($raw)||!preg_match('/\A[1-9][0-9]{0,9}\z/',$raw)||!($requested=filter_var($raw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>4294967295]]))) throw new RuntimeException('Некорректное количество попыток.');
+    }
+    $p=lottery_db();$hasUnits=lottery_has_spin_units($p);$p->beginTransaction();
     try {
         $s=lottery_settings($p,true); // Serialize changes to settings and spins.
         $old=lottery_one($p,'SELECT * FROM lottery_spins WHERE user_id=? AND request_token=?',[$uid,$token]);
-        if ($old) {$p->commit();return lottery_result($old);}
+        if ($old) {$p->commit();return array_merge(lottery_result($old),['used'=>isset($old['used_units'])?(int)$old['used_units']:null]);}
         if ($day!==lottery_today()) throw new RuntimeException('Наступил новый день. Обновите страницу.');
         $mode=lottery_mode($p,$uid);
         if (in_array($mode,['test_win','test_loss'],true)) {
+            if ($requested!==null&&$requested!==1) throw new RuntimeException('В тестовом режиме доступна одна попытка.');
             $p->commit();return ['ok'=>true,'won'=>$mode==='test_win','chance'=>$mode==='test_win'?100:0,'code'=>null,'prize'=>$s['prize_title'],'test'=>true];
         }
         if (!(int)$s['enabled']||$mode==='excluded') throw new RuntimeException('Розыгрыш недоступен.');
@@ -113,7 +125,9 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
         if ($d['owner_guid']!==$owner) throw new RuntimeException('Карта была изменена после начала игры.');
         $left=(int)$d['total_units']-(int)$d['used_units'];
         if ($left<1) throw new RuntimeException('Все попытки использованы.');
-        $use=$choice==='combined'?$left:1;
+        $use=$requested??($choice==='combined'?$left:1);
+        if ($use<1||$use>$left) throw new RuntimeException('Недостаточно попыток. Обновите страницу.');
+        if (!$hasUnits&&$use!==1&&$use!==$left) throw new RuntimeException('Выбор количества пока недоступен.');
         $gift=$mode==='gift';
         $chance=$gift?100:min((int)$d['max_chance'],$use*(int)$d['step_chance']);
         $won=random_int(1,100)<=$chance;
@@ -124,12 +138,18 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
                 $code='';for($i=0;$i<10;$i++) $code.=$alphabet[random_int(0,strlen($alphabet)-1)];
             } while(lottery_one($p,'SELECT id FROM lottery_spins WHERE prize_code=?',[$code])||lottery_one($p,'SELECT code FROM loyalty_promocodes WHERE code=?',[$code]));
         }
-        $q=$p->prepare('INSERT INTO lottery_spins(day_id,user_id,request_token,chance,won,special_gift,prize_code,prize_title) VALUES(?,?,?,?,?,?,?,?)');
-        $q->execute([$d['id'],$uid,$token,$chance,(int)$won,(int)$gift,$code,$d['prize_title']]);
+        $args=[$d['id'],$uid,$token,$chance,(int)$won,(int)$gift,$code,$d['prize_title']];
+        if ($hasUnits) {
+            $q=$p->prepare('INSERT INTO lottery_spins(day_id,user_id,request_token,chance,won,special_gift,prize_code,prize_title,used_units) VALUES(?,?,?,?,?,?,?,?,?)');
+            $args[]=$use;
+        } else {
+            $q=$p->prepare('INSERT INTO lottery_spins(day_id,user_id,request_token,chance,won,special_gift,prize_code,prize_title) VALUES(?,?,?,?,?,?,?,?)');
+        }
+        $q->execute($args);
         $p->prepare('UPDATE lottery_days SET used_units=used_units+? WHERE id=?')->execute([$use,$d['id']]);
         if ($gift) $p->prepare("UPDATE lottery_user_settings SET mode='normal' WHERE user_id=? AND mode='gift'")->execute([$uid]);
         $p->commit();
-        return array_merge(lottery_result(['won'=>$won,'chance'=>$chance,'prize_code'=>$code,'prize_title'=>$d['prize_title']]),['left'=>$left-$use]);
+        return array_merge(lottery_result(['won'=>$won,'chance'=>$chance,'prize_code'=>$code,'prize_title'=>$d['prize_title']]),['left'=>$left-$use,'used'=>$use]);
     } catch(Throwable $e) {if($p->inTransaction())$p->rollBack();throw $e;}
 }
 function lottery_promos(int $uid): array {
