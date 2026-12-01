@@ -41,9 +41,31 @@ function lottery_receipts(array $card,array $s,string $day): array {
     $r=lottery_one(loyalty1c_db(),"SELECT COALESCE(SUM(FLOOR(GREATEST(eligible_amount,0)/?)),0) AS units,COALESCE(SUM(GREATEST(eligible_amount,0)),0) AS amount FROM loyalty_receipts WHERE card_guid=? AND owner_guid=? AND is_cancelled=0 AND is_return=0 AND receipt_date>=? AND receipt_date<?",[$s['step_amount'],$card['card_guid'],$card['owner_guid'],$prev.' 00:00:00',$day.' 00:00:00']);
     return ['units'=>(int)$r['units'],'amount'=>$r['amount']];
 }
+function lottery_boost_config(array $s): array {
+    $codes=preg_split('/[\r\n,;]+/u',(string)($s['boost_codes']??''),-1,PREG_SPLIT_NO_EMPTY);
+    $codes=array_values(array_unique(array_filter(array_map('trim',$codes?:[]),static function($v){return $v!=='';})));
+    return ['enabled'=>!empty($s['boost_enabled'])&&count($codes)>0,'codes'=>$codes,'title'=>trim((string)($s['boost_title']??''))];
+}
+function lottery_boost_eligible(array $card,array $s,string $day,$stepAmount): bool {
+    $cfg=lottery_boost_config($s);
+    if (!$cfg['enabled']) return false;
+    try {
+        $p=loyalty1c_db();
+        if (!$p->query("SHOW COLUMNS FROM loyalty_receipts LIKE 'lottery_items_json'")->fetch()) return false;
+        $prev=(new DateTimeImmutable($day))->modify('-1 day')->format('Y-m-d');
+        $q=$p->prepare('SELECT lottery_items_json FROM loyalty_receipts WHERE card_guid=? AND owner_guid=? AND is_return=0 AND is_cancelled=0 AND receipt_date>=? AND receipt_date<? AND eligible_amount>=? AND lottery_items_json IS NOT NULL');
+        $q->execute([$card['card_guid'],$card['owner_guid'],$prev.' 00:00:00',$day.' 00:00:00',$stepAmount]);
+        while($r=$q->fetch(PDO::FETCH_ASSOC)){
+            $items=json_decode($r['lottery_items_json'],true);
+            if(!is_array($items))continue;
+            foreach($items as $item)if(is_array($item)&&in_array((string)($item['code']??''),$cfg['codes'],true)&&(float)($item['quantity']??0)>0)return true;
+        }
+    } catch(Throwable $e){error_log('Lottery boost check: '.get_class($e));}
+    return false;
+}
 function lottery_state(int $uid): array {
     $p=lottery_db();$s=lottery_settings($p);$mode=lottery_mode($p,$uid);
-    $base=['settings'=>$s,'mode'=>$mode,'day'=>lottery_today(),'available'=>false,'reason'=>'','units'=>0,'left'=>0,'amount'=>0,'locked'=>'','step'=>(int)$s['step_chance'],'max'=>(int)$s['max_chance'],'prize'=>$s['prize_title']];
+    $base=['settings'=>$s,'mode'=>$mode,'day'=>lottery_today(),'available'=>false,'reason'=>'','units'=>0,'left'=>0,'amount'=>0,'locked'=>'','step'=>(int)$s['step_chance'],'max'=>(int)$s['max_chance'],'prize'=>$s['prize_title'],'step_amount'=>$s['step_amount'],'boost_eligible'=>false];
     if (in_array($mode,['test_win','test_loss'],true)) return array_merge($base,['available'=>true,'units'=>1,'left'=>1,'test'=>true]);
     if ($mode==='excluded') return array_merge($base,['reason'=>'Участие в акции для вашей карты недоступно.']);
     if (!(int)$s['enabled']) return array_merge($base,['reason'=>'Розыгрыш пока не проводится.']);
@@ -53,11 +75,11 @@ function lottery_state(int $uid): array {
     if ($d) {
         if (strtolower($card['owner_guid'])!==$d['owner_guid']) return array_merge($base,['reason'=>'Карта была изменена после начала игры.']);
         $left=(int)$d['total_units']-(int)$d['used_units'];
-        return array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title']]);
+        return array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title'],'step_amount'=>$d['step_amount'],'boost_eligible'=>$left>0&&$mode==='normal'&&lottery_boost_eligible($card,$s,$base['day'],$d['step_amount'])]);
     }
     if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid=? AND play_date=?',[strtolower($card['owner_guid']),$base['day']])) return array_merge($base,['reason'=>'Попытки этой карты уже зарегистрированы.']);
     $r=lottery_receipts($card,$s,$base['day']);
-    return array_merge($base,['available'=>$r['units']>0,'units'=>$r['units'],'left'=>$r['units'],'amount'=>$r['amount'],'reason'=>$r['units']?'':'Нет подходящих покупок за вчера.']);
+    return array_merge($base,['available'=>$r['units']>0,'units'=>$r['units'],'left'=>$r['units'],'amount'=>$r['amount'],'reason'=>$r['units']?'':'Нет подходящих покупок за вчера.','boost_eligible'=>$r['units']>0&&$mode==='normal'&&lottery_boost_eligible($card,$s,$base['day'],$s['step_amount'])]);
 }
 function lottery_result(array $r): array {return ['ok'=>true,'won'=>(bool)$r['won'],'chance'=>(int)$r['chance'],'code'=>$r['prize_code'],'prize'=>$r['prize_title'],'test'=>false];}
 // Only public, user-specific display data is sent to the browser.
@@ -76,7 +98,8 @@ function lottery_ui_state(array $ls): array {
     $max=max(0,min(100,(int)($ls['max']??100)));
     $split=$available?($test?($mode==='test_win'?100:0):($gift?100:min($max,$step))):0;
     $combined=$available?($test?$split:($gift?100:min($max,$left*$step))):0;
-    return ['available'=>$available,'reason'=>(string)($ls['reason']??''),
+    $boost=lottery_boost_config($ls['settings']??[]);
+    return ['step_amount'=>(float)($ls['step_amount']??$ls['settings']['step_amount']??500),'boost_enabled'=>$boost['enabled'],'boost_title'=>$boost['title'],'boost_eligible'=>$available&&!empty($ls['boost_eligible'])&&!$test&&!$gift,'available'=>$available,'reason'=>(string)($ls['reason']??''),
         'day'=>(string)($ls['day']??''),'left'=>$left,'units'=>(int)($ls['units']??0),
         'amount'=>(float)($ls['amount']??0),'prize'=>(string)($ls['prize']??''),
         'test'=>$test,'gift'=>$gift,'split'=>$split,'combined'=>$combined,'step'=>$step,'max'=>$max,'custom_units'=>lottery_has_spin_units(lottery_db()),
@@ -129,7 +152,9 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
         if ($use<1||$use>$left) throw new RuntimeException('Недостаточно попыток. Обновите страницу.');
         if (!$hasUnits&&$use!==1&&$use!==$left) throw new RuntimeException('Выбор количества пока недоступен.');
         $gift=$mode==='gift';
-        $chance=$gift?100:min((int)$d['max_chance'],$use*(int)$d['step_chance']);
+        $boost=($_POST['lottery_boost']??'0')==='1';
+        if ($boost&&($mode!=='normal'||!lottery_boost_eligible($card,$s,$day,$d['step_amount']))) throw new RuntimeException('Усиление недоступно: условие вчерашней покупки не выполнено.');
+        $chance=$gift?100:min((int)$d['max_chance'],$use*(int)$d['step_chance']*($boost?2:1));
         $won=random_int(1,100)<=$chance;
         $code=null;
         if ($won) {
@@ -145,7 +170,12 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
         } else {
             $q=$p->prepare('INSERT INTO lottery_spins(day_id,user_id,request_token,chance,won,special_gift,prize_code,prize_title) VALUES(?,?,?,?,?,?,?,?)');
         }
+        // Keep the original INSERT compatible with older installations.
         $q->execute($args);
+        if ($boost) {
+            $spinId=$p->lastInsertId();
+            if ($p->query("SHOW COLUMNS FROM lottery_spins LIKE 'boosted'")->fetch()) $p->prepare('UPDATE lottery_spins SET boosted=1 WHERE id=?')->execute([$spinId]);
+        }
         $p->prepare('UPDATE lottery_days SET used_units=used_units+? WHERE id=?')->execute([$use,$d['id']]);
         if ($gift) $p->prepare("UPDATE lottery_user_settings SET mode='normal' WHERE user_id=? AND mode='gift'")->execute([$uid]);
         $p->commit();
