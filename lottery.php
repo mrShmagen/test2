@@ -60,7 +60,31 @@ function lottery_state(int $uid): array {
     return array_merge($base,['available'=>$r['units']>0,'units'=>$r['units'],'left'=>$r['units'],'amount'=>$r['amount'],'reason'=>$r['units']?'':'Нет подходящих покупок за вчера.']);
 }
 function lottery_result(array $r): array {return ['ok'=>true,'won'=>(bool)$r['won'],'chance'=>(int)$r['chance'],'code'=>$r['prize_code'],'prize'=>$r['prize_title'],'test'=>false];}
+// Only public, user-specific display data is sent to the browser.
+function lottery_ui_state(array $ls): array {
+    $left=max(0,(int)($ls['left']??0));
+    $available=!empty($ls['available'])&&$left>0;
+    $mode=$ls['mode']??'normal';
+    $test=in_array($mode,['test_win','test_loss'],true);
+    $gift=$mode==='gift';
+    $step=max(0,min(100,(int)($ls['step']??0)));
+    $max=max(0,min(100,(int)($ls['max']??100)));
+    $split=$available?($test?($mode==='test_win'?100:0):($gift?100:min($max,$step))):0;
+    $combined=$available?($test?$split:($gift?100:min($max,$left*$step))):0;
+    return ['available'=>$available,'reason'=>(string)($ls['reason']??''),
+        'day'=>(string)($ls['day']??''),'left'=>$left,'units'=>(int)($ls['units']??0),
+        'amount'=>(float)($ls['amount']??0),'prize'=>(string)($ls['prize']??''),
+        'test'=>$test,'gift'=>$gift,'split'=>$split,'combined'=>$combined,
+        'token'=>bin2hex(random_bytes(16))];
+}
+// The draw remains entirely server-side. Replays return the original result
+// plus a fresh authoritative state, even when the previous response was lost.
 function lottery_play(int $uid,string $choice,string $token,string $day): array {
+    $result=lottery_play_transaction($uid,$choice,$token,$day);
+    $result['state']=lottery_ui_state(lottery_state($uid));
+    return $result;
+}
+function lottery_play_transaction(int $uid,string $choice,string $token,string $day): array {
     lottery_check_csrf();
     if (!in_array($choice,['combined','split'],true)||!preg_match('/\A[a-f0-9]{32}\z/',$token)) throw new RuntimeException('Некорректный запрос.');
     $p=lottery_db();$p->beginTransaction();
