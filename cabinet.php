@@ -137,7 +137,7 @@ if ($active_tab === 'receipts' && !$loyalty_unavailable && $real_card && (int)$r
         // Never trust a card identifier supplied by the browser. Match the owner
         // as well, so a reassigned card cannot expose its previous owner's receipts.
         $rq=loyalty1c_db()->prepare("SELECT r.receipt_number,r.receipt_date,r.store_name,r.total_amount,r.bonus_accrued,r.bonus_spent,r.is_return
-          FROM loyalty_receipts r INNER JOIN loyalty_cards_1c c ON c.card_guid=r.card_guid AND c.owner_guid=r.owner_guid
+          FROM loyalty_receipts r INNER JOIN loyalty_cards_1c c ON c.card_guid COLLATE utf8mb4_bin=r.card_guid COLLATE utf8mb4_bin AND c.owner_guid COLLATE utf8mb4_bin=r.owner_guid COLLATE utf8mb4_bin
           WHERE c.user_id=? AND c.is_active=1 AND r.is_cancelled=0
           ORDER BY r.receipt_date DESC,r.id DESC LIMIT 21 OFFSET ".$offset);
         $rq->execute([$user_id]);
@@ -146,7 +146,7 @@ if ($active_tab === 'receipts' && !$loyalty_unavailable && $real_card && (int)$r
         if ($receipt_more) array_pop($receipt_rows);
     } catch (Throwable $e) {
         $receipt_error=true;
-        error_log('Receipt history unavailable: '.get_class($e));
+        error_log('Receipt history unavailable: '.get_class($e).' '.$e->getMessage());
     }
 }
 $loyalty_categories = [];
@@ -695,7 +695,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                             <a href="cabinet.php?tab=profile" class="user-menu-item"><i class="fa-solid fa-id-card"></i> Профиль</a>
                             <a href="cabinet.php?tab=loyalty" class="user-menu-item"><i class="fa-solid fa-credit-card"></i> Карта и бонусы</a>
                             <a href="cabinet.php?tab=security" class="user-menu-item"><i class="fa-solid fa-key"></i> Безопасность</a>
-                            <a href="cabinet.php?tab=receipts" class="cabinet-nav-item <?= $active_tab === 'receipts' ? 'active' : '' ?>"><i class="fa-solid fa-receipt"></i> <span>История покупок</span></a>
+                            <a href="cabinet.php?tab=receipts" class="user-menu-item"><i class="fa-solid fa-receipt"></i> История покупок</a>
                 <a href="cabinet.php?tab=favorites" class="user-menu-item"><i class="fa-solid fa-heart"></i> Избранное</a>
                             <div class="user-menu-divider"></div>
                             <a href="cabinet.php?action=logout" class="user-menu-item cabinet-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
@@ -718,6 +718,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
 
             <nav class="cabinet-nav">
                 <a href="cabinet.php?tab=loyalty" class="cabinet-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-credit-card"></i> <span>Покупки и промокоды</span></a>
+                <a href="cabinet.php?tab=receipts" class="cabinet-nav-item <?= $active_tab === 'receipts' ? 'active' : '' ?>"><i class="fa-solid fa-receipt"></i> <span>История покупок</span></a>
                 <a href="cabinet.php?tab=favorites" class="cabinet-nav-item <?= $active_tab === 'favorites' ? 'active' : '' ?>">
                     <i class="fa-solid fa-heart"></i> <span>Избранное</span>
                 </a>
