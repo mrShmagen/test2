@@ -105,7 +105,7 @@ public class MainActivity extends ComponentActivity {
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSupportMultipleWindows(false);s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setUserAgentString(s.getUserAgentString()+" PivlandApp/1.0 Android");
+        s.setUserAgentString(s.getUserAgentString()+" PivlandApp/1.0.1 Android");
         if(Build.VERSION.SDK_INT>=26)s.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebChromeClient(new WebChromeClient(){
@@ -147,7 +147,7 @@ public class MainActivity extends ComponentActivity {
             else if(t.equals("Уведомления"))notificationSettings();
             else if(t.contains("защиту")||t.contains("Защитить"))toggleLock();
             else if(t.equals("Открыть в браузере"))openExternal(Uri.parse(lastUrl));
-            else new AlertDialog.Builder(this).setTitle("Пивляндия 1.0").setMessage("Личный кабинет, каталог, карта и уведомления.").setPositiveButton("Закрыть",null).show();
+            else new AlertDialog.Builder(this).setTitle("Пивляндия 1.0.1").setMessage("Личный кабинет, каталог, карта и уведомления.").setPositiveButton("Закрыть",null).show();
             return true;
         });m.show();
     }
