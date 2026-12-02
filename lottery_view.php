@@ -406,6 +406,20 @@ function stopAngle(p,won){
  const span=interval[1]-interval[0],margin=Math.min(1.5,span*.15);
  return interval[0]+margin+Math.random()*(span-2*margin);
 }
+function centerWheel(){
+ // Measure the stationary wrapper, not the rotating face.
+ const wrap=wheel.closest('.pv-lottery-wheel-wrap');
+ if(!wrap)return;
+ const rect=wrap.getBoundingClientRect(),viewport=window.visualViewport;
+ const visibleHeight=viewport&&viewport.height>0?viewport.height:window.innerHeight;
+ const visibleTop=viewport?viewport.offsetTop:0;
+ const delta=rect.top+rect.height/2-visibleTop-visibleHeight/2;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(Math.abs(delta)<1)return;
+ try{
+  window.scrollTo({top:Math.max(0,window.scrollY+delta),behavior:reduced?'instant':'smooth'});
+ }catch(e){wrap.scrollIntoView({block:'center',behavior:reduced?'auto':'smooth'});}
+}
 function animate(angle){
  const target=mod(-angle);
  const end=rotation+360*(5+Math.floor(Math.random()*3))+mod(target-mod(rotation));
@@ -473,6 +487,7 @@ form.addEventListener('submit',async e=>{
   pending={data:new FormData(form),chance:chance(),base:baseChance(),boost:boostOn,selection:selection.slice()};
  }
  busy=true;result.hidden=true;setMessage('');updateControls(false);
+ centerWheel();
  try{
   const response=await fetch(form.action,{method:'POST',body:pending.data,credentials:'same-origin',cache:'no-store'});
   const r=await response.json();
