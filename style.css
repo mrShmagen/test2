@@ -2864,6 +2864,9 @@ body > footer {
  .pv-mobile-nav a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:54px;color:#b9c1ce;text-decoration:none;font-size:10px;font-weight:600;white-space:nowrap}
  .pv-mobile-nav a i{font-size:21px}
  .pv-mobile-nav a.active{color:#fbbf24}
+ .pv-mobile-nav .pv-mobile-card{-webkit-tap-highlight-color:transparent;border-radius:13px}
+ .pv-mobile-nav .pv-mobile-card:focus{outline:2px solid #fbbf24;outline-offset:-3px}
+ .pv-mobile-nav .pv-mobile-card:focus:not(:focus-visible){outline:none}
  .pv-mobile-nav .pv-mobile-card i{display:grid;place-items:center;width:49px;height:49px;border-radius:16px;background:linear-gradient(145deg,#fbd36b,#e6a51a);color:#18202a;font-size:26px;margin-top:-18px;box-shadow:0 3px 14px #0006}
  .cabinet-sidebar{display:none!important}
  .cabinet-layout{display:block!important;grid-template-columns:1fr!important}
