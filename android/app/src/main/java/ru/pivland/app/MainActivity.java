@@ -64,7 +64,7 @@ public class MainActivity extends FragmentActivity {
     private CardCache cardCache;
     private final ExecutorService network=Executors.newSingleThreadExecutor();
     private String lastPageSection="home", observedLottery="";
-    private final Runnable observeLottery=new Runnable(){public void run(){if(!foreground||locked)return;if(ready&&"lottery".equals(currentTab()))web.evaluateJavascript("(function(){var d=document.getElementById('pvLotteryWinDialog'),w=document.getElementById('pvLotteryWheel');return d&&d.open?'win':w&&w.classList.contains('is-spinning')?'spin':'idle';})()",v->{String now=v==null?"":v;if(!now.equals(observedLottery)&&!locked){if(now.equals("\\\"win\\\""))content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);else if(now.equals("\\\"spin\\\""))content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);}observedLottery=now;});handler.postDelayed(this,350);}};
+    private final Runnable observeLottery=new Runnable(){public void run(){if(!foreground)return;if(!locked&&ready&&"lottery".equals(currentTab()))web.evaluateJavascript("(function(){var d=document.getElementById('pvLotteryWinDialog'),w=document.getElementById('pvLotteryWheel');return d&&d.open?'win':w&&w.classList.contains('is-spinning')?'spin':'idle';})()",v->{String now=v==null?"":v;if(!now.equals(observedLottery)&&!locked){if(now.equals("\"win\""))content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);else if(now.equals("\"spin\""))content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);}observedLottery=now;});handler.postDelayed(this,350);}};
     private static final String[] ROUTES={"loyalty","drink","lottery","receipts","favorites","profile","security"};
     private static final String[] LABELS={"Прогресс и промокоды","Любимый напиток","Розыгрыш","Мои баллы","Избранное","Профиль","Безопасность"};
     private boolean ready=false, locked=false, checkingLock=false, first=true, foreground=false;
@@ -136,7 +136,7 @@ public class MainActivity extends FragmentActivity {
             @Override public void handleOnBackPressed(){if(cardDialog!=null&&cardDialog.isShowing()){cardDialog.dismiss();return;}if(locked){finish();return;}if(web.canGoBack()){web.goBack();}else new AlertDialog.Builder(MainActivity.this).setTitle("Закрыть приложение?").setNegativeButton("Отмена",null).setPositiveButton("Закрыть",(d,w)->finish()).show();}
         });
         if(prefs.getBoolean("app_lock",false)){locked=true;web.setVisibility(View.INVISIBLE);offlineText.setText("Разблокируйте приложение");askUnlock();}
-        else {if(state!=null&&web.restoreState(state)!=null){ready=true;offline.setVisibility(View.GONE);}else web.loadUrl(BASE);navigate(getIntent());}
+        else {if(state!=null&&web.restoreState(state)!=null){ready=true;offline.setVisibility(View.GONE);if(web.getUrl()!=null)lastUrl=web.getUrl();web.post(this::applyNativeNavigation);}else web.loadUrl(BASE);navigate(getIntent());}
         if(pushConfigured()&&prefs.getBoolean("push_enabled",false))refreshToken();
     }
     private void configureWeb(){
@@ -154,7 +154,7 @@ public class MainActivity extends FragmentActivity {
             private boolean intercept(Uri u){if(trusted(u))return false;openExternal(u);return true;}
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&intercept(r.getUrl());}
             @Override public boolean shouldOverrideUrlLoading(WebView v,String url){return intercept(Uri.parse(url));}
-            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(trusted(Uri.parse(url))){lastUrl=url;ready=false;observedLottery="";if(url.contains("action=logout")){cardCache.clear();if(cardDialog!=null)cardDialog.dismiss();}progress.setVisibility(View.VISIBLE);}}
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){if(trusted(Uri.parse(url))){lastUrl=url;ready=false;observedLottery="";if(url.contains("action=logout")||url.contains("open_cabinet=")){cardCache.clear();if(cardDialog!=null)cardDialog.dismiss();}progress.setVisibility(View.VISIBLE);}}
             @Override public void onPageFinished(WebView v,String url){
                 if(!trusted(Uri.parse(url)))return;
                 CookieManager.getInstance().flush();
@@ -167,7 +167,7 @@ public class MainActivity extends FragmentActivity {
         });
     }
     private void showLoading(){offline.setTag(null);offlineText.setText("Загрузка…");offline.setVisibility(View.VISIBLE);}
-    private void showError(String message){ready=false;offline.setTag("error");offlineText.setText(message);offline.setVisibility(View.VISIBLE);}
+    private void showError(String message){ready=false;offline.setTag("error");offlineText.setText(message);offline.setVisibility(View.VISIBLE);nativeVisible=true;cabinetAvailable=offlineAllowed()&&cardCache.load(CardCache.fingerprint(cookie()))!=null;loginAvailable=!cabinetAvailable;refreshNav();}
     private void openExternal(Uri u){
         if(u==null)return;String scheme=u.getScheme();
         if("tel".equals(scheme)){launch(new Intent(Intent.ACTION_DIAL,u));return;}
@@ -176,7 +176,7 @@ public class MainActivity extends FragmentActivity {
     private void launch(Intent i){try{startActivity(i);}catch(ActivityNotFoundException e){Toast.makeText(this,"Нет подходящего приложения",Toast.LENGTH_SHORT).show();}}
     private void showMenu(View anchor){
         PopupMenu m=new PopupMenu(this,anchor);
-        m.getMenu().add("Главная");m.getMenu().add("Обновить");m.getMenu().add("Уведомления");
+        m.getMenu().add("Главная");m.getMenu().add("Моя карта");m.getMenu().add("Обновить");m.getMenu().add("Уведомления");
         m.getMenu().add(prefs.getBoolean("app_lock",false)?"Отключить защиту входа":"Защитить вход биометрией");
         m.getMenu().add(prefs.getBoolean("offline_card",false)?"Отключить карту без интернета":"Карта без интернета");
         m.getMenu().add("Очистить локальные данные карты");
@@ -184,6 +184,7 @@ public class MainActivity extends FragmentActivity {
         m.setOnMenuItemClickListener(item->{String t=item.getTitle().toString();
             if(locked){askUnlock();return true;}
             if(t.equals("Главная"))web.loadUrl(BASE);
+            else if(t.equals("Моя карта"))openNativeCard();
             else if(t.equals("Обновить")){showLoading();web.reload();}
             else if(t.equals("Уведомления"))notificationSettings();
             else if(t.contains("защиту")||t.contains("Защитить"))toggleLock();
@@ -279,6 +280,7 @@ public class MainActivity extends FragmentActivity {
     private void go(String route){
         if(locked){askUnlock();return;}
         if("card".equals(route)){openNativeCard();return;}
+        if(!ready)showLoading();
         String dest=routeUrl(route);if(dest.equals(web.getUrl())&&ready)return;
         content.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         web.loadUrl(dest);
@@ -313,9 +315,9 @@ public class MainActivity extends FragmentActivity {
         if(!trusted(Uri.parse(web.getUrl()==null?"":web.getUrl())))return;
         final String expected=web.getUrl();
         String js="(function(){var n=document.querySelector('.pv-mobile-nav');if(!n)return 'none';var style=document.getElementById('pivland-native-navigation');if(!style){style=document.createElement('style');style.id='pivland-native-navigation';style.textContent='.pv-mobile-nav{display:none!important}body:has(.pv-mobile-nav){padding-bottom:0!important}';document.head.appendChild(style);}return n.querySelector('.pv-mobile-card')?'cabinet':n.querySelector('a[href*=open_cabinet]')?'login':'public';})()";
-        web.evaluateJavascript(js,v->{if(!expected.equals(web.getUrl())||isFinishing())return;nativeVisible=!"\\\"none\\\"".equals(v)&&v!=null;cabinetAvailable="\\\"cabinet\\\"".equals(v);loginAvailable="\\\"login\\\"".equals(v);refreshNav();});
+        web.evaluateJavascript(js,v->{if(!expected.equals(web.getUrl())||isFinishing())return;nativeVisible=!"\"none\"".equals(v)&&v!=null;cabinetAvailable="\"cabinet\"".equals(v);loginAvailable="\"login\"".equals(v);if(loginAvailable||"\"public\"".equals(v))cardCache.clear();refreshNav();});
     }
-    private void goLogin(){web.loadUrl(BASE+"index.php?open_cabinet=login");}
+    private void goLogin(){cardCache.clear();web.loadUrl(BASE+"index.php?open_cabinet=login");}
     private void showCabinet(){
         if(locked)return;
         final Dialog d=new Dialog(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(18),dp(14),dp(18),dp(12));panel.setBackground(rounded(0xFF202936,23,0xFF59472E));
