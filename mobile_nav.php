@@ -57,9 +57,9 @@ $navColumns = $navCabinetAllowed ? 5 : ($navLogin ? 4 : 3);
  menu.querySelectorAll('a').forEach(function(a){var t=new URL(a.href).searchParams.get('tab');if(page==='cabinet.php'&&t===tab){a.classList.add('current');a.setAttribute('aria-current','page');}});
  }
 
- var trigger=document.querySelector('.pv-mobile-card'),overlay=document.getElementById('pv-card-overlay'),qr=document.getElementById('pv-card-qr'),msg=document.getElementById('pv-card-message'),cash=document.getElementById('pv-card-cashback'),link=document.getElementById('pv-card-link'),seq=0,previousOverflow='';
+ var trigger=document.querySelector('.pv-mobile-card'),overlay=document.getElementById('pv-card-overlay'),qr=document.getElementById('pv-card-qr'),msg=document.getElementById('pv-card-message'),cash=document.getElementById('pv-card-cashback'),link=document.getElementById('pv-card-link'),seq=0,previousOverflow='',cardKeyboard=false;
  if(trigger&&overlay){
- function closeCard(){seq++;overlay.hidden=true;qr.textContent='';document.body.style.overflow=previousOverflow;trigger.focus();}
+ function closeCard(){if(overlay.hidden)return;seq++;overlay.hidden=true;qr.textContent='';document.body.style.overflow=previousOverflow;if(cardKeyboard){trigger.focus({preventScroll:true});}else{if(document.activeElement&&overlay.contains(document.activeElement))document.activeElement.blur();trigger.blur();}cardKeyboard=false;}
  function loadQR(){return new Promise(function(resolve,reject){if(window.QRCode){resolve();return;}var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}
  function openCard(){
  if(menuToggle&&menu){menu.hidden=true;menuToggle.setAttribute('aria-expanded','false');}
@@ -75,7 +75,7 @@ $navColumns = $navCabinetAllowed ? 5 : ($navLogin ? 4 : 3);
  return loadQR().then(function(){if(run!==seq)return;new QRCode(qr,{text:d.barcode,width:320,height:320,correctLevel:QRCode.CorrectLevel.M});msg.textContent='Покажите QR-код кассиру';});
  }).catch(function(){if(run===seq)msg.textContent='Не удалось загрузить карту. Попробуйте ещё раз.';});
  }
- trigger.addEventListener('click',function(e){e.preventDefault();openCard();});
+ trigger.addEventListener('click',function(e){e.preventDefault();cardKeyboard=e.detail===0;openCard();});
  overlay.querySelector('button').addEventListener('click',closeCard);
  overlay.addEventListener('click',function(e){if(e.target===overlay)closeCard();});
  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!overlay.hidden)closeCard();});
