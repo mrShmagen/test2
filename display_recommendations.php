@@ -34,9 +34,9 @@ function dr_id($v):int{
 }
 function dr_sku($s):bool{return is_string($s)&&preg_match('/\A[\p{L}\p{N}_.-]{1,64}\z/u',$s)===1;}
 function dr_feed(string $shop):array{
- $cfg=dr_read();$empty=['rules'=>[],'mapped'=>false];
+ $cfg=dr_read();$empty=['rules'=>[],'mapped'=>false,'reason'=>'shop_not_mapped'];
  $sid=(int)($cfg['shops'][$shop]??0);if($sid<=0)return $empty;
- $empty['mapped']=true;
+ $empty['mapped']=true;$empty['reason']='no_enabled_rules';
  if(!$cfg['rules'])return $empty;
  $db=dr_db();
  try{
@@ -56,9 +56,9 @@ function dr_feed(string $shop):array{
    $sku=trim((string)$p['sku']);if(!dr_sku($sku))continue;
    $targets[(int)$p['id']]=['sku'=>$sku,'name'=>(string)$p['name'],'volume'=>(string)$p['volume'],'price'=>$showPrice?(float)$p['price']:null];
   }
-  if(!$targets)return $empty;
+  if(!$targets){$empty['reason']='no_targets_with_stock_price_and_unique_sku';return $empty;}
   $cond=[];if($sources)$cond[]='p.id IN ('.implode(',',array_unique($sources)).')';if($cats)$cond[]='p.category_id IN ('.implode(',',array_unique($cats)).')';
-  if(!$cond)return $empty;
+  if(!$cond){$empty['reason']='no_conditions';return $empty;}
   $matches=dr_rows($db,"SELECT p.id,p.category_id,p.sku FROM products p WHERE (".implode(' OR ',$cond).") AND p.sku IS NOT NULL AND p.sku<>'' ORDER BY p.id LIMIT 5001");
   if(count($matches)>5000)throw new RuntimeException('Слишком много товаров-условий.');
   $byProduct=[];$byCategory=[];
@@ -71,7 +71,7 @@ function dr_feed(string $shop):array{
    $out[]=['id'=>$r['id'],'priority'=>(int)$r['priority'],'triggers'=>array_values(array_unique($triggers)),'product'=>$targets[(int)$r['target']]];
   }
   usort($out,static fn($a,$b)=>($b['priority']<=>$a['priority'])?:strcmp($a['id'],$b['id']));
-  $result=['rules'=>$out,'mapped'=>true];
+  $result=['rules'=>$out,'mapped'=>true,'reason'=>$out?'ready':'no_matching_catalog_skus'];
   if(strlen(json_encode($result,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR))>450000)throw new RuntimeException('Слишком большой набор рекомендаций.');
   return $result;
  }finally{$db->close();}
@@ -132,6 +132,28 @@ function dr_product_options(array $products):void{echo '<option value="">Выб�
 <p class="sub">Назначайте товары для рекомендации по конкретному товару или категории. Показываются до трёх позиций с остатком и ценой из выбранного магазина; если цены сайта скрыты, рекомендации показываются без цен. Действует общий переключатель модуля.</p>
 <?php if($error):?><p class="err"><?=dr_h($error)?></p><?php elseif(isset($_GET['saved'])):?><p class="ok">Сохранено.</p><?php endif;?>
 <?php if($ready):?>
+<section class="card"><h2>Проверка рекомендаций</h2><p class="sub">Проверяет фактические данные каталога и остатки выбранного магазина, не изменяя настройки.</p>
+<form method="get" class="row"><label>Магазин<select name="check_shop" required><option value="">Выберите магазин</option><?php foreach(DR_SHOPS as $code=>$name):?><option value="<?=dr_h($code)?>" <?=($_GET['check_shop']??null)===$code?'selected':''?>><?=dr_h($name.' · '.$code)?></option><?php endforeach;?></select></label><button>Проверить</button></form>
+<?php
+$check=$_GET['check_shop']??null;
+if(is_string($check)&&array_key_exists($check,DR_SHOPS)):
+try{
+ $f=dr_feed($check);$reasons=['shop_not_mapped'=>'Магазин не сопоставлен.','no_enabled_rules'=>'Нет включённых правил.','no_targets_with_stock_price_and_unique_sku'=>'Нет рекомендуемых товаров, прошедших проверку остатка, цены, видимости категории и уникальности SKU.','no_conditions'=>'Нет условий.','no_matching_catalog_skus'=>'Не найдены коды товаров-условий.','ready'=>'Правила готовы к передаче.'];
+ echo '<p class="'.($f['rules']?'ok':'sub').'">'.dr_h($reasons[$f['reason']]??$f['reason']).' Правил: '.count($f['rules']).'</p>';
+ foreach($f['rules'] as $rule)echo '<p>'.dr_h($rule['product']['name'].' · '.$rule['product']['sku']).' — кодов условий: '.count($rule['triggers']).'</p><details><summary>Коды товаров-условий</summary><p style="overflow-wrap:anywhere">'.dr_h(implode(', ',$rule['triggers'])).'</p></details>';
+ $sid=(int)($data['shops'][$check]??0);
+ if($sid>0){
+  $ids=[];foreach($data['rules'] as $rule)if(!empty($rule['enabled']))$ids[]=(int)$rule['target'];$ids=array_unique(array_filter($ids));
+  if($ids){
+   $db=dr_db();try{$rows=dr_rows($db,"SELECT p.name,p.sku,c.is_visible,ss.quantity,ss.price,(SELECT COUNT(*) FROM products p2 WHERE p2.sku=p.sku) sku_count FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN shop_stock ss ON ss.product_id=p.id AND ss.shop_id=".$sid." WHERE p.id IN (".implode(',',$ids).")");}finally{$db->close();}
+   echo '<h3>Остатки и цены рекомендуемых товаров</h3>';
+   foreach($rows as $row)echo '<p>'.dr_h($row['name'].' · '.$row['sku'].' | Остаток: '.($row['quantity']??'нет записи').' | Цена: '.($row['price']??'нет записи').' | Категория видима: '.($row['is_visible']?'да':'нет').' | Совпадений SKU: '.$row['sku_count']).'</p>';
+  }
+ }
+}catch(Throwable $e){error_log('Display recommendation diagnostic: '.$e->getMessage());echo '<p class="err">Ошибка проверки каталога. Подробности записаны в журнал PHP.</p>';}
+endif;?>
+</section>
+
 <section class="card"><h2>Сопоставление магазинов (один раз)</h2><p class="sub">Код из ad-config.json → магазин из базы сайта. Без сопоставления рекомендации не показываются.</p><form method="post"><?php dr_token();?><input type="hidden" name="action" value="shops"><div class="fields"><?php foreach(DR_SHOPS as $code=>$name):?><label><?=dr_h($name.' · '.$code)?><select name="shop[<?=dr_h($code)?>]"><option value="0">Не сопоставлен</option><?php foreach($shops as $s):?><option value="<?=(int)$s['id']?>" <?=((int)($data['shops'][$code]??0)===(int)$s['id'])?'selected':''?>><?=dr_h($s['name'].' — '.$s['address'])?></option><?php endforeach;?></select></label><?php endforeach;?></div><p><button>Сохранить магазины</button></p></form></section>
 <section class="card"><h2>Добавить правило</h2><form method="post"><?php dr_token();?><input type="hidden" name="action" value="add"><div class="fields"><label>Если в чеке<select name="type" id="rule-type"><option value="product">Конкретный товар</option><option value="category">Любой товар категории</option></select></label><div id="source-product"><label>Товар-условие<input class="search" data-for="sp" placeholder="Поиск по названию или коду"><select name="source_product" id="sp"><?php dr_product_options($products);?></select></label></div><div id="source-category" hidden><label>Категория<select name="source_category" id="sc"><option value="">Выберите категорию</option><?php foreach($cats as $c):?><option value="<?=(int)$c['id']?>"><?=dr_h($c['name'])?></option><?php endforeach;?></select></label></div><label>Рекомендуемый товар<input class="search" data-for="tp" placeholder="Поиск по названию или коду"><select name="target" id="tp" required><?php dr_product_options($products);?></select></label><label>Приоритет<input name="priority" type="number" min="0" max="1000" value="100" required></label></div><p><button>Добавить правило</button></p></form></section>
 <section class="card"><h2>Правила · <?=count($data['rules'])?> / 100</h2><?php if(!$data['rules']):?><p class="sub">Пока нет правил.</p><?php endif;?>
