@@ -45,10 +45,89 @@ function lottery_adult(?array $card): bool {
     $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Moscow'));
     try {$birth=new DateTimeImmutable($card['birth_date'],new DateTimeZone('Europe/Moscow'));return $birth <= $now->modify('-18 years');}catch(Throwable $e){return false;}
 }
+// All amounts are calculated in integer kopecks, per original sale.
+// A refund is a separate document, never a new earning receipt.
+function lottery_receipt_items($json): array {
+    $items=json_decode((string)$json,true);$out=[];
+    if (!is_array($items)) return $out;
+    foreach($items as $item) {
+        if (!is_array($item)) continue;
+        $code=trim((string)($item['code']??''));
+        $qty=(float)($item['quantity']??0);
+        if ($code!==''&&is_finite($qty)&&$qty>0) $out[$code]=($out[$code]??0)+$qty;
+    }
+    return $out;
+}
+function lottery_receipt_net(array $rows,$stepAmount,array $boostCodes=[]): array {
+    $step=max(1,(int)round((float)$stepAmount*100));
+    $sales=[];$returns=[];$groups=[];$cancelled=[];
+    foreach($rows as $r) {
+        $id=strtolower((string)$r['receipt_guid']);
+        if ((int)$r['is_cancelled']===1) {
+            if (!(int)$r['is_return']) $cancelled[$id]=true;
+            continue;
+        }
+        $r['cents']=max(0,(int)round((float)$r['eligible_amount']*100));
+        $r['items']=lottery_receipt_items($r['lottery_items_json']??null);
+        $r['store']=strtolower((string)$r['store_guid']);
+        if ((int)$r['is_return']===1) {$returns[]=$r;continue;}
+        $sales[$id]=$r;
+        $groups[$r['store']][]=$id;
+    }
+    $unlinked=[];
+    foreach($returns as $r) {
+        $id=strtolower((string)($r['original_receipt_guid']??''));
+        if ($id!==''&&isset($cancelled[$id])) continue;
+        if ($id!==''&&isset($sales[$id])&&$sales[$id]['store']===$r['store']) {
+            $sales[$id]['cents']=max(0,$sales[$id]['cents']-$r['cents']);
+            foreach($r['items'] as $code=>$qty) $sales[$id]['items'][$code]=max(0,($sales[$id]['items'][$code]??0)-$qty);
+        } else {
+            // No reliable sale link: do not guess which purchase earned the bonus.
+            $unlinked[$r['store']][]=$r;
+        }
+    }
+    $units=0;$cents=0;$boost=0;$unresolved=0;
+    foreach($groups as $store=>$ids) {
+        $refunds=$unlinked[$store]??[];
+        // The only sale of this card at this store on this day is unambiguous.
+        if (count($ids)===1&&$refunds) {
+            $id=$ids[0];
+            foreach($refunds as $r) {
+                $sales[$id]['cents']=max(0,$sales[$id]['cents']-$r['cents']);
+                foreach($r['items'] as $code=>$qty) $sales[$id]['items'][$code]=max(0,($sales[$id]['items'][$code]??0)-$qty);
+            }
+            $refunds=[];
+        }
+        $groupUnits=0;$groupCents=0;$groupBoost=0;
+        foreach($ids as $id) {
+            $sale=$sales[$id];$groupCents+=$sale['cents'];
+            $u=intdiv($sale['cents'],$step);$groupUnits+=$u;
+            if ($u>0) foreach($boostCodes as $code) $groupBoost+=(int)floor(($sale['items'][$code]??0)+0.000000001);
+        }
+        if ($refunds) {
+            // Multiple possible original sales: withhold their attempts and boosts
+            // until the return is linked. The actual net amount is still visible.
+            foreach($refunds as $r) $groupCents=max(0,$groupCents-$r['cents']);
+            $groupUnits=0;$groupBoost=0;$unresolved+=count($refunds);
+        }
+        $units+=$groupUnits;$cents+=$groupCents;$boost+=$groupBoost;
+    }
+    return ['units'=>$units,'amount'=>$cents/100,'boost'=>$boost,'unresolved'=>$unresolved];
+}
 function lottery_receipts(array $card,array $s,string $day): array {
     $prev=(new DateTimeImmutable($day))->modify('-1 day')->format('Y-m-d');
-    $r=lottery_one(loyalty1c_db(),"SELECT COALESCE(SUM(FLOOR(GREATEST(eligible_amount,0)/?)),0) AS units,COALESCE(SUM(GREATEST(eligible_amount,0)),0) AS amount FROM loyalty_receipts WHERE card_guid=? AND owner_guid=? AND is_cancelled=0 AND is_return=0 AND receipt_date>=? AND receipt_date<?",[$s['step_amount'],$card['card_guid'],$card['owner_guid'],$prev.' 00:00:00',$day.' 00:00:00']);
-    return ['units'=>(int)$r['units'],'amount'=>$r['amount']];
+    $p=loyalty1c_db();
+    static $schema=null;
+    if ($schema===null) {
+        $schema=[];
+        foreach($p->query('SHOW COLUMNS FROM loyalty_receipts')->fetchAll(PDO::FETCH_ASSOC) as $col) $schema[$col['Field']]=true;
+    }
+    $link=isset($schema['original_receipt_guid'])?'original_receipt_guid':'NULL AS original_receipt_guid';
+    $items=isset($schema['lottery_items_json'])?'lottery_items_json':'NULL AS lottery_items_json';
+    $q=$p->prepare("SELECT receipt_guid,store_guid,eligible_amount,is_return,is_cancelled,$link,$items FROM loyalty_receipts WHERE card_guid=? AND owner_guid=? AND receipt_date>=? AND receipt_date<?");
+    $q->execute([$card['card_guid'],$card['owner_guid'],$prev.' 00:00:00',$day.' 00:00:00']);
+    $cfg=lottery_boost_config($s);
+    return lottery_receipt_net($q->fetchAll(PDO::FETCH_ASSOC),$s['step_amount'],$cfg['enabled']?$cfg['codes']:[]);
 }
 function lottery_boost_config(array $s): array {
     $codes=preg_split('/[\r\n,;]+/u',(string)($s['boost_codes']??''),-1,PREG_SPLIT_NO_EMPTY);
@@ -56,30 +135,10 @@ function lottery_boost_config(array $s): array {
     return ['enabled'=>!empty($s['boost_enabled'])&&count($codes)>0,'codes'=>$codes,'title'=>trim((string)($s['boost_title']??''))];
 }
 function lottery_boost_total(array $card,array $s,string $day,$stepAmount): int {
-    $cfg=lottery_boost_config($s);
-    if (!$cfg['enabled']) return 0;
-    try {
-        $p=loyalty1c_db();
-        if (!$p->query("SHOW COLUMNS FROM loyalty_receipts LIKE 'lottery_items_json'")->fetch()) return 0;
-        $prev=(new DateTimeImmutable($day))->modify('-1 day')->format('Y-m-d');
-        $q=$p->prepare('SELECT lottery_items_json FROM loyalty_receipts WHERE card_guid=? AND owner_guid=? AND is_return=0 AND is_cancelled=0 AND receipt_date>=? AND receipt_date<? AND eligible_amount>=? AND lottery_items_json IS NOT NULL');
-        $q->execute([$card['card_guid'],$card['owner_guid'],$prev.' 00:00:00',$day.' 00:00:00',$stepAmount]);
-        $total=0;
-        while($r=$q->fetch(PDO::FETCH_ASSOC)){
-            $items=json_decode($r['lottery_items_json'],true);
-            if(!is_array($items))continue;
-            $byCode=[];
-            foreach($items as $item){
-                if(!is_array($item))continue;
-                $code=(string)($item['code']??'');
-                $qty=(float)($item['quantity']??0);
-                if(in_array($code,$cfg['codes'],true)&&is_finite($qty)&&$qty>0) $byCode[$code]=($byCode[$code]??0)+$qty;
-            }
-            foreach($byCode as $qty) $total+=(int)floor($qty+0.000000001);
-        }
-        return $total;
-    } catch(Throwable $e){error_log('Lottery boost check: '.get_class($e));}
-    return 0;
+    if (!lottery_boost_config($s)['enabled']) return 0;
+    $s['step_amount']=$stepAmount;
+    try {return lottery_receipts($card,$s,$day)['boost'];}
+    catch(Throwable $e){error_log('Lottery boost check: '.get_class($e));return 0;}
 }
 function lottery_boost_left(PDO $p,array $card,array $s,string $day,$stepAmount,?int $dayId=null): int {
     if (!lottery_boost_config($s)['enabled']) return 0;
@@ -107,11 +166,10 @@ function lottery_state(int $uid): array {
     $d=lottery_one($p,'SELECT * FROM lottery_days WHERE user_id=? AND play_date=?',[$uid,$base['day']]);
     if ($d) {
         if (strtolower($card['owner_guid'])!==$d['owner_guid']) return array_merge($base,['reason'=>'Карта была изменена после начала игры.']);
-        if ($base['same_day']) {
-            $fresh=lottery_receipts($card,['step_amount'=>$d['step_amount']],$base['day']);
-            $d['total_units']=max((int)$d['used_units'],$fresh['units']);
-            $d['eligible_total']=$fresh['amount'];
-        }
+        // A delayed correction can arrive even after midnight or the first spin.
+        $fresh=lottery_receipts($card,['step_amount'=>$d['step_amount']],$base['day']);
+        $d['total_units']=max((int)$d['used_units'],$fresh['units']);
+        $d['eligible_total']=$fresh['amount'];
         $left=(int)$d['total_units']-(int)$d['used_units'];
         return array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title'],'step_amount'=>$d['step_amount'],'boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$d['step_amount'],(int)$d['id']):0]);
     }
@@ -185,12 +243,10 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
             $d=lottery_one($p,'SELECT * FROM lottery_days WHERE id=?',[$p->lastInsertId()]);
         }
         if ($d['owner_guid']!==$owner) throw new RuntimeException('Карта была изменена после начала игры.');
-        if (lottery_same_day($s,$uid)) {
-            $fresh=lottery_receipts($card,['step_amount'=>$d['step_amount']],$day);
-            $d['total_units']=max((int)$d['used_units'],$fresh['units']);
-            $d['eligible_total']=$fresh['amount'];
-            $p->prepare('UPDATE lottery_days SET total_units=?,eligible_total=? WHERE id=?')->execute([$d['total_units'],$d['eligible_total'],$d['id']]);
-        }
+        $fresh=lottery_receipts($card,['step_amount'=>$d['step_amount']],$day);
+        $d['total_units']=max((int)$d['used_units'],$fresh['units']);
+        $d['eligible_total']=$fresh['amount'];
+        $p->prepare('UPDATE lottery_days SET total_units=?,eligible_total=? WHERE id=?')->execute([$d['total_units'],$d['eligible_total'],$d['id']]);
         $left=(int)$d['total_units']-(int)$d['used_units'];
         if ($left<1) throw new RuntimeException('Все попытки использованы.');
         $use=$requested??($choice==='combined'?$left:1);
