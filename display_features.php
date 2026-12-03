@@ -82,7 +82,13 @@ if (isset($_GET['feed'])) {
     try {
         $data=df_read();$out=[];
         foreach($data as $key=>$x) $out[$key]=['enabled'=>$x['enabled']&&in_array($shop,$x['shops'],true),'start'=>$x['start'],'end'=>$x['end'],'priority'=>$x['priority']];
-        echo json_encode(['version'=>1,'shop'=>$shop,'features'=>$out],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        $recommendations=['rules'=>[],'mapped'=>false];
+        $rec=$out['recommendations'];$now=time();
+        if($rec['enabled']&&($rec['start']===null||$rec['start']<=$now)&&($rec['end']===null||$rec['end']>$now)){
+            try{define('DR_LIBRARY_ONLY',true);require_once __DIR__.'/display_recommendations.php';$recommendations=dr_feed($shop);}
+            catch(Throwable $e){error_log('Display recommendations feed: '.$e->getMessage());}
+        }
+        echo json_encode(['version'=>1,'shop'=>$shop,'features'=>$out,'recommendations'=>$recommendations],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
     } catch(Throwable $e) {error_log('Display features: '.$e->getMessage());http_response_code(503);echo '{"error":"unavailable"}';}
     exit;
 }
@@ -109,8 +115,8 @@ try {
 *{box-sizing:border-box}body{margin:0;background:#090909;color:#f8fafc;font:16px/1.5 system-ui,sans-serif}main{max-width:1220px;margin:auto;padding:28px 18px 110px}a{color:#fbbf24}h1{font-size:clamp(25px,4vw,36px);color:#fbbf24;margin:14px 0 6px}h2{font-size:20px;margin:0}.sub{color:#a1a1aa;margin:8px 0 16px}.tabs{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}.tabs a,.tabs span{padding:10px 15px;border:1px solid #553916;border-radius:12px;text-decoration:none}.tabs span{background:#33230c;color:#fbbf24}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}.card{background:#141414;border:1px solid #3a2a14;border-radius:18px;padding:20px}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.fields label{display:flex;flex-direction:column;gap:6px;color:#d4d4d8;font-size:14px}input:not([type=checkbox]){width:100%;border:1px solid #46403a;background:#090909;color:white;border-radius:9px;padding:10px;font:inherit;color-scheme:dark}input[type=checkbox]{accent-color:#f59e0b;width:18px;height:18px;vertical-align:middle}.stores{display:flex;flex-wrap:wrap;gap:10px 16px}.stores label{font-size:14px}fieldset{border:1px solid #333;border-radius:12px;margin:16px 0;padding:12px}legend{color:#a1a1aa}.switch{white-space:nowrap;display:flex;gap:8px;align-items:center}.savebar{position:sticky;bottom:0;background:#101010ee;border:1px solid #493314;border-radius:12px;padding:14px;margin-top:20px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}button{background:#f59e0b;border:0;border-radius:10px;padding:13px 22px;color:#111;font-weight:bold;cursor:pointer}button:disabled{opacity:.5}.ok{color:#34d399}.err{color:#fca5a5}.note{border-left:3px solid #8a641c;padding-left:12px;color:#d4d4d8}
 </style></head><body><main>
 <a href="admin.php">← Панель управления</a><h1>Экраны покупателей</h1>
-<nav class="tabs"><a href="display_admin.php">Реклама в ожидании</a><span>Функции во время покупки</span></nav>
-<p class="note">Этап 1.1 — настройки будущих модулей. Переключатели передаются на тестовый дисплей, но сами рекомендации, акции, карточки и выдача призов пока не реализованы. Существующая реклама работает отдельно.</p>
+<nav class="tabs"><a href="display_admin.php">Реклама в ожидании</a><span aria-current="page">Функции во время покупки</span><a href="display_recommendations.php">Рекомендуемые товары</a></nav>
+<p class="note">Этап 1.2 — рекомендации товаров доступны для тестового дисплея. Настройте правила и сопоставление магазинов во вкладке «Рекомендуемые товары». Остальные новые модули пока не реализованы. Существующая реклама работает отдельно.</p>
 <?php if($error!==''):?><p class="err"><?=df_h($error)?></p><?php elseif(isset($_GET['saved'])):?><p class="ok">Настройки сохранены.</p><?php endif;?>
 <form method="post"><input type="hidden" name="csrf" value="<?=df_h($csrf)?>"><input type="hidden" name="revision" value="<?=df_h(df_revision($data))?>">
 <div class="cards">
