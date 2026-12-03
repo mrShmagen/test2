@@ -60,9 +60,11 @@ function lottery_receipt_items($json): array {
 }
 function lottery_receipt_net(array $rows,$stepAmount,array $boostCodes=[]): array {
     $step=max(1,(int)round((float)$stepAmount*100));
-    $sales=[];$returns=[];$groups=[];$cancelled=[];
+    $sales=[];$returns=[];$groups=[];$cancelled=[];$saleCount=[];
     foreach($rows as $r) {
         $id=strtolower((string)$r['receipt_guid']);
+        $store=strtolower((string)$r['store_guid']);
+        if (!(int)$r['is_return']) $saleCount[$store]=($saleCount[$store]??0)+1;
         if ((int)$r['is_cancelled']===1) {
             if (!(int)$r['is_return']) $cancelled[$id]=true;
             continue;
@@ -90,7 +92,8 @@ function lottery_receipt_net(array $rows,$stepAmount,array $boostCodes=[]): arra
     foreach($groups as $store=>$ids) {
         $refunds=$unlinked[$store]??[];
         // The only sale of this card at this store on this day is unambiguous.
-        if (count($ids)===1&&$refunds) {
+        if (count($ids)===1&&($saleCount[$store]??0)===1&&$refunds
+            &&!array_filter($refunds,static function($r){return !empty($r['original_receipt_guid']);})) {
             $id=$ids[0];
             foreach($refunds as $r) {
                 $sales[$id]['cents']=max(0,$sales[$id]['cents']-$r['cents']);
@@ -171,11 +174,11 @@ function lottery_state(int $uid): array {
         $d['total_units']=max((int)$d['used_units'],$fresh['units']);
         $d['eligible_total']=$fresh['amount'];
         $left=(int)$d['total_units']-(int)$d['used_units'];
-        return array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title'],'step_amount'=>$d['step_amount'],'boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$d['step_amount'],(int)$d['id']):0]);
+        return array_merge($base,['available'=>$left>0,'reason'=>$left?'':($fresh['unresolved']?'Проверяются возвраты по покупкам.':'Все попытки на сегодня использованы.'),'units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title'],'step_amount'=>$d['step_amount'],'boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$d['step_amount'],(int)$d['id']):0]);
     }
     if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid=? AND play_date=?',[strtolower($card['owner_guid']),$base['day']])) return array_merge($base,['reason'=>'Попытки этой карты уже зарегистрированы.']);
     $r=lottery_receipts($card,$s,$base['day']);
-    return array_merge($base,['available'=>$r['units']>0,'units'=>$r['units'],'left'=>$r['units'],'amount'=>$r['amount'],'reason'=>$r['units']?'':($base['same_day']?'Нет подходящих покупок за сегодня.':'Нет подходящих покупок за вчера.'),'boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$s['step_amount']):0]);
+    return array_merge($base,['available'=>$r['units']>0,'units'=>$r['units'],'left'=>$r['units'],'amount'=>$r['amount'],'reason'=>$r['units']?'':($r['unresolved']?'Проверяются возвраты по покупкам.':($base['same_day']?'Нет подходящих покупок за сегодня.':'Нет подходящих покупок за вчера.')),'boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$s['step_amount']):0]);
 }
 function lottery_result(array $r): array {return ['ok'=>true,'won'=>(bool)$r['won'],'chance'=>(int)$r['chance'],'code'=>$r['prize_code'],'prize'=>$r['prize_title'],'test'=>false];}
 // Only public, user-specific display data is sent to the browser.
@@ -237,7 +240,7 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
         if (!$d) {
             if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid=? AND play_date=?',[$owner,$day])) throw new RuntimeException('Попытки карты уже зарегистрированы.');
             $r=lottery_receipts($card,$s,$day);
-            if ($r['units']<1) throw new RuntimeException('Нет доступных попыток.');
+            if ($r['units']<1) throw new RuntimeException($r['unresolved']?'Проверяются возвраты по покупкам.':'Нет доступных попыток.');
             $q=$p->prepare('INSERT INTO lottery_days(user_id,owner_guid,play_date,play_mode,total_units,eligible_total,step_amount,step_chance,max_chance,prize_title) VALUES(?,?,?,?,?,?,?,?,?,?)');
             $q->execute([$uid,$owner,$day,$choice,$r['units'],$r['amount'],$s['step_amount'],$s['step_chance'],$s['max_chance'],$s['prize_title']]);
             $d=lottery_one($p,'SELECT * FROM lottery_days WHERE id=?',[$p->lastInsertId()]);
@@ -248,7 +251,7 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
         $d['eligible_total']=$fresh['amount'];
         $p->prepare('UPDATE lottery_days SET total_units=?,eligible_total=? WHERE id=?')->execute([$d['total_units'],$d['eligible_total'],$d['id']]);
         $left=(int)$d['total_units']-(int)$d['used_units'];
-        if ($left<1) throw new RuntimeException('Все попытки использованы.');
+        if ($left<1) throw new RuntimeException($fresh['unresolved']?'Проверяются возвраты по покупкам.':'Все попытки использованы.');
         $use=$requested??($choice==='combined'?$left:1);
         if ($use<1||$use>$left) throw new RuntimeException('Недостаточно попыток. Обновите страницу.');
         if (!$hasUnits&&$use!==1&&$use!==$left) throw new RuntimeException('Выбор количества пока недоступен.');
