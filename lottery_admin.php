@@ -13,6 +13,12 @@ if (isset($_POST['lottery_admin_action'])) {
         $title=trim((string)($_POST['prize_title']??''));
         if ($amount===false||$amount<1||$amount>1000000||$chance===false||$chance<1||$chance>100||$max===false||$max<$chance||$max>100||$title===''||mb_strlen($title)>150) throw new RuntimeException('Проверьте параметры.');
         $p->prepare('UPDATE lottery_settings SET enabled=?,step_amount=?,step_chance=?,max_chance=?,prize_title=? WHERE id=1')->execute([isset($_POST['enabled'])?1:0,number_format($amount,2,'.',''),$chance,$max,$title]);
+    } elseif ($action==='promo_pool') {
+        $sku=trim((string)($_POST['prize_sku']??''));
+        $qty=filter_var($_POST['prize_quantity']??null,FILTER_VALIDATE_FLOAT);
+        if (mb_strlen($sku)>50||$qty===false||!is_finite($qty)||$qty<=0||$qty>9999999||abs($qty-round($qty,3))>0.0000001) throw new RuntimeException('Проверьте код номенклатуры и количество подарка.');
+        $q=$p->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
+        $q->execute(['lottery_prize_sku',$sku]);$q->execute(['lottery_prize_quantity',number_format($qty,3,'.','')]);
     } elseif ($action==='boost') {
         $current=lottery_settings($p);
         if (!array_key_exists('boost_enabled',$current)) throw new RuntimeException('Сначала выполните SQL обновления усиления.');
@@ -28,6 +34,15 @@ if (isset($_POST['lottery_admin_action'])) {
     $p->commit();$message='Настройки розыгрыша сохранены.';
 }
 $lottery_admin_settings=lottery_settings($p);
+$lottery_pool=lottery_pool_config($p);$lottery_pool_available=null;$lottery_pool_error='';
+try {
+    lottery_pool_write_check($p);
+    $p->query('SELECT code,user_id,promo_type,product_sku,gift_quantity,valid_from,valid_until,status,reservation_id FROM '.lottery_promo_table().' LIMIT 0');
+    $lottery_pool_available=lottery_pool_count($p,$lottery_pool);
+} catch(Throwable $e) {
+    error_log('Lottery promo pool admin: '.get_class($e));
+    $lottery_pool_error='Нет доступа к таблице promo_codes базы 1С или не выполнена миграция метаданных. Нужны SELECT и UPDATE(user_id) для пользователя базы сайта.';
+}
 $lottery_search=trim((string)($_GET['lottery_search']??''));
 $uq=$p->prepare("SELECT u.id,u.login,u.name,COALESCE(l.mode,'normal') AS mode FROM users u LEFT JOIN lottery_user_settings l ON l.user_id=u.id WHERE u.login LIKE ? OR COALESCE(u.name,'') LIKE ? OR CAST(u.id AS CHAR)=? ORDER BY (l.mode IS NOT NULL AND l.mode<>'normal') DESC,u.id DESC LIMIT 100");
 $uq->execute(['%'.$lottery_search.'%','%'.$lottery_search.'%',$lottery_search]);$lottery_users=$uq->fetchAll(PDO::FETCH_ASSOC);

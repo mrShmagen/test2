@@ -13,7 +13,20 @@
 <label>Название приза<input class="form-control" name="prize_title" maxlength="150" value="<?= lottery_e($s['prize_title']) ?>" required></label>
 <button class="btn btn-primary">Сохранить</button>
 </form>
-<p>Чеки за вчера, с 00:00 до 00:00 следующего дня по времени Крыма. Настройки уже начатой игры сохраняются. Призы пока не погашаются в кассе.</p>
+<p>Чеки за вчера, с 00:00 до 00:00 следующего дня по времени Крыма. Настройки уже начатой игры сохраняются. Призы выдаются из действующих промокодов 1С.</p>
+</div>
+<div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
+<h3>Промокоды 1С для розыгрыша</h3>
+<?php if($lottery_pool_error!==''): ?><p style="color:#f87171"><?= lottery_e($lottery_pool_error) ?></p><?php else: ?>
+<p>Свободных действующих кодов для выбранного подарка: <b><?= (int)$lottery_pool_available ?></b></p>
+<?php endif; ?>
+<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px">
+<input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="promo_pool">
+<label>Код номенклатуры подарка из 1С<input class="form-control" name="prize_sku" maxlength="50" value="<?= lottery_e($lottery_pool['sku']) ?>" placeholder="ПД-00000000"></label>
+<label>Количество подарка<input class="form-control" type="number" step=".001" min=".001" max="9999999" name="prize_quantity" value="<?= lottery_e($lottery_pool['qty']) ?>" required></label>
+<p>Выдаются только свободные активные подарочные коды с указанным товаром и количеством, действующие сегодня. При пустом запасе вращения приостанавливаются без списания попыток.</p>
+<button class="btn btn-primary">Сохранить параметры промокодов</button>
+</form>
 </div>
 <div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
 <h3>Усилить ×2</h3>

@@ -849,7 +849,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php if ($loyalty_promos): foreach($loyalty_promos as $promo):
                     $expired=$promo['expires_at'] && strtotime($promo['expires_at']) < time();
                     $notStarted=$promo['starts_at'] && strtotime($promo['starts_at']) > time();
-                    $status=$promo['status']==='lottery_pending'?'Ожидает активации':($promo['status']==='redeemed'?'Использован':($promo['status']==='disabled'?'Отключён':($expired?'Истёк':($notStarted?'Ещё не действует':'Действует'))));
+                    $lotteryStatuses=['lottery_pending'=>'Требуется замена старого кода','lottery_reserved'=>'Зарезервирован на кассе','lottery_unavailable'=>'Статус временно недоступен','lottery_active'=>'Действует','lottery_expired'=>'Истёк','lottery_future'=>'Ещё не действует'];
+                    $status=$lotteryStatuses[$promo['status']]??($promo['status']==='redeemed'?'Использован':($promo['status']==='disabled'?'Отключён':($expired?'Истёк':($notStarted?'Ещё не действует':'Действует'))));
                 ?>
                 <div class="loyalty-promo-card" id="promo-<?= hash('sha256',(string)$promo['code']) ?>"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button></div>
                 <?php endforeach; else: ?><p class="loyalty-empty">Промокодов пока нет.</p><?php endif; ?>

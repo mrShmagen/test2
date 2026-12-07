@@ -31,6 +31,58 @@ function lottery_settings(PDO $p,bool $lock=false): array {
     if (!$s) throw new RuntimeException('Розыгрыш ещё не настроен.');
     return $s;
 }
+// Allocation and the draw must commit together, across schemas on one server.
+function lottery_promo_table(): string {return '`u1677858_1c`.`promo_codes`';}
+function lottery_pool_config(PDO $p): array {
+    $q=$p->query("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('lottery_prize_sku','lottery_prize_quantity')");
+    $v=$q->fetchAll(PDO::FETCH_KEY_PAIR);
+    return ['sku'=>trim((string)($v['lottery_prize_sku']??'')),'qty'=>(string)($v['lottery_prize_quantity']??'1.000')];
+}
+function lottery_pool_where(): string {
+    return "pc.status='active' AND pc.user_id IS NULL AND pc.reservation_id IS NULL
+      AND pc.promo_type='gift' AND pc.product_sku=? AND pc.gift_quantity=?
+      AND pc.valid_from<=? AND pc.valid_until>=?
+      AND CHAR_LENGTH(pc.code)=10 AND OCTET_LENGTH(pc.code)=10
+      AND pc.code REGEXP '^[A-Z0-9_-]{10}$'
+      AND NOT EXISTS (SELECT 1 FROM lottery_spins ls WHERE BINARY ls.prize_code=BINARY pc.code)
+      AND NOT EXISTS (SELECT 1 FROM loyalty_promocodes lp WHERE BINARY lp.code=BINARY pc.code)";
+}
+function lottery_pool_args(array $cfg): array {
+    $today=lottery_today();
+    return [$cfg['sku'],$cfg['qty'],$today,$today];
+}
+function lottery_pool_count(PDO $p,array $cfg): int {
+    if ($cfg['sku']==='') return 0;
+    $r=lottery_one($p,'SELECT COUNT(*) AS n FROM '.lottery_promo_table().' pc WHERE '.lottery_pool_where(),lottery_pool_args($cfg));
+    return (int)$r['n'];
+}
+function lottery_pool_write_check(PDO $p): void {
+    // No rows are touched; checks SQL privileges before consuming a try.
+    $p->exec('UPDATE '.lottery_promo_table().' SET user_id=user_id WHERE 1=0');
+}
+function lottery_pool_candidate(PDO $p): array {
+    if (!$p->inTransaction()) throw new LogicException('Promo allocation requires a transaction');
+    $cfg=lottery_pool_config($p);
+    if ($cfg['sku']==='') throw new RuntimeException('Призы временно недоступны. Попытки сохранены.');
+    lottery_pool_write_check($p);
+    $r=lottery_one($p,'SELECT pc.code FROM '.lottery_promo_table().' pc WHERE '.lottery_pool_where().' ORDER BY pc.code LIMIT 1 FOR UPDATE',lottery_pool_args($cfg));
+    if (!$r || !preg_match('/^[A-Z0-9_-]{10}$/D',(string)$r['code'])) throw new RuntimeException('Призы временно недоступны. Попытки сохранены.');
+    return $r;
+}
+function lottery_pool_assign(PDO $p,string $code,int $uid): void {
+    $q=$p->prepare('UPDATE '.lottery_promo_table()." SET user_id=? WHERE code=? AND status='active' AND user_id IS NULL AND reservation_id IS NULL");
+    $q->execute([$uid,$code]);
+    if ($q->rowCount()!==1) throw new RuntimeException('Не удалось выдать приз. Попытки сохранены.');
+}
+function lottery_pool_gate(PDO $p,array $state): array {
+    if (empty($state['available'])) return $state;
+    try {
+        $cfg=lottery_pool_config($p);
+        if (lottery_pool_count($p,$cfg)>0) return $state;
+    } catch (Throwable $e) {error_log('Lottery promo pool: '.get_class($e));}
+    $state['available']=false;$state['reason']='Призы временно недоступны. Попытки сохранены.';
+    return $state;
+}
 function lottery_mode(PDO $p,int $uid): string {
     $r=lottery_one($p,'SELECT mode FROM lottery_user_settings WHERE user_id=?',[$uid]);
     return $r['mode']??'normal';
@@ -111,11 +163,11 @@ function lottery_state(int $uid): array {
         $d['total_units']=max((int)$d['used_units'],$fresh['units']);
         $d['eligible_total']=$fresh['amount'];
         $left=(int)$d['total_units']-(int)$d['used_units'];
-        return array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title'],'step_amount'=>$d['step_amount'],'boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$d['step_amount'],(int)$d['id']):0]);
+        return lottery_pool_gate($p,array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title'],'step_amount'=>$d['step_amount'],'boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$d['step_amount'],(int)$d['id']):0]));
     }
     if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid=? AND play_date=?',[strtolower($card['owner_guid']),$base['day']])) return array_merge($base,['reason'=>'Попытки этой карты уже зарегистрированы.']);
     $r=lottery_receipts($card,$s,$base['day']);
-    return array_merge($base,['available'=>$r['units']>0,'units'=>$r['units'],'left'=>$r['units'],'amount'=>$r['amount'],'reason'=>$r['units']?'':'Нет подходящих покупок за вчера.','boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$s['step_amount']):0]);
+    return lottery_pool_gate($p,array_merge($base,['available'=>$r['units']>0,'units'=>$r['units'],'left'=>$r['units'],'amount'=>$r['amount'],'reason'=>$r['units']?'':'Нет подходящих покупок за вчера.','boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$s['step_amount']):0]));
 }
 function lottery_result(array $r): array {return ['ok'=>true,'won'=>(bool)$r['won'],'chance'=>(int)$r['chance'],'code'=>$r['prize_code'],'prize'=>$r['prize_title'],'test'=>false];}
 // Only public, user-specific display data is sent to the browser.
@@ -197,13 +249,14 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
         if ($boost&&($mode!=='normal'||lottery_boost_left($p,$card,$s,$day,$d['step_amount'],(int)$d['id'])<1)) throw new RuntimeException('Доступные усиления закончились или условие покупки не выполнено.');
         if ($boost&&$use*(int)$d['step_chance'] >= (int)$d['max_chance']) throw new RuntimeException('Шанс уже максимальный. Усиление не требуется.');
         $chance=$gift?100:min((int)$d['max_chance'],$use*(int)$d['step_chance']*($boost?2:1));
+        // Lock an eligible real 1C code before drawing. An empty pool
+        // or missing DB grants abort the whole transaction, even on a loss.
+        $candidate=lottery_pool_candidate($p);
         $won=random_int(1,100)<=$chance;
         $code=null;
         if ($won) {
-            $alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            do {
-                $code='';for($i=0;$i<10;$i++) $code.=$alphabet[random_int(0,strlen($alphabet)-1)];
-            } while(lottery_one($p,'SELECT id FROM lottery_spins WHERE prize_code=?',[$code])||lottery_one($p,'SELECT code FROM loyalty_promocodes WHERE code=?',[$code]));
+            $code=(string)$candidate['code'];
+            lottery_pool_assign($p,$code,$uid);
         }
         $args=[$d['id'],$uid,$token,$chance,(int)$won,(int)$gift,$code,$d['prize_title']];
         if ($hasUnits) {
@@ -227,6 +280,27 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
     } catch(Throwable $e) {if($p->inTransaction())$p->rollBack();throw $e;}
 }
 function lottery_promos(int $uid): array {
-    $q=lottery_db()->prepare("SELECT prize_code AS code,prize_title AS title,'Выигрыш в ежедневном розыгрыше. Активация будет доступна после подключения касс.' AS description,'gift' AS reward_type,prize_title AS reward_value,created_at AS starts_at,NULL AS expires_at,'lottery_pending' AS status FROM lottery_spins WHERE user_id=? AND won=1 AND prize_code IS NOT NULL ORDER BY id DESC");
-    $q->execute([$uid]);return $q->fetchAll(PDO::FETCH_ASSOC);
+    $p=lottery_db();
+    $q=$p->prepare("SELECT prize_code AS code,prize_title AS title,'Выигрыш в ежедневном розыгрыше.' AS description,'gift' AS reward_type,prize_title AS reward_value,created_at AS starts_at,NULL AS expires_at,'lottery_pending' AS status FROM lottery_spins WHERE user_id=? AND won=1 AND prize_code IS NOT NULL ORDER BY id DESC");
+    $q->execute([$uid]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+    if (!$rows) return $rows;
+    try {
+        $q=$p->prepare('SELECT status,valid_from,valid_until FROM '.lottery_promo_table().' WHERE code=? AND user_id=?');
+        $today=lottery_today();
+        foreach ($rows as &$row) {
+            $q->execute([$row['code'],$uid]);$promo=$q->fetch(PDO::FETCH_ASSOC);
+            if (!$promo) {$row['description']='Ранее выигранный промокод ещё не связан с 1С.';continue;}
+            $row['description']='Выигрыш в ежедневном розыгрыше. Предъявите QR-код на кассе.';
+            $row['starts_at']=$promo['valid_from']?$promo['valid_from'].' 00:00:00':$row['starts_at'];
+            $row['expires_at']=$promo['valid_until']?$promo['valid_until'].' 23:59:59':null;
+            $row['status']=$promo['status']==='used'?'redeemed':($promo['status']==='reserved'?'lottery_reserved':($promo['status']==='disabled'?'disabled':(($promo['valid_until']&&$promo['valid_until']<$today)?'lottery_expired':(($promo['valid_from']&&$promo['valid_from']>$today)?'lottery_future':'lottery_active'))));
+        }
+        unset($row);
+    } catch(Throwable $e) {
+        unset($row);
+        error_log('Lottery promo status: '.get_class($e));
+        foreach($rows as &$row){$row['status']='lottery_unavailable';$row['description']='Не удалось проверить статус промокода в 1С.';}
+        unset($row);
+    }
+    return $rows;
 }
