@@ -48,6 +48,7 @@ function lottery_pool_key_sql(): string {
 function lottery_pool_free_where(): string {
     return "pc.status='active' AND pc.user_id IS NULL AND pc.reservation_id IS NULL
       AND pc.promo_type='gift_group' AND pc.site_managed=1
+      AND pc.template_guid IS NULL
       AND pc.product_group_guid IS NOT NULL AND CHAR_LENGTH(pc.product_group_guid)=36
       AND pc.gift_quantity>0 AND pc.valid_from IS NULL AND pc.valid_until IS NULL
       AND CHAR_LENGTH(pc.code)=10 AND OCTET_LENGTH(pc.code)=10
