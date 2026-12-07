@@ -36,12 +36,34 @@ if (isset($_POST['lottery_admin_action'])) {
 $lottery_admin_settings=lottery_settings($p);
 $lottery_pool=lottery_pool_config($p);$lottery_pool_available=null;$lottery_pool_error='';
 try {
-    lottery_pool_write_check($p);
     $p->query('SELECT code,user_id,promo_type,product_sku,gift_quantity,valid_from,valid_until,status,reservation_id FROM '.lottery_promo_table().' LIMIT 0');
+    lottery_pool_write_check($p);
     $lottery_pool_available=lottery_pool_count($p,$lottery_pool);
 } catch(Throwable $e) {
-    error_log('Lottery promo pool admin: '.get_class($e));
-    $lottery_pool_error='Нет доступа к таблице promo_codes базы 1С или не выполнена миграция метаданных. Нужны SELECT и UPDATE(user_id) для пользователя базы сайта.';
+    $errno=$e instanceof PDOException?(int)($e->errorInfo[1]??0):0;
+    $lottery_pool_error='Ошибка доступа к промокодам (MySQL '.$errno.'). ';
+    if (in_array($errno,[1044,1045,1142,1143,1227],true)) {
+        $lottery_pool_error.='Недостаточно прав пользователя базы сайта: нужны SELECT и UPDATE(user_id) на u1677858_1c.promo_codes.';
+    } elseif ($errno===1054) {
+        $lottery_pool_error.='Не хватает колонок метаданных в одной из таблиц. Проверьте структуру promo_codes.';
+    } elseif (in_array($errno,[1049,1146],true)) {
+        $lottery_pool_error.='Не найдена база или таблица. Проверьте имя базы 1С и наличие promo_codes.';
+    } else {
+        $lottery_pool_error.='Не удалось проверить пул промокодов.';
+    }
+    try {
+        $account=(string)$p->query('SELECT CURRENT_USER()')->fetchColumn();
+        $lottery_pool_error.=' Пользователь сайта: '.$account.'.';
+    } catch(Throwable $ignored) {}
+    try {
+        $check=loyalty1c_db();
+        $check->query('SELECT code,user_id,promo_type,product_sku,gift_quantity,valid_from,valid_until,status,reservation_id FROM promo_codes LIMIT 0');
+        $lottery_pool_error.=' Через отдельное подключение 1С таблица и нужные колонки доступны.';
+    } catch(Throwable $checkError) {
+        $checkErrno=$checkError instanceof PDOException?(int)($checkError->errorInfo[1]??0):0;
+        $lottery_pool_error.=' Проверка через подключение 1С: ошибка MySQL '.$checkErrno.'.';
+    }
+    error_log('Lottery promo pool admin: '.get_class($e).' MySQL '.$errno);
 }
 $lottery_search=trim((string)($_GET['lottery_search']??''));
 $uq=$p->prepare("SELECT u.id,u.login,u.name,COALESCE(l.mode,'normal') AS mode FROM users u LEFT JOIN lottery_user_settings l ON l.user_id=u.id WHERE u.login LIKE ? OR COALESCE(u.name,'') LIKE ? OR CAST(u.id AS CHAR)=? ORDER BY (l.mode IS NOT NULL AND l.mode<>'normal') DESC,u.id DESC LIMIT 100");
