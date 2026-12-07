@@ -13,18 +13,27 @@
 <label>Название приза<input class="form-control" name="prize_title" maxlength="150" value="<?= lottery_e($s['prize_title']) ?>" required></label>
 <button class="btn btn-primary">Сохранить</button>
 </form>
-<p>Чеки за вчера, с 00:00 до 00:00 следующего дня по времени Крыма. Настройки уже начатой игры сохраняются. Призы выдаются из действующих промокодов 1С.</p>
+<p>Чеки за вчера, с 00:00 до 00:00 следующего дня по времени Крыма. Настройки уже начатой игры сохраняются. Призы выдаются из выбранного набора групповых промокодов 1С. Не меняйте название и набор приза посреди дня, если уже начаты игры.</p>
 </div>
 <div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
 <h3>Промокоды 1С для розыгрыша</h3>
 <?php if($lottery_pool_error!==''): ?><p style="color:#f87171"><?= lottery_e($lottery_pool_error) ?></p><?php else: ?>
-<p>Свободных действующих кодов для выбранного подарка: <b><?= (int)$lottery_pool_available ?></b></p>
+<p>Свободных кодов в выбранном наборе: <b><?= (int)$lottery_pool_available ?></b></p>
 <?php endif; ?>
 <form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px">
 <input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="promo_pool">
-<label>Код номенклатуры подарка из 1С<input class="form-control" name="prize_sku" maxlength="50" value="<?= lottery_e($lottery_pool['sku']) ?>" placeholder="ПД-00000000"></label>
-<label>Количество подарка<input class="form-control" type="number" step=".001" min=".001" max="9999999" name="prize_quantity" value="<?= lottery_e($lottery_pool['qty']) ?>" required></label>
-<p>Выдаются только свободные активные подарочные коды с указанным товаром и количеством, действующие сегодня. При пустом запасе вращения приостанавливаются без списания попыток.</p>
+<label>Набор групповых промокодов из 1С
+<select class="form-control" name="prize_pool_key">
+<option value="" <?= $lottery_pool['key']===''?'selected':'' ?>>Не выбран — реальные вращения приостановлены</option>
+<?php $selectedPoolFound=false; foreach($lottery_pool_options as $option):
+$selected=$option['pool_key']===$lottery_pool['key'];if($selected)$selectedPoolFound=true;
+$label=$option['product_group_guid'].' · кол-во '.rtrim(rtrim(number_format((float)$option['gift_quantity'],3,'.',''),'0'),'.').' · '.($option['include_subgroups']?'с подгруппами':'без подгрупп').' · исключений '.($option['exclusions']===null?'?':$option['exclusions']).' · свободно '.$option['available'].' · набор '.substr($option['pool_key'],0,12);
+?><option value="<?= lottery_e($option['pool_key']) ?>" <?= $selected?'selected':'' ?>><?= lottery_e($label) ?></option><?php endforeach; ?>
+<?php if($lottery_pool['key']!==''&&!$selectedPoolFound): ?><option value="<?= lottery_e($lottery_pool['key']) ?>" selected>Ранее выбранный набор <?= lottery_e(substr($lottery_pool['key'],0,12)) ?> — свободных кодов нет / недоступен</option><?php endif; ?>
+</select></label>
+<label>Срок действия выигрыша, календарных дней<input class="form-control" type="number" step="1" min="1" max="365" name="prize_valid_days" value="<?= (int)$lottery_pool['days'] ?>" required></label>
+<p>Выдаются только свободные активные промокоды «Подарок на выбор» без дат, для которых срок устанавливается сайтом. Набор определяет группу, количество, вложенные группы и точный список исключений. День выигрыша входит в срок действия. Ранее выданные коды не изменяются.</p>
+<p>Названия групп не передаются из 1С — выбирайте по GUID и условиям. Не выбирайте тестовые группы. При пустом запасе реальные вращения приостанавливаются без списания попыток.</p>
 <button class="btn btn-primary">Сохранить параметры промокодов</button>
 </form>
 </div>
