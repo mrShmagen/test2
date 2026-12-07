@@ -33,51 +33,42 @@ function lottery_settings(PDO $p,bool $lock=false): array {
 }
 // Allocation and the draw must commit together, across schemas on one server.
 function lottery_promo_table(): string {return '`u1677858_1c`.`promo_codes`';}
+function lottery_template_table(): string {return '`u1677858_1c`.`promo_templates`';}
 function lottery_pool_config(PDO $p): array {
-    $q=$p->query("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('lottery_prize_pool_key','lottery_prize_valid_days')");
+    $q=$p->query("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('lottery_prize_template_guid','lottery_prize_valid_days')");
     $v=$q->fetchAll(PDO::FETCH_KEY_PAIR);
-    $key=trim((string)($v['lottery_prize_pool_key']??''));
+    $guid=strtolower(trim((string)($v['lottery_prize_template_guid']??'')));
     $days=filter_var($v['lottery_prize_valid_days']??7,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>365]]);
-    return ['key'=>preg_match('/^[a-f0-9]{64}$/D',$key)?$key:'','days'=>$days===false?7:$days];
-}
-// A pool identifies the exact group, quantity, subtree flag and exclusions.
-// No implicit fallback to a different group or to a fixed-date code.
-function lottery_pool_key_sql(): string {
-    return "SHA2(CONCAT_WS('|',LOWER(pc.product_group_guid),CAST(pc.gift_quantity AS CHAR),pc.include_subgroups,COALESCE(NULLIF(pc.excluded_product_guids,''),'[]')),256)";
+    return ['guid'=>preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$guid)?$guid:'','days'=>$days===false?7:$days];
 }
 function lottery_pool_free_where(): string {
     return "pc.status='active' AND pc.user_id IS NULL AND pc.reservation_id IS NULL
-      AND pc.promo_type='gift_group' AND pc.site_managed=1
-      AND pc.template_guid IS NULL
-      AND pc.product_group_guid IS NOT NULL AND CHAR_LENGTH(pc.product_group_guid)=36
-      AND pc.gift_quantity>0 AND pc.valid_from IS NULL AND pc.valid_until IS NULL
+      AND pc.promo_type IN ('gift','gift_group','discount') AND pc.site_managed=1
+      AND pc.template_guid IS NOT NULL AND pc.template_version>0
+      AND pc.valid_from IS NULL AND pc.valid_until IS NULL
       AND CHAR_LENGTH(pc.code)=10 AND OCTET_LENGTH(pc.code)=10
-      AND pc.code REGEXP '^[A-Z0-9_-]{10}$'
+      AND pc.code REGEXP '^[A-Z0-9]{10}$'
       AND NOT EXISTS (SELECT 1 FROM lottery_spins ls WHERE BINARY ls.prize_code=BINARY pc.code)
       AND NOT EXISTS (SELECT 1 FROM loyalty_promocodes lp WHERE BINARY lp.code=BINARY pc.code)";
 }
+function lottery_template(PDO $p,string $guid,bool $lock=false): ?array {
+    if ($guid==='') return null;
+    return lottery_one($p,'SELECT template_guid,name,is_active,current_version,active_version,min_stock,target_stock,auto_replenish FROM '.lottery_template_table().' WHERE template_guid=?'.($lock?' LOCK IN SHARE MODE':''),[$guid]);
+}
 function lottery_pool_where(): string {
-    return lottery_pool_free_where().' AND '.lottery_pool_key_sql().'=?';
+    return lottery_pool_free_where().' AND pc.template_guid=? AND pc.template_version=?';
 }
 function lottery_pool_options(PDO $p): array {
-    $key=lottery_pool_key_sql();
-    $q=$p->query("SELECT ".$key." AS pool_key,pc.product_group_guid,pc.gift_quantity,pc.include_subgroups,
-        MAX(COALESCE(NULLIF(pc.excluded_product_guids,''),'[]')) AS excluded_json,COUNT(*) AS available
-        FROM ".lottery_promo_table()." pc WHERE ".lottery_pool_free_where()."
-        GROUP BY ".$key.",pc.product_group_guid,pc.gift_quantity,pc.include_subgroups
-        ORDER BY pc.product_group_guid,pc.gift_quantity,pc.include_subgroups,pool_key");
-    $rows=$q->fetchAll(PDO::FETCH_ASSOC);
-    foreach($rows as &$row) {
-        $items=json_decode($row['excluded_json'],true);
-        $row['exclusions']=is_array($items)?count($items):null;
-        unset($row['excluded_json']);
-    }
-    unset($row);
-    return $rows;
+    $q=$p->query("SELECT t.template_guid,t.name,t.is_active,t.current_version,t.active_version,t.auto_replenish,t.min_stock,t.target_stock,
+        (SELECT COUNT(*) FROM ".lottery_promo_table()." pc WHERE ".lottery_pool_free_where()." AND pc.template_guid=t.template_guid AND pc.template_version=t.active_version) AS available,
+        (SELECT COUNT(*) FROM ".lottery_promo_table()." pc WHERE ".lottery_pool_free_where()." AND pc.template_guid=t.template_guid AND pc.template_version=t.current_version) AS current_free
+        FROM ".lottery_template_table()." t ORDER BY t.is_active DESC,t.name,t.template_guid");
+    return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 function lottery_pool_count(PDO $p,array $cfg): int {
-    if ($cfg['key']==='') return 0;
-    $r=lottery_one($p,'SELECT COUNT(*) AS n FROM '.lottery_promo_table().' pc WHERE '.lottery_pool_where(),[$cfg['key']]);
+    $t=lottery_template($p,$cfg['guid']);
+    if (!$t||!(int)$t['is_active']||(int)$t['active_version']<1) return 0;
+    $r=lottery_one($p,'SELECT COUNT(*) AS n FROM '.lottery_promo_table().' pc WHERE '.lottery_pool_where(),[$cfg['guid'],(int)$t['active_version']]);
     return (int)$r['n'];
 }
 function lottery_pool_write_check(PDO $p): void {
@@ -87,21 +78,24 @@ function lottery_pool_write_check(PDO $p): void {
 function lottery_pool_candidate(PDO $p): array {
     if (!$p->inTransaction()) throw new LogicException('Promo allocation requires a transaction');
     $cfg=lottery_pool_config($p);
-    if ($cfg['key']==='') throw new RuntimeException('Призы временно недоступны. Попытки сохранены.');
+    // Shared lock serializes issuance against publication/activation in 1C.
+    $t=lottery_template($p,$cfg['guid'],true);
+    if (!$t||!(int)$t['is_active']||(int)$t['active_version']<1) throw new RuntimeException('Призы временно недоступны. Попытки сохранены.');
     lottery_pool_write_check($p);
-    $r=lottery_one($p,'SELECT pc.code FROM '.lottery_promo_table().' pc WHERE '.lottery_pool_where().' ORDER BY pc.code LIMIT 1 FOR UPDATE',[$cfg['key']]);
-    if (!$r || !preg_match('/^[A-Z0-9_-]{10}$/D',(string)$r['code'])) throw new RuntimeException('Призы временно недоступны. Попытки сохранены.');
+    $r=lottery_one($p,'SELECT pc.code,pc.template_guid,pc.template_version FROM '.lottery_promo_table().' pc WHERE '.lottery_pool_where().' ORDER BY pc.code LIMIT 1 FOR UPDATE',[$cfg['guid'],(int)$t['active_version']]);
+    if (!$r || !preg_match('/^[A-Z0-9]{10}$/D',(string)$r['code'])) throw new RuntimeException('Призы временно недоступны. Попытки сохранены.');
     $r['days']=$cfg['days'];
     return $r;
 }
-function lottery_pool_assign(PDO $p,string $code,int $uid,int $days,string $playDay): void {
+function lottery_pool_assign(PDO $p,array $candidate,int $uid,string $playDay): void {
+    $days=(int)$candidate['days'];
     if (!$p->inTransaction()||$days<1||$days>365) throw new LogicException('Invalid promo allocation');
     $now=new DateTimeImmutable('now',lottery_timezone());
     $from=$now->format('Y-m-d');
     if ($from!==$playDay) throw new RuntimeException('Наступил новый день. Обновите страницу.');
     $until=$now->modify('+'.($days-1).' days')->format('Y-m-d');
-    $q=$p->prepare('UPDATE '.lottery_promo_table()." SET user_id=?,valid_from=?,valid_until=? WHERE code=? AND status='active' AND promo_type='gift_group' AND site_managed=1 AND user_id IS NULL AND reservation_id IS NULL AND valid_from IS NULL AND valid_until IS NULL");
-    $q->execute([$uid,$from,$until,$code]);
+    $q=$p->prepare('UPDATE '.lottery_promo_table()." SET user_id=?,valid_from=?,valid_until=? WHERE code=? AND template_guid=? AND template_version=? AND status='active' AND site_managed=1 AND user_id IS NULL AND reservation_id IS NULL AND valid_from IS NULL AND valid_until IS NULL");
+    $q->execute([$uid,$from,$until,$candidate['code'],$candidate['template_guid'],$candidate['template_version']]);
     if ($q->rowCount()!==1) throw new RuntimeException('Не удалось выдать приз. Попытки сохранены.');
 }
 function lottery_pool_gate(PDO $p,array $state): array {
@@ -286,7 +280,7 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
         $code=null;
         if ($won) {
             $code=(string)$candidate['code'];
-            lottery_pool_assign($p,$code,$uid,(int)$candidate['days'],$day);
+            lottery_pool_assign($p,$candidate,$uid,$day);
         }
         $args=[$d['id'],$uid,$token,$chance,(int)$won,(int)$gift,$code,$d['prize_title']];
         if ($hasUnits) {

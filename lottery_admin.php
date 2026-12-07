@@ -14,16 +14,12 @@ if (isset($_POST['lottery_admin_action'])) {
         if ($amount===false||$amount<1||$amount>1000000||$chance===false||$chance<1||$chance>100||$max===false||$max<$chance||$max>100||$title===''||mb_strlen($title)>150) throw new RuntimeException('Проверьте параметры.');
         $p->prepare('UPDATE lottery_settings SET enabled=?,step_amount=?,step_chance=?,max_chance=?,prize_title=? WHERE id=1')->execute([isset($_POST['enabled'])?1:0,number_format($amount,2,'.',''),$chance,$max,$title]);
     } elseif ($action==='promo_pool') {
-        $key=$_POST['prize_pool_key']??'';
+        $guid=$_POST['prize_template_guid']??'';
         $days=filter_var($_POST['prize_valid_days']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>365]]);
-        if (!is_string($key)||($key!==''&&!preg_match('/^[a-f0-9]{64}$/D',$key))||$days===false) throw new RuntimeException('Проверьте набор промокодов и срок действия.');
-        $current=lottery_pool_config($p);
-        if ($key!=='' && $key!==$current['key']) {
-            lottery_pool_write_check($p);
-            if (lottery_pool_count($p,['key'=>$key])<1) throw new RuntimeException('В выбранном наборе больше нет свободных промокодов.');
-        }
+        if (!is_string($guid)||($guid!==''&&!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/D',$guid))||$days===false) throw new RuntimeException('Проверьте шаблон и срок действия.');
+        if ($guid!==''&&!lottery_template($p,$guid)) throw new RuntimeException('Шаблон не найден в MySQL.');
         $q=$p->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)');
-        $q->execute(['lottery_prize_pool_key',$key]);$q->execute(['lottery_prize_valid_days',(string)$days]);
+        $q->execute(['lottery_prize_template_guid',$guid]);$q->execute(['lottery_prize_valid_days',(string)$days]);
     } elseif ($action==='boost') {
         $current=lottery_settings($p);
         if (!array_key_exists('boost_enabled',$current)) throw new RuntimeException('Сначала выполните SQL обновления усиления.');
@@ -41,7 +37,7 @@ if (isset($_POST['lottery_admin_action'])) {
 $lottery_admin_settings=lottery_settings($p);
 $lottery_pool=lottery_pool_config($p);$lottery_pool_available=null;$lottery_pool_error='';$lottery_pool_options=[];
 try {
-    $p->query('SELECT code,user_id,promo_type,product_group_guid,include_subgroups,excluded_product_guids,site_managed,gift_quantity,valid_from,valid_until,status,reservation_id FROM '.lottery_promo_table().' LIMIT 0');
+    $p->query('SELECT code,user_id,promo_type,template_guid,template_version,site_managed,valid_from,valid_until,status,reservation_id FROM '.lottery_promo_table().' LIMIT 0');
     lottery_pool_write_check($p);
     $lottery_pool_options=lottery_pool_options($p);
     $lottery_pool_available=lottery_pool_count($p,$lottery_pool);
@@ -49,7 +45,7 @@ try {
     $errno=$e instanceof PDOException?(int)($e->errorInfo[1]??0):0;
     $lottery_pool_error='Ошибка доступа к промокодам (MySQL '.$errno.'). ';
     if (in_array($errno,[1044,1045,1142,1143,1227],true)) {
-        $lottery_pool_error.='Недостаточно прав пользователя базы сайта: нужны SELECT и UPDATE(user_id, valid_from, valid_until) на u1677858_1c.promo_codes.';
+        $lottery_pool_error.='Недостаточно прав пользователя базы сайта: нужны SELECT и UPDATE(user_id, valid_from, valid_until) на u1677858_1c.promo_codes и SELECT на u1677858_1c.promo_templates.';
     } elseif ($errno===1054) {
         $lottery_pool_error.='Не хватает колонок метаданных в одной из таблиц. Проверьте структуру promo_codes.';
     } elseif (in_array($errno,[1049,1146],true)) {
@@ -63,7 +59,8 @@ try {
     } catch(Throwable $ignored) {}
     try {
         $check=loyalty1c_db();
-        $check->query('SELECT code,user_id,promo_type,product_group_guid,include_subgroups,excluded_product_guids,site_managed,gift_quantity,valid_from,valid_until,status,reservation_id FROM promo_codes LIMIT 0');
+        $check->query('SELECT code,user_id,promo_type,template_guid,template_version,site_managed,valid_from,valid_until,status,reservation_id FROM promo_codes LIMIT 0');
+        $check->query('SELECT template_guid,current_version,active_version FROM promo_templates LIMIT 0');
         $lottery_pool_error.=' Через отдельное подключение 1С таблица и нужные колонки доступны.';
     } catch(Throwable $checkError) {
         $checkErrno=$checkError instanceof PDOException?(int)($checkError->errorInfo[1]??0):0;

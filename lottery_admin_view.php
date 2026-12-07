@@ -13,27 +13,32 @@
 <label>Название приза<input class="form-control" name="prize_title" maxlength="150" value="<?= lottery_e($s['prize_title']) ?>" required></label>
 <button class="btn btn-primary">Сохранить</button>
 </form>
-<p>Чеки за вчера, с 00:00 до 00:00 следующего дня по времени Крыма. Настройки уже начатой игры сохраняются. Призы выдаются из выбранного набора групповых промокодов 1С. Не меняйте название и набор приза посреди дня, если уже начаты игры.</p>
+<p>Чеки за вчера, с 00:00 до 00:00 следующего дня по времени Крыма. Настройки уже начатой игры сохраняются. Призы выдаются из выбранного шаблона 1С. Не меняйте название и шаблон приза посреди дня, если уже начаты игры.</p>
 </div>
 <div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
-<h3>Промокоды 1С для розыгрыша</h3>
+<h3>Шаблон промокодов для розыгрыша</h3>
 <?php if($lottery_pool_error!==''): ?><p style="color:#f87171"><?= lottery_e($lottery_pool_error) ?></p><?php else: ?>
-<p>Свободных кодов в выбранном наборе: <b><?= (int)$lottery_pool_available ?></b></p>
+<p>Свободных промокодов активной версии: <b><?= (int)$lottery_pool_available ?></b></p>
+<?php foreach($lottery_pool_options as $option): if($option['template_guid']!==$lottery_pool['guid'])continue; ?>
+<p>Текущая версия: <b><?= (int)$option['current_version'] ?></b> · Версия для выдачи: <b><?= $option['active_version']===null?'не активирована':(int)$option['active_version'] ?></b> · Запас текущей версии: <b><?= (int)$option['current_free'] ?></b></p>
+<p>Автопополнение: <?= $option['auto_replenish']?'разрешено в 1С':'выключено' ?> · Минимум: <?= (int)$option['min_stock'] ?> · Цель: <?= (int)$option['target_stock'] ?>.</p>
+<?php if(!$option['is_active']||$option['active_version']===null): ?><p>Шаблон выключен или версия не активирована в 1С. Выдача приостановлена.</p><?php endif; ?>
+<?php if($option['active_version']!==null&&(int)$option['active_version']!==(int)$option['current_version']): ?><p>Новая версия ещё не активирована: выдаётся прежняя активная версия.</p><?php endif; ?>
+<?php endforeach; ?>
 <?php endif; ?>
 <form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px">
 <input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="promo_pool">
-<label>Набор групповых промокодов из 1С
-<select class="form-control" name="prize_pool_key">
-<option value="" <?= $lottery_pool['key']===''?'selected':'' ?>>Не выбран — реальные вращения приостановлены</option>
+<label>Шаблон из 1С
+<select class="form-control" name="prize_template_guid">
+<option value="" <?= $lottery_pool['guid']===''?'selected':'' ?>>Не выбран — реальные вращения приостановлены</option>
 <?php $selectedPoolFound=false; foreach($lottery_pool_options as $option):
-$selected=$option['pool_key']===$lottery_pool['key'];if($selected)$selectedPoolFound=true;
-$label=$option['product_group_guid'].' · кол-во '.rtrim(rtrim(number_format((float)$option['gift_quantity'],3,'.',''),'0'),'.').' · '.($option['include_subgroups']?'с подгруппами':'без подгрупп').' · исключений '.($option['exclusions']===null?'?':$option['exclusions']).' · свободно '.$option['available'].' · набор '.substr($option['pool_key'],0,12);
-?><option value="<?= lottery_e($option['pool_key']) ?>" <?= $selected?'selected':'' ?>><?= lottery_e($label) ?></option><?php endforeach; ?>
-<?php if($lottery_pool['key']!==''&&!$selectedPoolFound): ?><option value="<?= lottery_e($lottery_pool['key']) ?>" selected>Ранее выбранный набор <?= lottery_e(substr($lottery_pool['key'],0,12)) ?> — свободных кодов нет / недоступен</option><?php endif; ?>
+$selected=$option['template_guid']===$lottery_pool['guid'];if($selected)$selectedPoolFound=true;
+$label=$option['name'].' · '.(!$option['is_active']?'выключен':($option['active_version']===null?'не активирован':'версия '.$option['active_version'].' · свободно '.$option['available']));
+?><option value="<?= lottery_e($option['template_guid']) ?>" <?= $selected?'selected':'' ?>><?= lottery_e($label) ?></option><?php endforeach; ?>
+<?php if($lottery_pool['guid']!==''&&!$selectedPoolFound): ?><option value="<?= lottery_e($lottery_pool['guid']) ?>" selected>Ранее выбранный шаблон недоступен</option><?php endif; ?>
 </select></label>
 <label>Срок действия выигрыша, календарных дней<input class="form-control" type="number" step="1" min="1" max="365" name="prize_valid_days" value="<?= (int)$lottery_pool['days'] ?>" required></label>
-<p>Выдаются только свободные активные промокоды «Подарок на выбор» без дат, для которых срок устанавливается сайтом. Набор определяет группу, количество, вложенные группы и точный список исключений. День выигрыша входит в срок действия. Ранее выданные коды не изменяются.</p>
-<p>Названия групп не передаются из 1С — выбирайте по GUID и условиям. Не выбирайте тестовые группы. При пустом запасе реальные вращения приостанавливаются без списания попыток.</p>
+<p>Условия подарка, исключения и запас управляются в 1С. Сайт выдаёт только коды выбранного шаблона и его активированной версии. День выигрыша входит в срок. При отсутствии запаса попытки не списываются.</p>
 <button class="btn btn-primary">Сохранить параметры промокодов</button>
 </form>
 </div>
