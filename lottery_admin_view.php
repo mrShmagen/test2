@@ -13,7 +13,7 @@
 <label>Название приза<input class="form-control" name="prize_title" maxlength="150" value="<?= lottery_e($s['prize_title']) ?>" required></label>
 <button class="btn btn-primary">Сохранить</button>
 </form>
-<p>Чеки за предыдущий календарный день (Москва). Настройки уже начатой игры сохраняются. Призы пока не погашаются в кассе.</p>
+<p>Чеки за вчера, с 00:00 до 00:00 следующего дня по времени Крыма. Настройки уже начатой игры сохраняются. Призы пока не погашаются в кассе.</p>
 </div>
 <div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
 <h3>Усилить ×2</h3>
@@ -25,15 +25,6 @@
 <label>Коды номенклатуры из 1С (по одному на строку, любой из списка)<textarea class="form-control" name="boost_codes" rows="5"><?= lottery_e($s['boost_codes']) ?></textarea></label>
 <p>Каждая целая единица указанного товара в действующем чеке с суммой без табака не меньше порога попытки даёт одно усиление. Усиление удваивает шанс одного вращения до установленного максимума. Расходуется при вращении независимо от результата.</p>
 <button class="btn btn-primary">Сохранить усиление</button>
-</form><?php endif; ?></div>
-<div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
-<h3>Покупки за сегодня</h3>
-<?php if(!array_key_exists('same_day_user_id',$s)): ?><p>Для этого режима выполните SQL обновления.</p><?php else: ?>
-<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px">
-<input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="same_day">
-<label>ID пользователя (0 — отключить)<input class="form-control" type="number" min="0" name="same_day_user_id" value="<?= (int)$s['same_day_user_id'] ?>" required></label>
-<p>Только для выбранного пользователя учитываются покупки за сегодня по Москве. В обычном режиме для остальных — вчера. Это реальные вращения, использующие попытки следующего дня.</p>
-<button class="btn btn-primary">Сохранить</button>
 </form><?php endif; ?></div>
 <h3>Участники</h3>
 <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><input type="hidden" name="tab" value="lottery"><input class="form-control" name="lottery_search" value="<?= lottery_e($lottery_search) ?>" placeholder="Логин, телефон, имя или ID" style="max-width:350px"><button class="btn btn-secondary">Найти</button></form>

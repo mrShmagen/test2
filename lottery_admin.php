@@ -13,12 +13,6 @@ if (isset($_POST['lottery_admin_action'])) {
         $title=trim((string)($_POST['prize_title']??''));
         if ($amount===false||$amount<1||$amount>1000000||$chance===false||$chance<1||$chance>100||$max===false||$max<$chance||$max>100||$title===''||mb_strlen($title)>150) throw new RuntimeException('Проверьте параметры.');
         $p->prepare('UPDATE lottery_settings SET enabled=?,step_amount=?,step_chance=?,max_chance=?,prize_title=? WHERE id=1')->execute([isset($_POST['enabled'])?1:0,number_format($amount,2,'.',''),$chance,$max,$title]);
-    } elseif ($action==='same_day') {
-        $current=lottery_settings($p);
-        if (!array_key_exists('same_day_user_id',$current)) throw new RuntimeException('Сначала выполните SQL для настройки периода покупок.');
-        $uid=filter_var($_POST['same_day_user_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
-        if ($uid===false||($uid>0&&!lottery_one($p,'SELECT id FROM users WHERE id=?',[$uid]))) throw new RuntimeException('Укажите существующий ID пользователя или 0.');
-        $p->prepare('UPDATE lottery_settings SET same_day_user_id=? WHERE id=1')->execute([$uid]);
     } elseif ($action==='boost') {
         $current=lottery_settings($p);
         if (!array_key_exists('boost_enabled',$current)) throw new RuntimeException('Сначала выполните SQL обновления усиления.');
