@@ -596,7 +596,8 @@ $favorites_ids    = get_user_favorites();
 $favorite_drink_discount = ['product_id' => 0, 'discount_percent' => 0];
 $fdTableCheck = mysqli_query(get_db_connection(), "SHOW TABLES LIKE 'favorite_drinks'");
 $fdUserId = (int)($_SESSION['user']['id'] ?? 0);
-if ($fdUserId > 0 && $fdTableCheck && mysqli_num_rows($fdTableCheck) > 0) {
+$drink_enabled = pv_site_feature_enabled(get_db_connection(), 'cabinet_drink_enabled');
+if ($drink_enabled && $fdUserId > 0 && $fdTableCheck && mysqli_num_rows($fdTableCheck) > 0) {
     $fdq = mysqli_prepare(get_db_connection(), "SELECT product_id,discount_percent FROM favorite_drinks WHERE user_id=? AND product_id IS NOT NULL");
     mysqli_stmt_bind_param($fdq, 'i', $fdUserId);
     mysqli_stmt_execute($fdq);
@@ -696,7 +697,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         wrap.className = 'user-menu-wrap';
         wrap.innerHTML = '<button type="button" class="btn btn-outline btn-sm user-menu-toggle"><i class="fa-solid fa-user"></i> <span class="user-menu-name">' + pmEsc(user.login || user.name || 'Профиль') + '</span> <i class="fa-solid fa-chevron-down" style="font-size:.7rem;opacity:.7;"></i></button>'
             + '<div class="user-menu-dropdown">'
-            + (user.cabinet_allowed ? <?= (function(){require_once __DIR__.'/cabinet_menu.php';return json_encode(pv_cabinet_menu_links('user-menu-item'),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);})() ?> : '')
+            + (user.cabinet_allowed ? <?= (function(){require_once __DIR__.'/cabinet_menu.php';return json_encode(pv_cabinet_menu_links(get_db_connection(), 'user-menu-item'),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);})() ?> : '')
             + '<a href="javascript:void(0)" class="user-menu-item" onclick="pmLogout();return false;"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>'
             + '</div>';
         btn.parentNode.replaceChild(wrap, btn);
@@ -888,12 +889,14 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                             <i class="fa-solid fa-map-location-dot"></i> Найти магазин
                         </a>
                     </div>
+                    <?php if (pv_site_feature_enabled(get_db_connection(), 'site_games_visible')): ?>
                     <a href="game/" class="btn btn-outline btn-sm" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;max-width:100%;border-color:var(--gold-primary);color:var(--gold-primary);" aria-label="Играть в Большой пивной рейд">
                         <i class="fa-solid fa-gamepad" aria-hidden="true"></i> Играть в «Пивной рейд»
                     </a>
                     <a href="tycoon/" class="btn btn-outline btn-sm" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;max-width:100%;border-color:var(--gold-primary);color:var(--gold-primary);" aria-label="Играть в Империю пивоваров">
                         <i class="fa-solid fa-map" aria-hidden="true"></i> Империя пивоваров
                     </a>
+                    <?php endif; ?>
                 </div>
                 <div class="hero-visual">
                     <div class="hero-card-glow">
@@ -1449,6 +1452,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         window.initialCategories = <?= json_encode($categories, JSON_UNESCAPED_UNICODE) ?>;
         window.stockSummary      = <?= json_encode($client_stock_summary ?: new stdClass(), JSON_UNESCAPED_UNICODE) ?>;
         window.initialFavorites  = <?= json_encode(get_user_favorites()) ?>;
+        window.favoriteDrinkEnabled = <?= $drink_enabled ? 'true' : 'false' ?>;
         window.favoriteDrink = <?= json_encode(['productId'=>(int)$favorite_drink_discount['product_id'], 'discountPercent'=>(float)$favorite_drink_discount['discount_percent']]) ?>;
         window.cartEnabled       = <?= $cart_enabled ? 'true' : 'false' ?>;
         window.pricesEnabled     = <?= $prices_enabled ? 'true' : 'false' ?>;

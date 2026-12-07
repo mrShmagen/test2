@@ -19,3 +19,24 @@ function pv_cabinet_allowed($db, ?array $user): bool
     $row = mysqli_fetch_assoc($result);
     return $row === null || $row['setting_value'] === '1';
 }
+
+/** Global customer-facing feature visibility, independent of cabinet audience. */
+function pv_site_feature_enabled($db, string $key): bool
+{
+    static $cache = [];
+    $defaults = [
+        'cabinet_progress_enabled' => true,
+        'cabinet_drink_enabled' => true,
+        'cabinet_lottery_enabled' => true,
+        'cabinet_receipts_enabled' => true,
+        'site_games_visible' => false,
+    ];
+    if (!array_key_exists($key, $defaults) || !$db) return false;
+    if (array_key_exists($key, $cache)) return $cache[$key];
+    // Keys are restricted to the constant whitelist above.
+    $result = mysqli_query($db, "SELECT setting_value FROM settings WHERE setting_key = '$key'");
+    if (!$result) return $cache[$key] = false;
+    $row = mysqli_fetch_assoc($result);
+    mysqli_free_result($result);
+    return $cache[$key] = $row === null ? $defaults[$key] : $row['setting_value'] === '1';
+}

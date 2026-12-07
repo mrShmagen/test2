@@ -69,8 +69,20 @@ $user_id = (int)($_SESSION['user']['id'] ?? 0);
 $message = '';
 $error = '';
 $minAge = 18;
+$progress_enabled = pv_site_feature_enabled($db, 'cabinet_progress_enabled');
+$drink_enabled = pv_site_feature_enabled($db, 'cabinet_drink_enabled');
+$lottery_enabled = pv_site_feature_enabled($db, 'cabinet_lottery_enabled');
+$receipts_enabled = pv_site_feature_enabled($db, 'cabinet_receipts_enabled');
 $active_tab = $_GET['tab'] ?? 'loyalty';
-if (!is_string($active_tab)||!array_key_exists($active_tab,pv_cabinet_sections())) $active_tab = 'loyalty';
+if (isset($_POST['lottery_play']) && !$lottery_enabled) {
+    header('Content-Type: application/json; charset=utf-8');
+    http_response_code(403);
+    echo json_encode(['ok'=>false,'error'=>'Розыгрыш временно недоступен.'], JSON_UNESCAPED_UNICODE); exit;
+}
+if (isset($_POST['choose_favorite_drink']) && !$drink_enabled) {
+    http_response_code(403); exit('Раздел временно недоступен.');
+}
+if (!is_string($active_tab)||!array_key_exists($active_tab,pv_cabinet_sections($db))) $active_tab = 'loyalty';
 
 $stmt = mysqli_prepare($db, 'SELECT id, login, role, name, birth_date, created_at FROM users WHERE id = ?');
 mysqli_stmt_bind_param($stmt, 'i', $user_id);
@@ -96,7 +108,7 @@ if ($active_tab==='lottery' && isset($_POST['lottery_play'])) {
 $favorite_drink = null;
 $favorite_drink_products = [];
 $favorite_drink_rewards = [];
-$fdTable = mysqli_query($db, "SHOW TABLES LIKE 'favorite_drinks'");
+$fdTable = $drink_enabled ? mysqli_query($db, "SHOW TABLES LIKE 'favorite_drinks'") : false;
 if ($fdTable && mysqli_num_rows($fdTable) > 0) {
     $fdq = mysqli_prepare($db, "SELECT fd.*, p.name AS product_name FROM favorite_drinks fd LEFT JOIN products p ON p.id=fd.product_id WHERE fd.user_id=?");
     mysqli_stmt_bind_param($fdq, 'i', $user_id);
@@ -164,7 +176,7 @@ if ($active_tab === 'receipts' && !$loyalty_unavailable && $real_card && (int)$r
     }
 }
 $loyalty_categories = [];
-$lcRes = mysqli_query($db, "SELECT c.id,c.name,COALESCE(SUM(lp.quantity),0) purchased FROM categories c LEFT JOIN loyalty_purchases lp ON lp.category_id=c.id AND lp.user_id=" . (int)$user_id . " WHERE COALESCE(c.is_visible,1)=1 GROUP BY c.id,c.name ORDER BY c.sort_order,c.id");
+$lcRes = $progress_enabled ? mysqli_query($db, "SELECT c.id,c.name,COALESCE(SUM(lp.quantity),0) purchased FROM categories c LEFT JOIN loyalty_purchases lp ON lp.category_id=c.id AND lp.user_id=" . (int)$user_id . " WHERE COALESCE(c.is_visible,1)=1 GROUP BY c.id,c.name ORDER BY c.sort_order,c.id") : false;
 if ($lcRes) {
     while ($lc = mysqli_fetch_assoc($lcRes)) {
         $lc['levels'] = [];
@@ -714,7 +726,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                             <i class="fa-solid fa-chevron-down" style="font-size:.7rem;opacity:.7;"></i>
                         </button>
                         <div class="user-menu-dropdown">
-                            <?= pv_cabinet_menu_links('user-menu-item',$active_tab) ?>
+                            <?= pv_cabinet_menu_links($db, 'user-menu-item',$active_tab) ?>
                             <div class="user-menu-divider"></div>
                             <a href="cabinet.php?action=logout" class="user-menu-item cabinet-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
                         </div>
@@ -735,7 +747,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
             </div>
 
             <nav class="cabinet-nav" aria-label="Разделы личного кабинета">
-                <?= pv_cabinet_menu_links('cabinet-nav-item',$active_tab) ?>
+                <?= pv_cabinet_menu_links($db, 'cabinet-nav-item',$active_tab) ?>
             </nav>
 
             <div class="cabinet-sidebar-footer">
@@ -788,7 +800,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
             </div>
 
             <div class="cabinet-panel <?= $active_tab === 'loyalty' ? 'active' : '' ?>">
-                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-chart-line" style="color:var(--gold-primary);"></i> Прогресс и промокоды</h2></div>
+                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-chart-line" style="color:var(--gold-primary);"></i> <?= $progress_enabled ? 'Прогресс и промокоды' : 'Карта и промокоды' ?></h2></div>
                 <div class="pv-cabinet-card-section" id="cabinet-card">
                     <div class="loyalty-section-title">Моя дисконтная карта</div>
                 <?php if ($loyalty_unavailable): ?>
@@ -812,6 +824,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     </div>
                 <?php endif; ?>
                 </div>
+                <?php if ($progress_enabled): ?>
                 <div class="loyalty-section-title">Прогресс покупок по категориям</div>
                 <?php foreach ($loyalty_categories as $lc):
                     $bought=(float)$lc['purchased']; $next=null; $current=null;
@@ -830,6 +843,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 </div>
                 <?php endforeach; ?>
                 <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
+                <?php endif; ?>
                 <div class="loyalty-section-title">Мои промокоды</div>
                 <?php if ($loyalty_promos): foreach($loyalty_promos as $promo):
                     $expired=$promo['expires_at'] && strtotime($promo['expires_at']) < time();
@@ -840,6 +854,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php endforeach; else: ?><p class="loyalty-empty">Промокодов пока нет.</p><?php endif; ?>
             </div>
 
+            <?php if ($drink_enabled): ?>
             <div class="cabinet-panel <?= $active_tab === 'drink' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header"><h2><i class="fa-solid fa-beer-mug-empty" style="color:var(--gold-primary);margin-right:8px"></i>Любимый напиток</h2></div>
                 <div class="loyalty-progress-card favorite-drink-card">
@@ -882,9 +897,13 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
 
             </div>
 
+            <?php endif; ?>
+            <?php if ($lottery_enabled): ?>
             <div class="cabinet-panel <?= $active_tab === 'lottery' ? 'active' : '' ?>">
                 <?php if($active_tab==='lottery') require __DIR__.'/lottery_view.php'; ?>
             </div>
+            <?php endif; ?>
+            <?php if ($receipts_enabled): ?>
             <div class="cabinet-panel <?= $active_tab === 'receipts' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header"><h2><i class="fa-solid fa-receipt" style="color:var(--gold-primary);margin-right:8px"></i>Мои баллы</h2></div>
                 <?php if ($receipt_error || $loyalty_unavailable): ?>
@@ -918,6 +937,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php endif; ?>
             </div>
 
+            <?php endif; ?>
             <div class="cabinet-panel <?= $active_tab === 'security' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header">
                     <h2><i class="fa-solid fa-key" style="color: var(--gold-primary, #f59e0b); margin-right: 8px;"></i> Логин и пароль</h2>

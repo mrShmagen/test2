@@ -312,9 +312,6 @@ if (!is_admin()) {
                         </a>
                     </div>
                 </form>
-                <p style="text-align:center; margin-top:16px; font-size:0.75rem; color: var(--text-muted);">
-                    По умолчанию: <code>admin / 123</code>. После входа смените пароль в «Настройках профиля».
-                </p>
             </div>
         </div>
     </body>
@@ -699,6 +696,9 @@ if (isset($_POST['save_site_settings'])) {
     save_setting('hide_pwa_install', isset($_POST['hide_pwa_install']) ? '1' : '0');
     save_setting('cabinet_public_enabled', isset($_POST['cabinet_public_enabled']) ? '1' : '0');
     save_setting('cabinet_user_3_enabled', isset($_POST['cabinet_user_3_enabled']) ? '1' : '0');
+    foreach (['cabinet_progress_enabled','cabinet_drink_enabled','cabinet_lottery_enabled','cabinet_receipts_enabled','site_games_visible'] as $key) {
+        save_setting($key, isset($_POST[$key]) ? '1' : '0');
+    }
     $message = 'Настройки сайта сохранены!';
 }
 
@@ -1365,6 +1365,11 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                         <?php foreach ([
                             'cabinet_public_enabled' => ['Личный кабинет для обычных пользователей', $cabinet_public_enabled],
                             'cabinet_user_3_enabled' => ['Личный кабинет для пользователя ID 3', $cabinet_user_3_enabled],
+                            'cabinet_progress_enabled' => ['Прогресс покупок по категориям', get_setting('cabinet_progress_enabled', '1') === '1'],
+                            'cabinet_drink_enabled' => ['Любимый напиток', get_setting('cabinet_drink_enabled', '1') === '1'],
+                            'cabinet_lottery_enabled' => ['Розыгрыш', get_setting('cabinet_lottery_enabled', '1') === '1'],
+                            'cabinet_receipts_enabled' => ['Мои баллы', get_setting('cabinet_receipts_enabled', '1') === '1'],
+                            'site_games_visible' => ['Игры на главной странице', get_setting('site_games_visible', '0') === '1'],
                         ] as $key => [$label, $enabled]): ?>
                         <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border-color);">
                             <label class="form-label" for="<?= $key ?>"><?= $label ?></label>
@@ -1374,6 +1379,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                             </label>
                         </div>
                         <?php endforeach; ?>
+                        <p style="font-size:.85rem;color:var(--text-muted);margin:12px 0 0;">Переключатели разделов кабинета действуют на всех пользователей, включая администратора и ID 3. Карта, выданные промокоды и данные сохраняются. Игры скрываются с главной страницы.</p>
                         <input type="hidden" name="site_settings_csrf" value="<?= $_SESSION['site_settings_csrf'] ?>">
                         <button type="submit" name="save_site_settings" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 12px;">
                             <i class="fa-solid fa-floppy-disk"></i> Сохранить настройки

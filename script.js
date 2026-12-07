@@ -879,7 +879,7 @@ function renderCartDrawer() {
                 <div class="cart-item-info">
                     <div class="cart-item-title">${item.name}</div>
                     ${pricesEnabled ? `<div class="cart-item-price">${item.price} ₽ × ${item.qty} = <strong>${itemSum} ₽</strong></div>` : ''}
-                    ${item.discountPercent ? `<small style="color:var(--gold-light);">Любимый напиток · скидка ${item.discountPercent}%</small>` : ''}
+                    ${window.favoriteDrinkEnabled !== false && item.discountPercent ? `<small style="color:var(--gold-light);">Любимый напиток · скидка ${item.discountPercent}%</small>` : ''}
                 </div>
                 <div class="cart-qty-controls">
                     <button class="cart-qty-btn" onclick="changeCartQty(${idx}, -1)">-</button>

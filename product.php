@@ -7,6 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 include 'pass.php';
+require_once __DIR__.'/cabinet_access.php';
 
 mysqli_report(MYSQLI_REPORT_OFF);
 
@@ -165,6 +166,7 @@ function ensure_favorites_table($db) {
 $is_favorite = false;
 $favorites_ids = [];
 $favorite_drink_discount = ['product_id'=>0,'discount_percent'=>0];
+$drink_enabled = pv_site_feature_enabled($db, 'cabinet_drink_enabled');
 if (isset($_SESSION['user'])) {
     $fav_uid = (int)($_SESSION['user']['id'] ?? 0);
     if ($fav_uid > 0) {
@@ -179,7 +181,7 @@ if (isset($_SESSION['user'])) {
         }
     }
     $fdTableCheck = mysqli_query($db, "SHOW TABLES LIKE 'favorite_drinks'");
-    if ($fav_uid > 0 && $fdTableCheck && mysqli_num_rows($fdTableCheck) > 0) {
+    if ($drink_enabled && $fav_uid > 0 && $fdTableCheck && mysqli_num_rows($fdTableCheck) > 0) {
         $fdq = mysqli_prepare($db, "SELECT product_id,discount_percent FROM favorite_drinks WHERE user_id=? AND product_id IS NOT NULL");
         mysqli_stmt_bind_param($fdq, 'i', $fav_uid);
         mysqli_stmt_execute($fdq);
@@ -462,6 +464,7 @@ if (isset($_SESSION['user'])) {
         window.cartEnabled       = <?= $cart_enabled ? 'true' : 'false' ?>;
         window.pricesEnabled     = <?= $prices_enabled ? 'true' : 'false' ?>;
         window.stockSummary      = <?= json_encode($stock_summary, JSON_UNESCAPED_UNICODE) ?>;
+        window.favoriteDrinkEnabled = <?= $drink_enabled ? 'true' : 'false' ?>;
         window.favoriteDrink = <?= json_encode(['productId'=>(int)$favorite_drink_discount['product_id'],'discountPercent'=>(float)$favorite_drink_discount['discount_percent']]) ?>;
         window.combosEnabled     = false;
     </script>

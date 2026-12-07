@@ -23,7 +23,7 @@ $navColumns = $navCabinetAllowed ? 5 : ($navLogin ? 4 : 3);
  <div class="pv-cabinet-nav-slot">
  <button type="button" class="pv-cabinet-menu-toggle" data-section="profile" aria-label="Открыть меню личного кабинета" aria-expanded="false" aria-controls="pv-cabinet-menu"><i class="fa-solid fa-chevron-up pv-cabinet-chevron" aria-hidden="true"></i><i class="fa-solid fa-user" aria-hidden="true"></i><span>Кабинет</span></button>
  <div id="pv-cabinet-menu" class="pv-cabinet-menu" hidden>
- <?= pv_cabinet_menu_links() ?>
+ <?= pv_cabinet_menu_links($navDb) ?>
  <?php if(($_SESSION['user']['role']??'')==='admin'): ?><a href="admin.php"><i class="fa-solid fa-user-shield"></i> Админка</a><?php endif; ?>
  <a href="cabinet.php?action=logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
  </div>
