@@ -530,7 +530,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         .cabinet-panel.active { display: block; }
         .cabinet-panel form { width: 100%; }
         
-        .cabinet-panel-header { margin-bottom: 26px; }
+        /* Section names are already present in cabinet navigation. */
+        .cabinet-panel-header { display: none; margin: 0; }
         .cabinet-panel-header h2 {
             font-size: 1.55rem; font-weight: 800;
             margin: 0 0 6px; color: var(--text-primary, #fff);
