@@ -762,6 +762,15 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 	.visits-table td { white-space: nowrap; }
 	.sortable-ghost { opacity: 0.4; background: rgba(245, 158, 11, 0.1); }
         .admin-layout { align-items: start; }
+        /* Hide native page/sidebar scrollbars without disabling scrolling. */
+        html, body, .admin-sidebar, .admin-main {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        html::-webkit-scrollbar, body::-webkit-scrollbar,
+        .admin-sidebar::-webkit-scrollbar, .admin-main::-webkit-scrollbar {
+            display: none;
+        }
         .admin-sidebar {
             position: sticky;
             top: 0;
