@@ -69,6 +69,7 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun App(api:Api){
     val context=LocalContext.current
+    val publicApi=remember{Api()}
     val prefs=remember{context.getSharedPreferences("settings",0)}
     var adult by remember{mutableStateOf(prefs.getBoolean("adult",false))}
     var screen by remember{mutableStateOf("home")}
@@ -102,10 +103,10 @@ class MainActivity:ComponentActivity(){
     LaunchedEffect(adult){
         if(!adult)return@LaunchedEffect
         try{
-            products=api.get("index.php?api=products").rows("data")
-            categories=api.get("index.php?api=categories").rows("data")
-            shops=api.get("index.php?api=shops").rows("data")
-            combos=api.get("index.php?api=combos").rows("data")
+            products=publicApi.get("index.php?api=products").rows("data")
+            categories=publicApi.get("index.php?api=categories").rows("data")
+            shops=publicApi.get("index.php?api=shops").rows("data")
+            combos=publicApi.get("index.php?api=combos").rows("data")
         }catch(e:Exception){error=e.message?:"Нет связи"}
     }
     LaunchedEffect(screen,tab,signed,revision,adult){
@@ -139,7 +140,7 @@ class MainActivity:ComponentActivity(){
             if(screen=="home" && detail==null) Bubbles()
             Column(Modifier.fillMaxSize()){
                 if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
-                if(error.isNotBlank())Card(Modifier.fillMaxWidth().padding(8.dp)){Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){Text(error,Modifier.weight(1f));TextButton(onClick={error="";revision++;if(screen=="home"||screen=="catalog"||screen=="shops")action{products=api.get("index.php?api=products").rows("data");categories=api.get("index.php?api=categories").rows("data");shops=api.get("index.php?api=shops").rows("data")}}){Text("Обновить")}}}
+                if(error.isNotBlank())Card(Modifier.fillMaxWidth().padding(8.dp)){Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){Text(error,Modifier.weight(1f));TextButton(onClick={error="";revision++;if(screen=="home"||screen=="catalog"||screen=="shops")action{products=publicApi.get("index.php?api=products").rows("data");categories=publicApi.get("index.php?api=categories").rows("data");shops=publicApi.get("index.php?api=shops").rows("data")}}){Text("Обновить")}}}
                 when{
                     detail!=null->ProductDetail(detail!!,api,signed,favorites,onFavorite={id->action{api.json("index.php?api=favorites",JSONObject().put("product_id",id));favorites=if(id in favorites)favorites-id else favorites+id;cache.remove("favorites")}})
                     screen=="home"->BrandHome(products,categories,shops,combos,showLottery=!signed||sections?.has("lottery")!=false,
@@ -172,10 +173,12 @@ class MainActivity:ComponentActivity(){
                         }}
                     }
                     screen=="account"&&!signed->Login(loading){login,password->action{
-                        val result=api.json("index.php?api=auth",JSONObject().put("login",login).put("password",password))
+                        val result=api.json("index.php?api=native_auth",JSONObject().put("login",login).put("password",password))
                         val u=result.optJSONObject("user")
                         if(u==null||!u.optBoolean("cabinet_allowed")||u.optInt("id")==0){api.clear();throw java.io.IOException("Личный кабинет недоступен")}
-                        user=u;signed=true;invalidate()
+                        val first=try{api.get(endpoint("loyalty"))}catch(e:Exception){api.clear();throw e}
+                        if(!first.has("native_csrf")||first.optJSONObject("sections")==null){api.clear();throw java.io.IOException("API кабинета недоступен.")}
+                        cache.clear();cache["loyalty"]=first;tab="loyalty";user=u;signed=true
                         favorites=runCatching{api.get("index.php?api=favorites").optJSONArray("favorites")?.let{a->(0 until a.length()).map{a.optInt(it)}.toSet()}?:emptySet()}.getOrDefault(emptySet())
                     }}
                     screen=="account"->Column(Modifier.fillMaxSize()){
@@ -271,8 +274,8 @@ class MainActivity:ComponentActivity(){
     Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("Личный кабинет",style=MaterialTheme.typography.headlineMedium)
         OutlinedTextField(login,{login=it},label={Text("Телефон / логин")},singleLine=true,modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(password,{password=it},label={Text("Пароль (если требуется)")},visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
-        Button(onClick={submit(login.trim(),password)},enabled=!busy&&login.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Войти")}
+        OutlinedTextField(password,{password=it},label={Text("Пароль")},visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
+        Button(onClick={submit(login.trim(),password)},enabled=!busy&&login.isNotBlank()&&password.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text("Войти")}
     }
 }
 @Composable private fun LinkCard(submit:(String)->Unit){
