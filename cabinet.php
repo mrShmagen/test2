@@ -47,8 +47,17 @@ function is_logged_in() { return isset($_SESSION['user']); }
 
 if (isset($_GET['action']) && $_GET['action'] === 'logout') { logout_user(); header('Location: index.php'); exit; }
 header('Cache-Control: private, no-store');
+$native_v3=($_GET['api']??'')==='native_v3';
+function pv_native_reply(int $status,array $payload): void {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+    echo json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;
+}
+if ($native_v3 && !in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) pv_native_reply(405,['success'=>false,'message'=>'Метод недоступен.']);
 $sessionUser = $_SESSION['user'] ?? null;
 if (!is_logged_in() || !(int)($sessionUser['id'] ?? 0)) {
+    if($native_v3) pv_native_reply(401,['success'=>false,'message'=>'Войдите в личный кабинет.']);
     header('Location: index.php?open_cabinet='.(($_GET['tab']??'')==='profile'?'profile':'loyalty'));
     exit;
 }
@@ -56,6 +65,7 @@ if (!is_logged_in() || !(int)($sessionUser['id'] ?? 0)) {
 require_once __DIR__.'/cabinet_menu.php';
 $db = get_db_connection();
 if (!pv_cabinet_allowed($db, $sessionUser)) {
+    if($native_v3) pv_native_reply(403,['success'=>false,'message'=>'Личный кабинет недоступен.']);
     header('Location: index.php');
     exit;
 }
@@ -74,6 +84,16 @@ $drink_enabled = pv_site_feature_enabled($db, 'cabinet_drink_enabled');
 $lottery_enabled = pv_site_feature_enabled($db, 'cabinet_lottery_enabled');
 $receipts_enabled = pv_site_feature_enabled($db, 'cabinet_receipts_enabled');
 $active_tab = $_GET['tab'] ?? 'loyalty';
+if ($native_v3) {
+    $_SESSION['native_v3_csrf']??=bin2hex(random_bytes(32));
+    if ($_SERVER['REQUEST_METHOD']==='POST') {
+        $csrf=$_POST['native_csrf']??null;
+        if(!is_string($csrf)||!hash_equals($_SESSION['native_v3_csrf'],$csrf)) pv_native_reply(403,['success'=>false,'message'=>'Обновите данные.']);
+        $actions=['lottery'=>'lottery_play','loyalty'=>'link_1c_card','drink'=>'choose_favorite_drink','profile'=>'submit_profile_request','security'=>'update_credentials'];
+        if(!is_string($active_tab)||!isset($actions[$active_tab])||!isset($_POST[$actions[$active_tab]])||!array_key_exists($active_tab,pv_cabinet_sections($db))) pv_native_reply(400,['success'=>false,'message'=>'Действие недоступно.']);
+        foreach($actions as $tab=>$key) if($tab!==$active_tab && isset($_POST[$key])) pv_native_reply(400,['success'=>false,'message'=>'Некорректный запрос.']);
+    }
+}
 if (isset($_POST['lottery_play']) && !$lottery_enabled) {
     header('Content-Type: application/json; charset=utf-8');
     http_response_code(403);
@@ -89,7 +109,7 @@ mysqli_stmt_bind_param($stmt, 'i', $user_id);
 mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
-if (!$user) { logout_user(); header('Location: index.php'); exit; }
+if (!$user) { logout_user(); if($native_v3) pv_native_reply(401,['success'=>false,'message'=>'Войдите снова.']); header('Location: index.php'); exit; }
 require_once __DIR__.'/loyalty_1c.php';
 require_once __DIR__.'/lottery.php';
 if ($active_tab==='lottery' && isset($_POST['lottery_play'])) {
@@ -138,6 +158,7 @@ try {
             $error='Некорректный запрос. Обновите страницу.';
         } elseif (loyalty1c_link($user_id,trim($code))) {
             $_SESSION['loyalty_link_success']=true;
+            if($native_v3) pv_native_reply(200,['success'=>true,'message'=>'Карта привязана.']);
             header('Location: cabinet.php?tab=loyalty');exit;
         } else {
             $error='Не удалось привязать карту. Проверьте код или попробуйте позднее.';
@@ -352,7 +373,7 @@ $profile_available=false;
 try {
     if(isset($_POST['submit_profile_request'])) {
         $active_tab='profile';
-        try {profile_submit($user_id);$_SESSION['profile_sent']=true;header('Location: cabinet.php?tab=profile');exit;}
+        try {profile_submit($user_id);$_SESSION['profile_sent']=true;if($native_v3) pv_native_reply(200,['success'=>true,'message'=>'Заявка отправлена.']);header('Location: cabinet.php?tab=profile');exit;}
         catch(RuntimeException $e){$error=$e instanceof PDOException?'Не удалось отправить заявку.':$e->getMessage();}
     }
     $profile_request=profile_latest($user_id);
@@ -430,6 +451,10 @@ if ($fdTable && mysqli_num_rows($fdTable) > 0) {
     }
 }
 
+if ($native_v3) {
+    require __DIR__.'/native_v3_payload.php';
+    exit;
+}
 $display_name = $user['name'] ?: $user['login'];
 $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0, 1));
 ?>
