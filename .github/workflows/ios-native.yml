@@ -21,22 +21,37 @@ jobs:
           xcodebuild -version
       - name: Simulator build
         working-directory: ios
-        run: xcodebuild -project Pivland.xcodeproj -scheme Pivland -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project Pivland.xcodeproj -scheme Pivland -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+      - name: Verify and package Appetize simulator
+        working-directory: ios
+        run: |
+          APP=build/simulator/Build/Products/Debug-iphonesimulator/Pivland.app
+          test -f "$APP/Pivland"
+          lipo -archs "$APP/Pivland" | grep -w arm64
+          xcrun vtool -show-build "$APP/Pivland" | tee build/simulator-platform.txt
+          grep -q IOSSIMULATOR build/simulator-platform.txt
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$APP/Info.plist" | grep -x iPhoneSimulator
+          (cd "$(dirname "$APP")" && zip -qry "$GITHUB_WORKSPACE/ios/build/Pivland-Appetize.zip" Pivland.app)
+          unzip -l build/Pivland-Appetize.zip | grep 'Pivland.app/Info.plist'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pivland-Appetize-SIMULATOR
+          path: ios/build/Pivland-Appetize.zip
+          if-no-files-found: error
       - name: Unsigned device build
         working-directory: ios
         run: xcodebuild -project Pivland.xcodeproj -scheme Pivland -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
       - name: Package builds
         working-directory: ios
         run: |
-          ditto -c -k --sequesterRsrc --keepParent build/simulator/Build/Products/Debug-iphonesimulator/Pivland.app build/Pivland-simulator.zip
           ditto -c -k --sequesterRsrc --keepParent build/device/Build/Products/Release-iphoneos/Pivland.app build/Pivland-device-unsigned.zip
           mkdir -p build/ipa/Payload
           ditto build/device/Build/Products/Release-iphoneos/Pivland.app build/ipa/Payload/Pivland.app
           (cd build/ipa && zip -qry ../Pivland-unsigned.ipa Payload)
       - uses: actions/upload-artifact@v4
         with:
-          name: Pivland-iOS-3.0-alpha
+          name: Pivland-iPhone-UNSIGNED
           path: |
-            ios/build/Pivland-*.zip
+            ios/build/Pivland-device-unsigned.zip
             ios/build/Pivland-unsigned.ipa
           if-no-files-found: error
