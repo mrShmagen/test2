@@ -39,7 +39,20 @@ struct RootView: View {
                     if model.busy {ProgressView().padding(8).background(.regularMaterial,in:Capsule()).padding(.top,4)}
                 }
                 .safeAreaInset(edge:.top,spacing:0){
-                    if !model.error.isEmpty {HStack{Text(model.error).font(.footnote);Spacer();Button{model.error=""}{Image(systemName:"xmark")}}.padding(9).background(.regularMaterial)}
+                    if !model.error.isEmpty {
+                        HStack {
+                            Text(model.error).font(.footnote)
+                            Spacer()
+                            Button {
+                                model.error = ""
+                            } label: {
+                                Image(systemName: "xmark")
+                            }
+                            .accessibilityLabel("Закрыть сообщение")
+                        }
+                        .padding(9)
+                        .background(.regularMaterial)
+                    }
                 }
                 .task {await model.publicData()}
                 .sheet(item:$model.qr){QRView(item:$0)}
