@@ -62,6 +62,11 @@ if (!is_logged_in() || !(int)($sessionUser['id'] ?? 0)) {
     exit;
 }
 
+// Allow old alpha clients only for the already password-protected test/admin accounts.
+if ($native_v3 && empty($sessionUser['native_password_verified']) &&
+    !( !empty($sessionUser['cabinet_password_verified']) && ((int)$sessionUser['id']===3 || ($sessionUser['role']??'')==='admin') )) {
+    pv_native_reply(403,['success'=>false,'message'=>'Для нативного приложения войдите с паролем. Обновите приложение.']);
+}
 require_once __DIR__.'/cabinet_menu.php';
 $db = get_db_connection();
 if (!pv_cabinet_allowed($db, $sessionUser)) {

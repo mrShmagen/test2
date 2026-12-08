@@ -2,7 +2,7 @@ import SwiftUI
 import CoreImage.CIFilterBuiltins
 import MapKit
 
-private let gold=Color(red:0.98,green:0.71,blue:0.25)
+private let gold=BrandPalette.gold
 private func dateOnly(_ value:String)->String {
     let parts=String(value.prefix(10)).split(separator:"-")
     return parts.count==3 ? parts.reversed().joined(separator:"."):value
@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("adultConfirmed") private var adult=false
     @State private var selected="home"
+    @AppStorage("appearance") private var appearance="dark"
     var body:some View {
         Group {
             if !adult {
@@ -28,12 +29,20 @@ struct RootView: View {
                 }.padding()
             } else {
                 TabView(selection:$selected) {
-                    NavigationStack{HomeView(openCatalog:{selected="catalog"},openLottery:{model.section="lottery";selected="account"})}
-                        .tabItem{Label("Главная",systemImage:"house.fill")}.tag("home")
-                    NavigationStack{CatalogView()}.tabItem{Label("Каталог",systemImage:"square.grid.2x2")}.tag("catalog")
-                    NavigationStack{CardPage()}.tabItem{Label("Моя карта",systemImage:"qrcode")}.tag("card")
-                    NavigationStack{ShopsView()}.tabItem{Label("Магазины",systemImage:"mappin.and.ellipse")}.tag("shops")
-                    NavigationStack{AccountView()}.tabItem{Label("Кабинет",systemImage:"person.crop.circle")}.tag("account")
+                    NavigationStack {
+                        BrandHome(openCatalog: {model.catalogCategory="";selected="catalog"}, openShops: {selected="shops"}, openCard: {showCard()}, openLottery: {model.section="lottery";selected="account"}, openCategory: {id in model.catalogCategory=id;selected="catalog"})
+                            .toolbar(.hidden, for: .tabBar)
+                    }.tag("home")
+                    NavigationStack {CatalogView().toolbar(.hidden,for:.tabBar)}.tag("catalog")
+                    NavigationStack {CardPage().toolbar(.hidden,for:.tabBar)}.tag("card")
+                    NavigationStack {ShopsView().toolbar(.hidden,for:.tabBar)}.tag("shops")
+                    NavigationStack {AccountView().toolbar(.hidden,for:.tabBar)}.tag("account")
+                }
+                .toolbar(.hidden,for:.tabBar)
+                .safeAreaInset(edge:.bottom,spacing:0) {
+                    BrandTabBar(selected:selected) { key in
+                        if key == "card" {showCard()} else {selected=key}
+                    }
                 }
                 .overlay(alignment:.top){
                     if model.busy {ProgressView().padding(8).background(.regularMaterial,in:Capsule()).padding(.top,4)}
@@ -59,11 +68,16 @@ struct RootView: View {
             }
         }
         .onChange(of:phase){_,value in if value == .background {model.lock()} }
+        .preferredColorScheme(appearance == "light" ? .light : (appearance == "dark" ? .dark : nil))
+    }
+    private func showCard() {
+        if model.signed { Task { await model.card() } }
+        else { model.section="loyalty";selected="account" }
     }
 }
 struct Panel<Content:View>:View {
     @ViewBuilder var content:()->Content
-    var body:some View { VStack(alignment:.leading,spacing:10,content:content).padding(14).frame(maxWidth:.infinity,alignment:.leading).background(.regularMaterial,in:RoundedRectangle(cornerRadius:18)) }
+    var body:some View { VStack(alignment:.leading,spacing:10,content:content).padding(14).frame(maxWidth:.infinity,alignment:.leading).background(BrandPalette.card,in:RoundedRectangle(cornerRadius:18)).overlay(RoundedRectangle(cornerRadius:18).strokeBorder(BrandPalette.border,lineWidth:1)) }
 }
 struct Bubbles:View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -71,35 +85,15 @@ struct Bubbles:View {
         TimelineView(.animation(minimumInterval:1.0/30,paused:reduceMotion)){t in
             Canvas{ctx,size in
                 let phase=t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:12)/12
-                for i in 0..<13 {
+                for i in 0..<20 {
                     let x=size.width * ((Double(i)*0.618).truncatingRemainder(dividingBy:1))
                     let y=size.height * (1-(phase+Double(i)*0.137).truncatingRemainder(dividingBy:1))
                     let r=CGFloat(4+i%4*2)
                     let p=Path(ellipseIn:CGRect(x:x-r,y:y-r,width:r*2,height:r*2))
-                    ctx.fill(p,with:.color(gold.opacity(0.07)));ctx.stroke(p,with:.color(gold.opacity(0.18)),lineWidth:1)
+                    ctx.fill(p,with:.color(gold.opacity(0.12)));ctx.stroke(p,with:.color(gold.opacity(0.26)),lineWidth:1)
                 }
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
-    }
-}
-struct HomeView:View {
-    @EnvironmentObject var model:StoreModel
-    var openCatalog:()->Void
-    var openLottery:()->Void
-    var body:some View {
-        ZStack{
-            Bubbles()
-            ScrollView{LazyVStack(alignment:.leading,spacing:12){
-                Panel{Text("ПИВЛЯНДИЯ").font(.largeTitle.bold()).foregroundStyle(gold);Text("Каталог, карта клиента и бонусы").foregroundStyle(.secondary);Button("Открыть каталог",action:openCatalog).buttonStyle(.borderedProminent)}
-                if !model.signed || model.sections.contains(where:{$0.0=="lottery"}) {
-                    Panel{Text("Ежедневный розыгрыш").font(.title2.bold());Button("Перейти",action:openLottery).buttonStyle(.bordered)}
-                }
-                Text("Категории").font(.title2.bold())
-                ForEach(Array(model.categories.enumerated()),id:\.offset){_,c in Panel{Text(c.text("name")).font(.headline)}}
-                if !model.combos.isEmpty {Text("Предложения").font(.title2.bold())}
-                ForEach(Array(model.combos.enumerated()),id:\.offset){_,c in Panel{Text(c.text("name",fallback:c.text("title"))).font(.headline);Text(c.text("description"));if c.has("price"){Text(c.text("price")+" ₽").foregroundStyle(gold)}}}
-            }.padding()}.refreshable{await model.publicData(force:true)}
-        }.navigationTitle("Главная")
     }
 }
 struct Photo:View {
@@ -124,22 +118,45 @@ struct ProductRow:View {
         }
     }
 }
-struct CatalogView:View {
-    @EnvironmentObject var model:StoreModel
+struct CatalogView: View {
+    @EnvironmentObject var model: StoreModel
     @State private var query=""
-    @State private var category=""
-    var body:some View {
-        VStack(spacing:0){
-            ScrollView(.horizontal,showsIndicators:false){HStack{
-                Button("Все"){category=""}.buttonStyle(.bordered).tint(category.isEmpty ? .orange:.gray)
-                ForEach(Array(model.categories.enumerated()),id:\.offset){_,c in Button(c.text("name")){category=c.id}.buttonStyle(.bordered).tint(category==c.id ? .orange:.gray)}
-            }.padding(.horizontal).padding(.vertical,8)}
-            ScrollView{LazyVStack(spacing:10){
-                ForEach(Array(model.products.filter{p in (category.isEmpty||p.text("category_id")==category)&&(query.isEmpty||p.text("name").localizedCaseInsensitiveContains(query))}.enumerated()),id:\.offset){_,p in
-                    NavigationLink{ProductDetail(p:p)}label:{Panel{ProductRow(p:p)}}.buttonStyle(.plain)
-                }
-            }.padding()}.refreshable{await model.publicData(force:true)}
-        }.navigationTitle("Каталог").searchable(text:$query,prompt:"Найти товар")
+    private let columns=[GridItem(.adaptive(minimum:150),spacing:12)]
+    private var filtered:[Record] {
+        model.products.filter { p in
+            (model.catalogCategory.isEmpty || p.text("category_id")==model.catalogCategory)
+            && (query.isEmpty || p.text("name").localizedCaseInsensitiveContains(query))
+        }
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack(spacing:8) {
+                    categoryButton("Все",id:"")
+                    ForEach(Array(model.categories.enumerated()),id:\.offset) { _,c in categoryButton(c.text("name"),id:c.id) }
+                }.padding(.horizontal)
+            }
+            Text("Товаров: "+String(filtered.count)).font(.caption).foregroundStyle(.secondary).padding(.horizontal)
+            ScrollView {
+                LazyVGrid(columns:columns,spacing:12) {
+                    ForEach(Array(filtered.enumerated()),id:\.offset) { _,p in
+                        NavigationLink { ProductDetail(p:p) } label: { BrandProductTile(p:p) }.buttonStyle(.plain)
+                    }
+                }.padding(.horizontal).padding(.bottom)
+            }.refreshable {await model.publicData(force:true)}
+        }
+        .background(BrandPalette.background)
+        .navigationTitle("Каталог")
+        .searchable(text:$query,prompt:"Найти товар")
+    }
+    private func categoryButton(_ title:String,id:String)->some View {
+        let active=model.catalogCategory==id
+        return Button {model.catalogCategory=id} label: {
+            Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal,13).padding(.vertical,9)
+                .foregroundStyle(active ? Color.black : BrandPalette.text)
+                .background(active ? BrandPalette.gold : BrandPalette.card,in:Capsule())
+                .overlay(Capsule().strokeBorder(BrandPalette.border,lineWidth:1))
+        }.buttonStyle(.plain)
     }
 }
 struct ProductDetail:View {

@@ -3,6 +3,8 @@ import LocalAuthentication
 
 @MainActor final class StoreModel: ObservableObject {
     let api = API()
+    private let publicAPI = API()
+    @Published var catalogCategory = ""
     @Published var products: [Record] = []
     @Published var categories: [Record] = []
     @Published var shops: [Record] = []
@@ -37,10 +39,10 @@ import LocalAuthentication
     func publicData(force: Bool = false) async {
         guard !loadedPublic || force else { return }
         do {
-            async let p = api.get("index.php?api=products")
-            async let c = api.get("index.php?api=categories")
-            async let s = api.get("index.php?api=shops")
-            async let b = api.get("index.php?api=combos")
+            async let p = publicAPI.get("index.php?api=products")
+            async let c = publicAPI.get("index.php?api=categories")
+            async let s = publicAPI.get("index.php?api=shops")
+            async let b = publicAPI.get("index.php?api=combos")
             let result = try await (p,c,s,b)
             products=result.0.rows("data"); categories=result.1.rows("data"); shops=result.2.rows("data"); combos=result.3.rows("data")
             loadedPublic=true
@@ -57,7 +59,7 @@ import LocalAuthentication
     }
     func login(_ login: String,_ password: String) async {
         await run {
-            let r=try await api.json("index.php?api=auth",["login":login,"password":password])
+            let r=try await api.json("index.php?api=native_auth",["login":login,"password":password])
             guard let user=r.object("user"), user.int("id")>0, user.bool("cabinet_allowed") else {
                 api.clear(); throw APIError(message:"Личный кабинет недоступен",status:403)
             }

@@ -12,12 +12,21 @@ struct AccountView:View {
     var body:some View {
         Group{
             if !model.signed {
-                Form{
-                    Section("Вход"){TextField("Телефон / логин",text:$login).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        SecureField("Пароль (если требуется)",text:$password).textContentType(.password)
-                        Button("Войти"){Task{await model.login(login.trimmingCharacters(in:.whitespacesAndNewlines),password);password=""}}.disabled(login.isEmpty||model.busy)
-                    }
-                }
+                ScrollView {
+                    VStack(spacing:18) {
+                        Image(systemName:"person.crop.circle.badge.checkmark").font(.system(size:56,weight:.light)).foregroundStyle(BrandPalette.gold)
+                        Text("Личный кабинет").font(.largeTitle.bold())
+                        Text("Ваша карта, кешбэк и бонусы").foregroundStyle(.secondary)
+                        Panel {
+                            TextField("Телефон / логин",text:$login).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                            SecureField("Пароль",text:$password).textContentType(.password).textFieldStyle(.roundedBorder)
+                            Button {Task{await model.login(login.trimmingCharacters(in:.whitespacesAndNewlines),password);password=""}} label: {
+                                Text("Войти").frame(maxWidth:.infinity)
+                            }.buttonStyle(BrandGoldButton()).disabled(login.isEmpty||password.isEmpty||model.busy)
+                        }
+                        Text("Для тестового приложения нужен пароль вашей учётной записи.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }.padding(20)
+                }.background(BrandPalette.background)
             }else{
                 VStack(spacing:0){
                     ScrollView(.horizontal,showsIndicators:false){HStack{
