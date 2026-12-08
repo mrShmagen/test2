@@ -74,38 +74,89 @@ struct LotteryView:View {
         }
     }
 }
-struct Wheel:View {
-    let fractions:[Double]
-    let angle:Double
-    var onTap:(Int)->Void
-    var body:some View {
-        GeometryReader{g in
-            ZStack{
-                Canvas{ctx,size in
-                    let center=CGPoint(x:size.width/2,y:size.height/2)
-                    let radius=min(size.width,size.height)/2-12
-                    for i in 0..<20{
-                        let start=Double(i)*18-90
-                        func sector(_ end:Double)->Path{
-                            var p=Path();p.move(to:center);p.addArc(center:center,radius:radius,startAngle:.degrees(start),endAngle:.degrees(end),clockwise:false);p.closeSubpath();return p
-                        }
-                        let base=sector(start+18)
-                        ctx.fill(base,with:.color(Color(red:0.18,green:0.20,blue:0.25)))
-                        if fractions[i]>0 {ctx.fill(sector(start+18*fractions[i]),with:.color(.orange))}
-                        ctx.stroke(base,with:.color(.black.opacity(0.8)),lineWidth:1)
-                    }
-                    let border=Path(ellipseIn:CGRect(x:center.x-radius,y:center.y-radius,width:radius*2,height:radius*2))
-                    ctx.stroke(border,with:.color(.orange),lineWidth:4)
-                    ctx.fill(Path(ellipseIn:CGRect(x:center.x-22,y:center.y-22,width:44,height:44)),with:.color(.black))
-                }.rotationEffect(.degrees(angle))
-                VStack{Image(systemName:"arrowtriangle.down.fill").font(.title).foregroundStyle(.white).shadow(radius:2);Spacer()}.allowsHitTesting(false)
-                Color.clear.contentShape(Rectangle()).gesture(SpatialTapGesture().onEnded{v in
-                    let x=v.location.x-g.size.width/2,y=v.location.y-g.size.height/2
-                    guard hypot(x,y)<min(g.size.width,g.size.height)/2 else{return}
-                    let a=(atan2(y,x)*180/Double.pi+90-angle).truncatingRemainder(dividingBy:360)
-                    onTap(Int((a+360).truncatingRemainder(dividingBy:360)/18))
-                })
+struct Wheel: View {
+    let fractions: [Double]
+    let angle: Double
+    var onTap: (Int) -> Void
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .top) {
+                WheelFace(fractions: fractions)
+                    .rotationEffect(.degrees(angle))
+                pointer
+                tapSurface(size: geometry.size)
             }
-        }.accessibilityLabel("Колесо розыгрыша")
+        }
+        .accessibilityLabel("Колесо розыгрыша")
+    }
+
+    private var pointer: some View {
+        Image(systemName: "arrowtriangle.down.fill")
+            .font(.title)
+            .foregroundStyle(Color.white)
+            .shadow(radius: 2)
+            .allowsHitTesting(false)
+    }
+
+    private func tapSurface(size: CGSize) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(SpatialTapGesture().onEnded { value in
+                handleTap(value.location, size: size)
+            })
+    }
+
+    private func handleTap(_ location: CGPoint, size: CGSize) {
+        let x = Double(location.x - size.width / 2)
+        let y = Double(location.y - size.height / 2)
+        let radius = Double(min(size.width, size.height) / 2)
+        guard hypot(x, y) < radius else { return }
+        let degrees = atan2(y, x) * 180.0 / Double.pi
+        let relative = degrees + 90.0 - angle
+        let normalized = ((relative.truncatingRemainder(dividingBy: 360.0)) + 360.0).truncatingRemainder(dividingBy: 360.0)
+        let index = min(19, max(0, Int(normalized / 18.0)))
+        onTap(index)
+    }
+}
+
+private struct WheelFace: View {
+    let fractions: [Double]
+
+    var body: some View {
+        Canvas { context, size in
+            drawWheel(context: context, size: size)
+        }
+    }
+
+    private func sector(center: CGPoint, radius: CGFloat, start: Double, end: Double) -> Path {
+        var path = Path()
+        path.move(to: center)
+        path.addArc(center: center, radius: radius, startAngle: .degrees(start), endAngle: .degrees(end), clockwise: false)
+        path.closeSubpath()
+        return path
+    }
+
+    private func drawWheel(context: GraphicsContext, size: CGSize) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius: CGFloat = max(0, min(size.width, size.height) / 2 - 12)
+        let dark = Color(red: 0.18, green: 0.20, blue: 0.25)
+        for i in 0..<20 {
+            let start: Double = Double(i) * 18.0 - 90.0
+            let base = sector(center: center, radius: radius, start: start, end: start + 18.0)
+            context.fill(base, with: .color(dark))
+            let fraction: Double = fractions.indices.contains(i) ? min(1.0, max(0.0, fractions[i])) : 0.0
+            if fraction > 0 {
+                let end: Double = start + 18.0 * fraction
+                let gold = sector(center: center, radius: radius, start: start, end: end)
+                context.fill(gold, with: .color(Color.orange))
+            }
+            context.stroke(base, with: .color(Color.black.opacity(0.8)), lineWidth: 1)
+        }
+        let diameter: CGFloat = radius * 2
+        let rect = CGRect(x: center.x - radius, y: center.y - radius, width: diameter, height: diameter)
+        context.stroke(Path(ellipseIn: rect), with: .color(Color.orange), lineWidth: 4)
+        let hub = CGRect(x: center.x - 22, y: center.y - 22, width: 44, height: 44)
+        context.fill(Path(ellipseIn: hub), with: .color(Color.black))
     }
 }
