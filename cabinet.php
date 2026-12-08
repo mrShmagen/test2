@@ -189,12 +189,49 @@ if ($lcRes) {
     }
 }
 $loyalty_promos = [];
-$pq = mysqli_prepare($db, "SELECT code,title,description,reward_type,reward_value,starts_at,expires_at,status FROM loyalty_promocodes WHERE user_id=? ORDER BY created_at DESC");
+// Read optional historical usage timestamps without assuming the old manual
+// promo table has been migrated. These rows are never sent raw to the browser.
+$pq = mysqli_prepare($db, "SELECT * FROM loyalty_promocodes WHERE user_id=? ORDER BY created_at DESC");
 mysqli_stmt_bind_param($pq, 'i', $user_id);
 mysqli_stmt_execute($pq);
 $pr = mysqli_stmt_get_result($pq);
 while ($promo = mysqli_fetch_assoc($pr)) $loyalty_promos[] = $promo;
 try {$loyalty_promos=array_merge(lottery_promos($user_id),$loyalty_promos);}catch(Throwable $e){error_log('Lottery prizes unavailable: '.get_class($e));}
+
+// Calendar month retention, with month-end clamping (31 January -> last
+// day of February), in the same timezone as the lottery and store dates.
+function cabinet_promo_date($value): ?DateTimeImmutable {
+    if (!is_string($value)||trim($value)===''||strpos($value,'0000-00-00')===0) return null;
+    try {return new DateTimeImmutable($value,lottery_timezone());} catch(Throwable $e){return null;}
+}
+function cabinet_promo_archive_until(DateTimeImmutable $ended): DateTimeImmutable {
+    $next=$ended->modify('first day of next month');
+    return $next->setDate((int)$next->format('Y'),(int)$next->format('n'),min((int)$ended->format('j'),(int)$next->format('t')));
+}
+$promo_now=new DateTimeImmutable('now',lottery_timezone());
+$loyalty_active_promos=[];$loyalty_archived_promos=[];
+foreach($loyalty_promos as $promo) {
+    $state=(string)($promo['status']??'');
+    $expires=cabinet_promo_date($promo['expires_at']??null);
+    $starts=cabinet_promo_date($promo['starts_at']??null);
+    $used=in_array($state,['redeemed','used'],true);
+    $expired=in_array($state,['expired','lottery_expired'],true)||($expires!==null&&$expires<$promo_now);
+    if ($used||$expired) {
+        $ended=$used?(cabinet_promo_date($promo['used_at']??null)??cabinet_promo_date($promo['redeemed_at']??null)):$expires;
+        if ($ended!==null&&$promo_now>=cabinet_promo_archive_until($ended)) continue;
+        $promo['archive_date']=$ended;
+        $promo['archive_label']=$used?'Использован':'Истёк';
+        $loyalty_archived_promos[]=$promo;
+        continue;
+    }
+    $statuses=['lottery_pending'=>'Требуется замена старого кода','lottery_reserved'=>'Зарезервирован на кассе','reserved'=>'Зарезервирован на кассе','lottery_unavailable'=>'Статус временно недоступен','lottery_active'=>'Действует','lottery_future'=>'Ещё не действует','disabled'=>'Отключён'];
+    $promo['display_status']=$statuses[$state]??($starts!==null&&$starts>$promo_now?'Ещё не действует':'Действует');
+    $promo['show_qr']=!in_array($state,['disabled','lottery_pending','lottery_unavailable'],true);
+    $loyalty_active_promos[]=$promo;
+}
+usort($loyalty_archived_promos,static function($a,$b){
+    return ($b['archive_date']?$b['archive_date']->getTimestamp():PHP_INT_MIN)<=>($a['archive_date']?$a['archive_date']->getTimestamp():PHP_INT_MIN);
+});
 
 $is_admin_view = ($user['role'] ?? '') === 'admin';
 $prices_enabled = $is_admin_view || get_setting('prices_enabled', '1') === '1';
@@ -678,6 +715,12 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         .loyalty-progress-fill{height:100%;background:linear-gradient(90deg,#b45309,#fbbf24);border-radius:20px}.loyalty-progress-meta{font-size:.78rem;color:var(--text-secondary);flex-wrap:wrap}
         .loyalty-level-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.loyalty-level-chips span{font-size:.72rem;padding:5px 8px;border-radius:20px;background:rgba(255,255,255,.06);color:var(--text-secondary)}.loyalty-level-chips .reached{color:#6ee7b7;background:rgba(16,185,129,.13)}
         .loyalty-promo-card{display:flex;justify-content:space-between;align-items:center;gap:15px;scroll-margin-block:110px}
+        .loyalty-promo-archive{margin-top:24px;padding-top:4px;border-top:1px solid var(--border-color)}
+        .loyalty-promo-archive .loyalty-section-title{color:var(--text-secondary)}
+        .loyalty-promo-archived{padding:12px 16px;color:var(--text-secondary);background:transparent}
+        .loyalty-promo-archived b{display:block;color:var(--text-secondary);font-weight:500;margin-top:5px}
+        .loyalty-promo-archived small{margin:5px 0 0}
+        .loyalty-promo-archive-icon{flex-shrink:0;font-size:1.35rem;color:var(--text-secondary)}
         .loyalty-promo-card.is-prize-focus{position:relative;z-index:2;animation:pvPrizePulse 1s ease-in-out 3}
         .loyalty-promo-card.is-prize-focus .loyalty-promo-qr{animation:pvPrizeQrPulse 1s ease-in-out 3}
         @keyframes pvPrizePulse{0%,100%{transform:scale(1);box-shadow:none}45%{transform:scale(1.025);border-color:#65e8a0;box-shadow:0 0 0 2px #38d68175,0 0 24px #22c55e88}}
@@ -846,14 +889,27 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
                 <?php endif; ?>
                 <div class="loyalty-section-title">Мои промокоды</div>
-                <?php if ($loyalty_promos): foreach($loyalty_promos as $promo):
-                    $expired=$promo['expires_at'] && strtotime($promo['expires_at']) < time();
-                    $notStarted=$promo['starts_at'] && strtotime($promo['starts_at']) > time();
-                    $lotteryStatuses=['lottery_pending'=>'Требуется замена старого кода','lottery_reserved'=>'Зарезервирован на кассе','lottery_unavailable'=>'Статус временно недоступен','lottery_active'=>'Действует','lottery_expired'=>'Истёк','lottery_future'=>'Ещё не действует'];
-                    $status=$lotteryStatuses[$promo['status']]??($promo['status']==='redeemed'?'Использован':($promo['status']==='disabled'?'Отключён':($expired?'Истёк':($notStarted?'Ещё не действует':'Действует'))));
-                ?>
-                <div class="loyalty-promo-card" id="promo-<?= hash('sha256',(string)$promo['code']) ?>"><div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($status) ?></small></div><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button></div>
-                <?php endforeach; else: ?><p class="loyalty-empty">Промокодов пока нет.</p><?php endif; ?>
+                <?php if ($loyalty_active_promos): foreach($loyalty_active_promos as $promo): ?>
+                <div class="loyalty-promo-card" id="promo-<?= hash('sha256',(string)$promo['code']) ?>">
+                    <div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($promo['display_status']) ?></small></div>
+                    <?php if ($promo['show_qr']): ?><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button><?php endif; ?>
+                </div>
+                <?php endforeach; else: ?><p class="loyalty-empty">Действующих промокодов пока нет.</p><?php endif; ?>
+                <?php if ($loyalty_archived_promos): ?>
+                <section class="loyalty-promo-archive" aria-label="Архив промокодов">
+                    <div class="loyalty-section-title"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Архив промокодов</div>
+                    <?php foreach($loyalty_archived_promos as $promo): ?>
+                    <div class="loyalty-promo-card loyalty-promo-archived">
+                        <div>
+                            <strong><?= htmlspecialchars($promo['title']) ?></strong>
+                            <b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b>
+                            <small><?= $promo['archive_label']==='Использован'?'Использован':'Истёк' ?><?= $promo['archive_date']?' '.htmlspecialchars($promo['archive_date']->format('d.m.Y')):' · дата не сохранена' ?></small>
+                        </div>
+                        <span class="loyalty-promo-archive-icon" aria-hidden="true"><i class="fa-solid <?= $promo['archive_label']==='Использован'?'fa-circle-check':'fa-clock' ?>"></i></span>
+                    </div>
+                    <?php endforeach; ?>
+                </section>
+                <?php endif; ?>
             </div>
 
             <?php if ($drink_enabled): ?>

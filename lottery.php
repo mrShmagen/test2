@@ -309,12 +309,12 @@ function lottery_promos(int $uid): array {
     $q->execute([$uid]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
     if (!$rows) return $rows;
     try {
-        $q=$p->prepare('SELECT status,valid_from,valid_until,site_managed FROM '.lottery_promo_table().' WHERE code=? AND user_id=?');
+        $q=$p->prepare('SELECT status,valid_from,valid_until,site_managed,used_at FROM '.lottery_promo_table().' WHERE code=? AND user_id=?');
         $today=lottery_today();
         foreach ($rows as &$row) {
             $q->execute([$row['code'],$uid]);$promo=$q->fetch(PDO::FETCH_ASSOC);
             if (!$promo) {$row['description']='Ранее выигранный промокод ещё не связан с 1С.';continue;}
-            if (!empty($promo['site_managed'])&&(!$promo['valid_from']||!$promo['valid_until'])) {
+            if ($promo['status']!=='used' && !empty($promo['site_managed'])&&(!$promo['valid_from']||!$promo['valid_until'])) {
                 $row['status']='lottery_unavailable';
                 $row['description']='Срок действия промокода не назначен. Обратитесь к администратору.';
                 continue;
@@ -322,6 +322,7 @@ function lottery_promos(int $uid): array {
             $row['description']='Выигрыш в ежедневном розыгрыше. Предъявите QR-код на кассе.';
             $row['starts_at']=$promo['valid_from']?$promo['valid_from'].' 00:00:00':$row['starts_at'];
             $row['expires_at']=$promo['valid_until']?$promo['valid_until'].' 23:59:59':null;
+            $row['used_at']=$promo['used_at'];
             $row['status']=$promo['status']==='used'?'redeemed':($promo['status']==='reserved'?'lottery_reserved':($promo['status']==='disabled'?'disabled':(($promo['valid_until']&&$promo['valid_until']<$today)?'lottery_expired':(($promo['valid_from']&&$promo['valid_from']>$today)?'lottery_future':'lottery_active'))));
         }
         unset($row);
