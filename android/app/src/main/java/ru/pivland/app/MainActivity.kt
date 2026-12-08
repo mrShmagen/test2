@@ -22,6 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,14 +43,14 @@ import org.json.JSONObject
 import org.json.JSONArray
 import kotlin.math.*
 
-private val gold = Color(0xFFFFC45B)
-private val bg = Color(0xFF15161A)
-private val green = Color(0xFF64DA91)
-private fun JSONObject.str(k:String, fallback:String=""):String = if(isNull(k)) fallback else optString(k,fallback)
+internal val gold = Color(0xFFFBBF24)
+internal val bg = Color(0xFF000000)
+internal val green = Color(0xFF10B981)
+internal fun JSONObject.str(k:String, fallback:String=""):String = if(isNull(k)) fallback else optString(k,fallback)
 private fun JSONArray?.rows():List<JSONObject> = if(this==null) emptyList() else (0 until length()).mapNotNull{optJSONObject(it)}
 private fun JSONObject.rows(k:String) = optJSONArray(k).rows()
 private fun date(s:String):String = if(s.length>=10) s.substring(0,10).split("-").reversed().joinToString(".") else s
-private fun imageUrl(s:String):String? = when {s.startsWith(BASE)->s; s.startsWith("images/")->BASE+s; else->null}
+internal fun imageUrl(s:String):String? = when {s.startsWith(BASE)->s; s.startsWith("images/")->BASE+s; else->null}
 private fun endpoint(tab:String) = "cabinet.php?api=native_v3&tab="+tab
 
 class MainActivity:ComponentActivity(){
@@ -54,7 +60,7 @@ class MainActivity:ComponentActivity(){
         enableEdgeToEdge()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         setContent{
-            MaterialTheme(colorScheme=darkColorScheme(primary=gold, secondary=green, background=bg,surface=Color(0xFF212329))){
+            MaterialTheme(colorScheme=darkColorScheme(primary=gold,onPrimary=Color(0xFF261300),secondary=green,background=bg,surface=Color(0xFF0A0A0A),surfaceVariant=Color(0xFF161616),onSurface=Color(0xFFF8FAFC),onSurfaceVariant=Color(0xFFA1A1AA),outline=Color(0xFF42321B))){
                 App(api)
             }
         }
@@ -116,47 +122,46 @@ class MainActivity:ComponentActivity(){
             dismissButton={TextButton(onClick={(context as? ComponentActivity)?.finish()}){Text("Нет")}})
         return
     }
-    Scaffold(topBar={Surface{Row(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-        Text("ПИВЛЯНДИЯ",style=MaterialTheme.typography.titleLarge,color=gold,modifier=Modifier.weight(1f))
-        TextButton(onClick={if(signed){navigate("account")}else{navigate("account")}}){Text("Кабинет")}
-    }}},bottomBar={
-        NavigationBar{
-            listOf("home" to "Главная","catalog" to "Каталог","card" to "Моя карта","shops" to "Магазины","account" to "Кабинет").forEach{(key,title)->
-                NavigationBarItem(selected=screen==key,onClick={
-                    if(key=="card"){
-                        if(!signed){navigate("account")}else action{
-                            val d=api.get("mobile_card.php")
-                            if(d.str("status")=="ok")qr="Моя карта" to d.str("barcode")
-                            else{navigate("account");tab="loyalty"}
-                        }
-                    }else navigate(key)
-                },icon={Text(when(key){"home"->"⌂";"catalog"->"▤";"card"->"▣";"shops"->"◎";else->"●"},style=MaterialTheme.typography.titleLarge)},label={Text(title,style=MaterialTheme.typography.labelSmall)})
-            }
+    Scaffold(containerColor=bg,topBar={
+        BrandHeader(onPhone={runCatching{context.startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:+79180642817")))}},onAccount={navigate("account")})
+    },bottomBar={
+        BrandNav(screen){key->
+            if(key=="card"){
+                if(!signed){navigate("account")}else action{
+                    val d=api.get("mobile_card.php")
+                    if(d.str("status")=="ok")qr="Моя карта" to d.str("barcode")
+                    else{navigate("account");tab="loyalty"}
+                }
+            }else navigate(key)
         }
     }){pad->
-        Box(Modifier.fillMaxSize().padding(pad)){
-            Bubbles()
+        Box(Modifier.fillMaxSize().padding(pad).background(Brush.verticalGradient(listOf(Color(0xFF190F04),bg,bg)))){
+            if(screen=="home" && detail==null) Bubbles()
             Column(Modifier.fillMaxSize()){
                 if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(error.isNotBlank())Card(Modifier.fillMaxWidth().padding(8.dp)){Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically){Text(error,Modifier.weight(1f));TextButton(onClick={error="";revision++;if(screen=="home"||screen=="catalog"||screen=="shops")action{products=api.get("index.php?api=products").rows("data");categories=api.get("index.php?api=categories").rows("data");shops=api.get("index.php?api=shops").rows("data")}}){Text("Обновить")}}}
                 when{
                     detail!=null->ProductDetail(detail!!,api,signed,favorites,onFavorite={id->action{api.json("index.php?api=favorites",JSONObject().put("product_id",id));favorites=if(id in favorites)favorites-id else favorites+id;cache.remove("favorites")}})
-                    screen=="home"->LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                        item{Panel{Text("Добро пожаловать",style=MaterialTheme.typography.headlineSmall);Text("Каталог, карта клиента, бонусы и ежедневный розыгрыш");Button(onClick={navigate("catalog")}){Text("Открыть каталог")}}}
-                        item{Panel{Text("Ежедневный розыгрыш",style=MaterialTheme.typography.titleLarge);Button(onClick={tab="lottery";navigate("account")}){Text("Перейти")}}}
-                        item{Text("Категории",style=MaterialTheme.typography.titleLarge)}
-                        items(categories){c->Panel{Text(c.str("name"),Modifier.fillMaxWidth().clickable{category=c.optInt("id");navigate("catalog")}.padding(8.dp))}}
-                        if(combos.isNotEmpty()){item{Text("Предложения")};items(combos){c->Panel{Text(c.str("name",c.str("title")));Text(c.str("description"));if(!c.isNull("price"))Text(c.str("price")+" ₽",color=gold)}}}
-                    }
+                    screen=="home"->BrandHome(products,categories,shops,combos,showLottery=!signed||sections?.has("lottery")!=false,
+                        openCatalog={category=0;search="";navigate("catalog")},
+                        openShops={navigate("shops")},
+                        openCard={if(!signed)navigate("account") else action{
+                            val d=api.get("mobile_card.php");if(d.str("status")=="ok")qr="Моя карта" to d.str("barcode") else{tab="loyalty";navigate("account")}
+                        }},
+                        openLottery={tab="lottery";navigate("account")},
+                        openCategory={id->category=id;search="";navigate("catalog")},
+                        openProduct={detail=it})
                     screen=="catalog"->Column(Modifier.fillMaxSize().padding(horizontal=12.dp)){
-                        OutlinedTextField(search,{search=it},label={Text("Поиск по каталогу")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        Text("Каталог товаров",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.padding(top=10.dp,bottom=6.dp))
+                        OutlinedTextField(search,{search=it},placeholder={Text("Найти товар")},leadingIcon={BrandIcon("search",gold,Modifier.size(20.dp))},singleLine=true,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth())
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             FilterChip(category==0,{category=0},{Text("Все")})
                             categories.forEach{c->FilterChip(category==c.optInt("id"),{category=c.optInt("id")},{Text(c.str("name"))})}
                         }
                         val list=products.filter{(category==0||it.optInt("category_id")==category)&&it.str("name").contains(search,true)}
-                        LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=12.dp)){
-                            items(list,key={it.optInt("id")}){p->ProductCard(p){detail=p}}
+                        Text("${list.size} товаров",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(bottom=8.dp))
+                        LazyVerticalGrid(columns=GridCells.Adaptive(154.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=16.dp)){
+                            items(list,key={it.optInt("id")}){p->BrandProductTile(p){detail=p}}
                         }
                     }
                     screen=="shops"->LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -228,25 +233,25 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable private fun Panel(content:@Composable ColumnScope.()->Unit){
-    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xEE25272D))){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
+    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,Color(0xFF30271B)),colors=CardDefaults.cardColors(containerColor=Color(0xF5111111))){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
 }
 @Composable private fun Bubbles(){
     val animation=rememberInfiniteTransition(label="bubbles")
     val phase by animation.animateFloat(0f,1f,infiniteRepeatable(tween(10000,easing=LinearEasing)),label="phase")
     Canvas(Modifier.fillMaxSize()){
-        repeat(13){i->
+        repeat(20){i->
             val x=size.width*((i*0.618f)%1f)
             val y=size.height*(1f-((phase+i*0.137f)%1f))
-            val r=4.dp.toPx()+(i%4)*2.dp.toPx()
-            drawCircle(gold.copy(alpha=0.07f),r,Offset(x,y))
-            drawCircle(gold.copy(alpha=0.13f),r,Offset(x,y),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            val r=5.dp.toPx()+(i%5)*2.dp.toPx()
+            drawCircle(gold.copy(alpha=0.12f),r,Offset(x,y))
+            drawCircle(gold.copy(alpha=0.26f),r,Offset(x,y),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
         }
     }
 }
 @Composable private fun ProductCard(p:JSONObject,onClick:()->Unit){
-    Card(Modifier.fillMaxWidth().clickable(onClick=onClick)){
+    Card(Modifier.fillMaxWidth().clickable(onClick=onClick),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,Color(0xFF30271B)),colors=CardDefaults.cardColors(containerColor=Color(0xFF111111))){
         Row(Modifier.padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            AsyncImage(imageUrl(p.str("image")),p.str("name"),Modifier.size(76.dp))
+            AsyncImage(imageUrl(p.str("image")),p.str("name"),Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)),contentScale=ContentScale.Crop)
             Column(Modifier.weight(1f)){Text(p.str("name"),style=MaterialTheme.typography.titleMedium);Text(p.str("volume"));if(!p.isNull("price"))Text(p.str("price")+" ₽",color=gold);if(!p.isNull("stock_count"))Text("В наличии в "+p.str("stock_count")+" магазинах")}
         }
     }
