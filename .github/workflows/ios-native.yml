@@ -1,0 +1,37 @@
+name: Build Pivland iOS
+on:
+  push:
+    branches: [ios-native]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP syntax
+        run: php -l cabinet.php && php -l native_v3_payload.php
+      - name: Generate project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          bash prepare-icon.sh
+          xcodegen generate
+          xcodebuild -version
+      - name: Simulator build
+        working-directory: ios
+        run: xcodebuild -project Pivland.xcodeproj -scheme Pivland -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO build
+      - name: Unsigned device build
+        working-directory: ios
+        run: xcodebuild -project Pivland.xcodeproj -scheme Pivland -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build
+      - name: Package builds
+        working-directory: ios
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent build/simulator/Build/Products/Debug-iphonesimulator/Pivland.app build/Pivland-simulator.zip
+          ditto -c -k --sequesterRsrc --keepParent build/device/Build/Products/Release-iphoneos/Pivland.app build/Pivland-device-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pivland-iOS-3.0-alpha
+          path: ios/build/Pivland-*.zip
+          if-no-files-found: error

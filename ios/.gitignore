@@ -1,0 +1,6 @@
+Pivland.xcodeproj/
+build/
+DerivedData/
+*.xcuserstate
+*.mobileprovision
+*.p12
