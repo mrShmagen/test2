@@ -186,7 +186,7 @@ function is_logged_in() {
 function get_current_user_data() {
     $user = $_SESSION['user'] ?? null;
     if ($user === null) return null;
-    unset($user['cabinet_password_verified']);
+    unset($user['cabinet_password_verified'], $user['native_password_verified']);
     $user['cabinet_allowed'] = pv_cabinet_allowed(get_db_connection(), $_SESSION['user']);
     return $user;
 }
@@ -446,6 +446,42 @@ function handle_api_requests() {
             break;
 
         /* ---------- Авторизация ---------- */
+        // Native clients require real password verification, unlike the legacy phone-only web flow.
+        case 'native_auth':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
+            }
+            header('Cache-Control: private, no-store');
+            $input=json_decode(file_get_contents('php://input'),true);
+            if(!is_array($input)) $input=$_POST;
+            $login=$input['login']??null;$password=$input['password']??null;
+            if(!is_string($login)||!is_string($password)||strlen($login)>200||strlen($password)>1024||trim($login)===''||$password==='') {
+                send_json_response(['success'=>false,'message'=>'Введите телефон (логин) и пароль.'],400);
+            }
+            $login=trim($login);
+            // Limit repeated attempts within a client session; public web login is unchanged.
+            $now=time();
+            $attempts=array_values(array_filter((array)($_SESSION['native_auth_attempts']??[]),static function($t)use($now){return is_int($t)&&$t>$now-300;}));
+            if(count($attempts)>=5) send_json_response(['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'],429);
+            $attempts[]=$now;$_SESSION['native_auth_attempts']=$attempts;
+            $db=get_db_connection();
+            $stmt=mysqli_prepare($db,'SELECT id,login,password_hash,role FROM users WHERE login=?');
+            if(!$stmt)send_json_response(['success'=>false,'message'=>'Сервис входа временно недоступен.'],503);
+            mysqli_stmt_bind_param($stmt,'s',$login);
+            mysqli_stmt_execute($stmt);
+            $account=mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+            mysqli_stmt_close($stmt);
+            if(!$account||!password_verify($password,(string)($account['password_hash']??''))) {
+                send_json_response(['success'=>false,'message'=>'Неверный логин или пароль. Для входа в тестовое приложение нужен пароль.'],401);
+            }
+            $session=['id'=>(int)$account['id'],'login'=>$account['login'],'name'=>$account['login'],'role'=>$account['role'],'native_password_verified'=>true,'cabinet_password_verified'=>true];
+            if(!pv_cabinet_allowed($db,$session))send_json_response(['success'=>false,'message'=>'Личный кабинет отключён администратором.'],403);
+            session_regenerate_id(true);
+            $_SESSION['user']=$session;
+            unset($_SESSION['native_auth_attempts'],$_SESSION['native_v3_csrf'],$_SESSION['lottery_csrf'],$_SESSION['loyalty_csrf'],$_SESSION['profile_csrf']);
+            send_json_response(['success'=>true,'user'=>get_current_user_data()]);
+            break;
+
         case 'auth':
             if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $raw = file_get_contents('php://input');
