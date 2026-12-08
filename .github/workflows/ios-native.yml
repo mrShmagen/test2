@@ -30,8 +30,13 @@ jobs:
         run: |
           ditto -c -k --sequesterRsrc --keepParent build/simulator/Build/Products/Debug-iphonesimulator/Pivland.app build/Pivland-simulator.zip
           ditto -c -k --sequesterRsrc --keepParent build/device/Build/Products/Release-iphoneos/Pivland.app build/Pivland-device-unsigned.zip
+          mkdir -p build/ipa/Payload
+          ditto build/device/Build/Products/Release-iphoneos/Pivland.app build/ipa/Payload/Pivland.app
+          (cd build/ipa && zip -qry ../Pivland-unsigned.ipa Payload)
       - uses: actions/upload-artifact@v4
         with:
           name: Pivland-iOS-3.0-alpha
-          path: ios/build/Pivland-*.zip
+          path: |
+            ios/build/Pivland-*.zip
+            ios/build/Pivland-unsigned.ipa
           if-no-files-found: error
