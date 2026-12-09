@@ -1554,13 +1554,10 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 if (data.success) {
                     state.user = data.user;
                     closeModal('auth-modal');
-                    const mobileDest = new URLSearchParams(location.search).get('open_cabinet');
-                    if (data.user.cabinet_allowed && mobileDest === 'card') { location.href = 'index.php?show_card=1'; return; }
-                    if (data.user.cabinet_allowed && (mobileDest === 'profile' || mobileDest === 'loyalty' || mobileDest === 'login')) {
-                        location.href = 'cabinet.php?tab=' + (mobileDest === 'profile' ? 'profile' : 'loyalty');
+                    if (data.user.cabinet_allowed) {
+                        location.href = 'cabinet.php?tab=loyalty';
                         return;
                     }
-                    if (['card', 'profile', 'loyalty', 'login'].includes(mobileDest)) { location.href = 'index.php'; return; }
                     if (typeof updateUserUI === 'function') updateUserUI();
                     if (typeof showToast === 'function') {
                         showToast(`Добро пожаловать, ${login}!`);
