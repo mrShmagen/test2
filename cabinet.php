@@ -166,13 +166,13 @@ try {
             if($native_v3) pv_native_reply(200,['success'=>true,'message'=>'Карта привязана.']);
             header('Location: cabinet.php?tab=loyalty');exit;
         } else {
-            $error='Не удалось привязать карту. Проверьте код или попробуйте позднее.';
+            $error='Не удалось получить или привязать карту. Проверьте код или запросите новый у кассира.';
         }
     }
     $real_card=loyalty1c_card($user_id);
     if (!empty($_SESSION['loyalty_link_success'])) {
         unset($_SESSION['loyalty_link_success']);
-        $message='Дисконтная карта успешно привязана.';
+        $message='Дисконтная карта успешно добавлена.';
     }
 } catch (Throwable $e) {
     $loyalty_unavailable=true;
@@ -882,18 +882,21 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
                     <div class="loyalty-card">
                         <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>КАРТА ПРИВЯЗАНА</span></div>
-                        <div class="loyalty-card-bottom"><div><div>Ваш кешбэк</div><div class="loyalty-discount"><?= $real_card['cashback_percent']===null ? '—' : number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
+                        <div class="loyalty-card-bottom"><div><?php if ($real_card['cashback_percent']!==null): ?><div>Ваш кешбэк</div><div class="loyalty-discount"><?= number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div><?php else: ?><div>Дисконтная карта</div><strong><?= htmlspecialchars($real_card['card_number']??$real_card['barcode'],ENT_QUOTES) ?></strong><?php endif; ?></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
                     </div>
                 <?php elseif ($real_card): ?>
                     <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
                 <?php else: ?>
                     <div class="loyalty-card">
-                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>ПРИВЯЗКА КАРТЫ</span></div>
-                        <p style="margin:18px 0">Предъявите карту кассиру и получите одноразовый код привязки.</p>
+                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>МОЯ КАРТА</span></div>
+                        <div style="display:grid;gap:10px;margin:18px 0;">
+                            <div style="padding:14px;border:1px solid #489e5d;border-radius:12px;background:linear-gradient(135deg,#164c2b,#23763d);color:#fff;"><strong style="display:block;font-size:1.05rem">Получить новую карту</strong><span>С кэшбэком от 1% <i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i></span><div style="font-size:.85rem;margin-top:7px">Попросите кассира выдать код новой карты.</div></div>
+                            <div style="padding:14px;border:1px solid var(--gold-primary);border-radius:12px;"><strong style="display:block">Привязать существующую карту</strong><div style="font-size:.85rem;margin-top:7px">Предъявите карту кассиру и получите код привязки.</div></div>
+                        </div>
                         <form method="POST" action="cabinet.php?tab=loyalty">
                             <input type="hidden" name="loyalty_csrf" value="<?= htmlspecialchars($_SESSION['loyalty_csrf'],ENT_QUOTES) ?>">
                             <div class="form-group"><label class="form-label" for="link_code">Код от кассира</label><input class="form-control" id="link_code" name="link_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
-                            <button class="btn btn-primary" type="submit" name="link_1c_card">Привязать карту</button>
+                            <button class="btn btn-primary" type="submit" name="link_1c_card">Подтвердить код</button>
                         </form>
                     </div>
                 <?php endif; ?>
