@@ -882,7 +882,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
                     <div class="loyalty-card">
                         <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>КАРТА ПРИВЯЗАНА</span></div>
-                        <div class="loyalty-card-bottom"><div><?php if ($real_card['cashback_percent']!==null): ?><div>Ваш кешбэк</div><div class="loyalty-discount"><?= number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div><?php else: ?><div>Дисконтная карта</div><strong><?= htmlspecialchars($real_card['card_number']??$real_card['barcode'],ENT_QUOTES) ?></strong><?php endif; ?></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
+                        <div class="loyalty-card-bottom"><div><?php if ($real_card['cashback_percent']!==null): ?><div>Ваш кешбэк</div><div class="loyalty-discount"><?= number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div><?php else: ?><div>Дисконтная карта</div><?php endif; ?></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
                     </div>
                 <?php elseif ($real_card): ?>
                     <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
