@@ -151,6 +151,10 @@ if ($fdTable && mysqli_num_rows($fdTable) > 0) {
 }
 
 require_once __DIR__.'/loyalty_1c.php';
+require_once __DIR__.'/loyalty_welcome.php';
+$welcome_template=(string)get_setting('welcome_promo_template_name','2л по спец. цене при регистрации');
+$welcome_days=(int)get_setting('welcome_promo_valid_days',7);
+$welcome_status='ineligible';
 $real_card = null;
 $loyalty_unavailable = false;
 if (empty($_SESSION['loyalty_csrf'])) $_SESSION['loyalty_csrf'] = bin2hex(random_bytes(32));
@@ -163,6 +167,7 @@ try {
             $error='Некорректный запрос. Обновите страницу.';
         } elseif (loyalty1c_link($user_id,trim($code))) {
             $_SESSION['loyalty_link_success']=true;
+            try {loyalty_welcome_allocate($user_id,$welcome_template,$welcome_days);} catch(Throwable $e){error_log('Welcome promo allocation: '.get_class($e));}
             if($native_v3) pv_native_reply(200,['success'=>true,'message'=>'Карта привязана.']);
             header('Location: cabinet.php?tab=loyalty');exit;
         } else {
@@ -223,6 +228,13 @@ mysqli_stmt_execute($pq);
 $pr = mysqli_stmt_get_result($pq);
 while ($promo = mysqli_fetch_assoc($pr)) $loyalty_promos[] = $promo;
 try {$loyalty_promos=array_merge(lottery_promos($user_id),$loyalty_promos);}catch(Throwable $e){error_log('Lottery prizes unavailable: '.get_class($e));}
+if (!$loyalty_unavailable && $real_card && (int)$real_card['is_active']===1) {
+    try {
+        // Retry deferred allocation and include reserve cards issued before this update.
+        $welcome_status=loyalty_welcome_allocate($user_id,$welcome_template,$welcome_days);
+        $loyalty_promos=array_merge(loyalty_welcome_promos($user_id),$loyalty_promos);
+    } catch(Throwable $e){error_log('Welcome promo unavailable: '.get_class($e));}
+}
 
 // Calendar month retention, with month-end clamping (31 January -> last
 // day of February), in the same timezone as the lottery and store dates.
@@ -922,6 +934,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
                 <?php endif; ?>
                 <div class="loyalty-section-title">Мои промокоды</div>
+                <?php if ($welcome_status==='unavailable'): ?><p class="loyalty-empty">Приветственный промокод пока недоступен. Он появится после пополнения запаса.</p><?php endif; ?>
                 <?php if ($loyalty_active_promos): foreach($loyalty_active_promos as $promo): ?>
                 <div class="loyalty-promo-card" id="promo-<?= hash('sha256',(string)$promo['code']) ?>">
                     <div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($promo['display_status']) ?></small></div>
