@@ -156,14 +156,8 @@ async function handleAuthSubmit(e) {
         if (data.success) {
             state.user = data.user;
             closeModal('auth-modal');
-            const dest = new URLSearchParams(location.search).get('open_cabinet');
-            if (data.user.cabinet_allowed && dest === 'card') { location.href = 'index.php?show_card=1'; return; }
-            if (data.user.cabinet_allowed && (dest === 'profile' || dest === 'loyalty' || dest === 'login')) {
-                location.href = 'cabinet.php?tab=' + (dest === 'profile' ? 'profile' : 'loyalty');
-                return;
-            }
-            if (dest === 'card' || dest === 'profile' || dest === 'loyalty' || dest === 'login') {
-                location.href = 'index.php';
+            if (data.user.cabinet_allowed) {
+                location.href = 'cabinet.php?tab=loyalty';
                 return;
             }
             updateUserUI();
