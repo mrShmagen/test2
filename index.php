@@ -1700,6 +1700,27 @@ body[data-hide-pwa="1"] .add-to-home { display: none !important; }
   setTimeout(hideInstallButtons, 4000);
 })();
 </script>
+<script>
+(function () {
+    if (new URLSearchParams(location.search).get('auth') !== 'register') return;
+    if (<?= is_logged_in() ? 'true' : 'false' ?>) return;
+    document.addEventListener('DOMContentLoaded', function () {
+        const age = document.getElementById('age-modal');
+        function showRegistration() {
+            if (age && age.classList.contains('active')) return false;
+            showAuthTab('register');
+            openModal('auth-modal');
+            return true;
+        }
+        // Keep the existing 18+ confirmation ahead of registration.
+        if (!showRegistration() && age) {
+            age.addEventListener('click', function onAgeClick() {
+                if (showRegistration()) age.removeEventListener('click', onAgeClick);
+            });
+        }
+    });
+})();
+</script>
 <script src="stock-widget.js?v=<?= @filemtime('stock-widget.js') ?: time() ?>"></script>
 <?php include __DIR__.'/mobile_nav.php'; ?>
 </body>
