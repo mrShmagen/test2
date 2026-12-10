@@ -35,44 +35,7 @@ function loyalty_welcome_allocate(int $uid,string $templateName,int $days): stri
         $q=$p->prepare("SELECT p.code FROM promo_codes p WHERE p.template_guid=? AND p.template_version=?
            AND p.status='active' AND p.site_managed=1 AND p.user_id IS NULL AND p.reservation_id IS NULL
            AND p.valid_from IS NULL AND p.valid_until IS NULL AND p.promo_type IN ('gift','gift_group','discount','welcome_discount')
-           AND CHAR_LENGTH(p.code)=10 AND OCTET_LENGTH(p.code)=10 AND p.code REGEXP '^[A-Z0-9]{10}
-        $q->execute([$t['template_guid'],(int)$t['active_version']]);$code=$q->fetchColumn();
-        if (!is_string($code)||!preg_match('/\A[A-Z0-9]{10}\z/',$code)) {$p->commit();return 'unavailable';}
-        $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Simferopol'));
-        $from=$now->format('Y-m-d');$until=$now->modify('+'.($days-1).' days')->format('Y-m-d');
-        $q=$p->prepare("UPDATE promo_codes SET user_id=?,valid_from=?,valid_until=? WHERE code=?
-           AND template_guid=? AND template_version=? AND status='active' AND site_managed=1
-           AND user_id IS NULL AND reservation_id IS NULL AND valid_from IS NULL AND valid_until IS NULL");
-        $q->execute([$uid,$from,$until,$code,$t['template_guid'],(int)$t['active_version']]);
-        if ($q->rowCount()!==1) throw new RuntimeException('welcome stock conflict');
-        $q=$p->prepare('INSERT INTO loyalty_welcome_promos(user_id,card_id,code,title) VALUES (?,?,?,?)');
-        $q->execute([$uid,$id,$code,'2 л пива по специальной цене']);
-        $p->commit();return 'issued';
-    } catch(Throwable $e) {
-        if ($p->inTransaction()) $p->rollBack();
-        throw $e;
-    }
-}
-function loyalty_welcome_promos(int $uid): array {
-    $q=loyalty1c_db()->prepare("SELECT w.code,w.title,w.issued_at,p.status,p.valid_from,p.valid_until,p.used_at
-       FROM loyalty_welcome_promos w LEFT JOIN promo_codes p ON BINARY p.code=BINARY w.code AND p.user_id=w.user_id
-       WHERE w.user_id=?");
-    $q->execute([$uid]);$rows=[];
-    while ($r=$q->fetch(PDO::FETCH_ASSOC)) {
-        $status=$r['status'];
-        $available=in_array($status,['active','reserved'],true)&&$r['valid_from']&&$r['valid_until'];
-        $rows[]=[
-            'code'=>$r['code'],'title'=>$r['title'],'description'=>'Приветственный промокод за получение новой карты.',
-            'reward_type'=>'Промокод','reward_value'=>'',
-            'starts_at'=>$r['valid_from']?$r['valid_from'].' 00:00:00':null,
-            'expires_at'=>$r['valid_until']?$r['valid_until'].' 23:59:59':null,
-            'used_at'=>$r['used_at'],
-            'status'=>$status==='used'?'redeemed':($status==='disabled'?'disabled':($available?($status==='reserved'?'reserved':'active'):'lottery_unavailable'))
-        ];
-    }
-    return $rows;
-}
-
+           AND CHAR_LENGTH(p.code)=10 AND OCTET_LENGTH(p.code)=10 AND p.code REGEXP '^[A-Z0-9]{10}$'
            AND NOT EXISTS (SELECT 1 FROM loyalty_welcome_promos w WHERE w.code=BINARY p.code)
            ORDER BY p.code LIMIT 1 FOR UPDATE");
         $q->execute([$t['template_guid'],(int)$t['active_version']]);$code=$q->fetchColumn();
