@@ -55,10 +55,30 @@ document.addEventListener('DOMContentLoaded', () => {
     runBadgeSequence();
 });
 
+function openRegistrationFromLink() {
+    if (new URLSearchParams(location.search).get('auth') !== 'register' || state.user) return;
+    if (typeof showAuthTab !== 'function' || !document.getElementById('register-form')) return;
+    const age = document.getElementById('age-modal');
+    const show = () => {
+        if (state.user) return true;
+        if (age && age.classList.contains('active')) return false;
+        showAuthTab('register');
+        openModal('auth-modal');
+        return true;
+    };
+    if (!show() && age) {
+        const observer = new MutationObserver(() => {
+            if (show()) observer.disconnect();
+        });
+        observer.observe(age, {attributes: true, attributeFilter: ['class']});
+    }
+}
+
 async function initApp() {
     initFilterSplit();     // Разделяем фильтры на категории и атрибуты (сразу, до сети)
     initCategoryFilter();  // Применяем фильтр из URL (если он есть)
     await checkCurrentUser();
+    openRegistrationFromLink();
     await loadShops();     // Магазины грузим через API для карты
 }
 
