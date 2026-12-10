@@ -1,0 +1,17 @@
+name: Welcome PHP syntax check
+on:
+  push:
+    branches: [welcome-guid-20261210]
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP lint
+        run: |
+          php -l admin.php
+          php -l cabinet.php
+          php -l loyalty_welcome.php
+          if [ -f loyalty_welcome_admin.php ]; then php -l loyalty_welcome_admin.php; fi
