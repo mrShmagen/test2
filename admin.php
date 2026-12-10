@@ -716,6 +716,10 @@ try {
 } catch(Throwable $e){error_log('Profile admin unavailable: '.get_class($e));}
 // ==================== ЗАГРУЗКА ДАННЫХ ДЛЯ РЕНДЕРА ====================
 $active_tab = $_GET['tab'] ?? 'products';
+if ($active_tab==='loyalty') {
+    require_once __DIR__.'/loyalty_welcome_admin.php';
+    welcome_admin_handle();
+}
 if ($active_tab==='lottery') {
     require_once __DIR__.'/lottery.php';
     require __DIR__.'/lottery_admin.php';
@@ -1183,6 +1187,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 if($giftProductResult)while($gp=mysqli_fetch_assoc($giftProductResult)){$gp['image']='';foreach(['webp','jpg','jpeg','png'] as $ext){$img='images/image-'.(int)$gp['id'].'.'.$ext;if(file_exists(__DIR__.'/'.$img)){$gp['image']=$img;break;}}if($gp['image']==='')$gp['image']=get_no_photo_url(null);$giftProducts[]=$gp;}
             ?>
             <h3 style="margin-bottom:18px;">Программа лояльности</h3>
+            <?php welcome_admin_view(); ?>
             <div class="data-table-wrapper" style="padding:18px;margin-bottom:20px;">
                 <h4>Дисконтные карты</h4>
                 <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">

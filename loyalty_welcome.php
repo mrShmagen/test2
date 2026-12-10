@@ -1,8 +1,35 @@
 <?php
-// Included only from authenticated cabinet. The same 1C schema holds cards,
-// promo stock and the durable one-time allocation ledger.
+// The site settings live in the site database; the allocation ledger and
+// template stock live in the 1C database. Existing issued codes are immutable.
+function loyalty_welcome_guid_valid(string $guid): bool {
+    return (bool)preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/', $guid);
+}
+function loyalty_welcome_config(?string $legacyName=null,?int $legacyDays=null): array {
+    $raw=get_setting('welcome_promo_config_v2',null);
+    if ($raw===null) return [
+        'e'=>true,'g'=>'','d'=>$legacyDays??(int)get_setting('welcome_promo_valid_days',7),
+        't'=>'2 л пива по специальной цене',
+        'legacy_name'=>$legacyName??(string)get_setting('welcome_promo_template_name','2л по спец. цене при регистрации')
+    ];
+    $c=json_decode((string)$raw,true,512,JSON_THROW_ON_ERROR);
+    if (!is_array($c)||!isset($c['e'],$c['g'],$c['d'],$c['t'])||!is_bool($c['e'])||!is_string($c['g'])
+        ||($c['g']!==''&&!loyalty_welcome_guid_valid($c['g']))||($c['e']&&$c['g']==='')
+        ||!is_int($c['d'])||$c['d']<1||$c['d']>365||!is_string($c['t'])
+        ||!preg_match('/\A[^\p{C}]{1,150}\z/u',$c['t'])) throw new RuntimeException('Invalid welcome settings');
+    return $c;
+}
+// Shared predicate: the admin stock counter must match the allocator exactly.
+function loyalty_welcome_stock_predicate(): string {
+    return "p.status='active' AND p.site_managed=1 AND p.user_id IS NULL AND p.reservation_id IS NULL
+           AND p.valid_from IS NULL AND p.valid_until IS NULL AND p.promo_type IN ('gift','gift_group','discount','welcome_discount')
+           AND CHAR_LENGTH(p.code)=10 AND OCTET_LENGTH(p.code)=10 AND p.code REGEXP '^[A-Z0-9]{10}$'
+           AND NOT EXISTS (SELECT 1 FROM loyalty_welcome_promos w WHERE w.code=BINARY p.code)";
+}
 function loyalty_welcome_allocate(int $uid,string $templateName,int $days): string {
-    if ($uid<=0 || $templateName==='' || $days<1 || $days>365) return 'unavailable';
+    $config=loyalty_welcome_config($templateName,$days);
+    if (!$config['e']) return 'ineligible';
+    $days=$config['d'];
+    if ($uid<=0 || $days<1 || $days>365) return 'unavailable';
     $p=loyalty1c_db();
     $p->beginTransaction();
     try {
@@ -24,20 +51,19 @@ function loyalty_welcome_allocate(int $uid,string $templateName,int $days): stri
             // Do not issue another gift for a previously used reserve card.
             return 'card_conflict';
         }
-        // Never substitute another template or silently activate an unpublished version.
-        $q=$p->prepare('SELECT template_guid,active_version FROM promo_templates WHERE BINARY name=BINARY ? LIMIT 2 LOCK IN SHARE MODE');
-        $q->execute([$templateName]);$templates=$q->fetchAll(PDO::FETCH_ASSOC);
-        if (count($templates)!==1 || (int)$templates[0]['active_version']<1) {$p->commit();return 'unavailable';}
+        // Legacy name lookup is retained only until the first admin save.
+        // A missing or inactive configured GUID never falls back to another template.
+        if (isset($config['legacy_name'])) {
+            $q=$p->prepare('SELECT template_guid,active_version,is_active FROM promo_templates WHERE BINARY name=BINARY ? LIMIT 2 LOCK IN SHARE MODE');
+            $q->execute([$config['legacy_name']]);
+        } else {
+            $q=$p->prepare('SELECT template_guid,active_version,is_active FROM promo_templates WHERE template_guid=? LOCK IN SHARE MODE');
+            $q->execute([$config['g']]);
+        }
+        $templates=$q->fetchAll(PDO::FETCH_ASSOC);
+        if (count($templates)!==1 || (int)$templates[0]['active_version']<1 || (int)$templates[0]['is_active']!==1) {$p->commit();return 'unavailable';}
         $t=$templates[0];
-        $q=$p->prepare("SELECT is_active FROM promo_templates WHERE template_guid=? LOCK IN SHARE MODE");
-        $q->execute([$t['template_guid']]);
-        if ((int)$q->fetchColumn()!==1) {$p->commit();return 'unavailable';}
-        $q=$p->prepare("SELECT p.code FROM promo_codes p WHERE p.template_guid=? AND p.template_version=?
-           AND p.status='active' AND p.site_managed=1 AND p.user_id IS NULL AND p.reservation_id IS NULL
-           AND p.valid_from IS NULL AND p.valid_until IS NULL AND p.promo_type IN ('gift','gift_group','discount','welcome_discount')
-           AND CHAR_LENGTH(p.code)=10 AND OCTET_LENGTH(p.code)=10 AND p.code REGEXP '^[A-Z0-9]{10}$'
-           AND NOT EXISTS (SELECT 1 FROM loyalty_welcome_promos w WHERE w.code=BINARY p.code)
-           ORDER BY p.code LIMIT 1 FOR UPDATE");
+        $q=$p->prepare("SELECT p.code FROM promo_codes p WHERE p.template_guid=? AND p.template_version=? AND ".loyalty_welcome_stock_predicate()." ORDER BY p.code LIMIT 1 FOR UPDATE");
         $q->execute([$t['template_guid'],(int)$t['active_version']]);$code=$q->fetchColumn();
         if (!is_string($code)||!preg_match('/\A[A-Z0-9]{10}\z/',$code)) {$p->commit();return 'unavailable';}
         $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Simferopol'));
@@ -48,7 +74,7 @@ function loyalty_welcome_allocate(int $uid,string $templateName,int $days): stri
         $q->execute([$uid,$from,$until,$code,$t['template_guid'],(int)$t['active_version']]);
         if ($q->rowCount()!==1) throw new RuntimeException('welcome stock conflict');
         $q=$p->prepare('INSERT INTO loyalty_welcome_promos(user_id,card_id,code,title) VALUES (?,?,?,?)');
-        $q->execute([$uid,$id,$code,'2 л пива по специальной цене']);
+        $q->execute([$uid,$id,$code,$config['t']]);
         $p->commit();return 'issued';
     } catch(Throwable $e) {
         if ($p->inTransaction()) $p->rollBack();
