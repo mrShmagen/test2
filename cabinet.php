@@ -232,8 +232,17 @@ if (!$loyalty_unavailable && $real_card && (int)$real_card['is_active']===1) {
     try {
         // Retry deferred allocation and include reserve cards issued before this update.
         $welcome_status=loyalty_welcome_allocate($user_id,$welcome_template,$welcome_days);
+        if ($welcome_status==='card_conflict') error_log('Welcome promo card ledger conflict; uid='.(int)$user_id);
+    } catch(Throwable $e){
+        $welcome_status='error';
+        error_log('Welcome promo allocation failed; uid='.(int)$user_id.'; type='.get_class($e).'; code='.$e->getCode());
+    }
+    try {
         $loyalty_promos=array_merge(loyalty_welcome_promos($user_id),$loyalty_promos);
-    } catch(Throwable $e){error_log('Welcome promo unavailable: '.get_class($e));}
+    } catch(Throwable $e){
+        $welcome_status='error';
+        error_log('Welcome promo history failed; uid='.(int)$user_id.'; type='.get_class($e).'; code='.$e->getCode());
+    }
 }
 
 // Calendar month retention, with month-end clamping (31 January -> last
@@ -934,7 +943,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
                 <?php endif; ?>
                 <div class="loyalty-section-title">Мои промокоды</div>
-                <?php if ($welcome_status==='unavailable'): ?><p class="loyalty-empty">Приветственный промокод пока недоступен. Он появится после пополнения запаса.</p><?php endif; ?>
+                <?php if ($welcome_status==='unavailable'): ?><p class="loyalty-empty">Приветственный промокод пока недоступен. Он появится после пополнения запаса.</p>
+                <?php elseif (in_array($welcome_status,['error','card_conflict'],true)): ?><p class="loyalty-empty">Не удалось получить приветственный промокод. Обратитесь к администратору или попробуйте позднее.</p><?php endif; ?>
                 <?php if ($loyalty_active_promos): foreach($loyalty_active_promos as $promo): ?>
                 <div class="loyalty-promo-card" id="promo-<?= hash('sha256',(string)$promo['code']) ?>">
                     <div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($promo['display_status']) ?></small></div>
