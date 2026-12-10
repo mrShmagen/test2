@@ -26,7 +26,7 @@ function loyalty_welcome_allocate(int $uid,string $templateName,int $days): stri
         if ((int)$q->fetchColumn()!==1) {$p->commit();return 'unavailable';}
         $q=$p->prepare("SELECT code FROM promo_codes WHERE template_guid=? AND template_version=?
            AND status='active' AND site_managed=1 AND user_id IS NULL AND reservation_id IS NULL
-           AND valid_from IS NULL AND valid_until IS NULL AND promo_type IN ('gift','gift_group','discount')
+           AND valid_from IS NULL AND valid_until IS NULL AND promo_type IN ('gift','gift_group','discount','welcome_discount')
            AND CHAR_LENGTH(code)=10 AND OCTET_LENGTH(code)=10 AND code REGEXP '^[A-Z0-9]{10}$'
            ORDER BY code LIMIT 1 FOR UPDATE");
         $q->execute([$t['template_guid'],(int)$t['active_version']]);$code=$q->fetchColumn();
