@@ -1,1 +1,10 @@
-**/game_db.local.php
+# Local secrets and private files. Never commit actual credentials.
+**/pass.php
+**/config.php
+**/*.local.php
+**/.env*
+**/private/
+**/secrets/
+**/*.log
+**/*.sql.gz
+**/*.bak

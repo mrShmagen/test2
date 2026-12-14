@@ -15,19 +15,26 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: FTP Deploy
+      - name: PHP and JavaScript syntax before deployment
+        run: |
+          git ls-files '*.php' | while IFS= read -r f; do php -l "$f" || exit 1; done
+          git ls-files '*.js' | while IFS= read -r f; do node --check "$f" || exit 1; done
+
+      - name: FTPS Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
+          protocol: ftps
+          security: strict
           port: 21
           local-dir: ./
           server-dir: /
@@ -36,6 +43,14 @@ jobs:
             **/.git*
             **/.git*/**
             **/backups/**
+            **/tests/**
+            **/ops/**
+            **/private/**
+            **/.env*
+            **/*.local.php
+            **/*.log
+            **/*.bak
+            **/*.sql.gz
             **/pass.php
             **/game_db.local.php
             **/config.php

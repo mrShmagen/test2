@@ -1,0 +1,7 @@
+# Example for Apache 2.4. Merge with existing host rules, do NOT replace blindly.
+# Check every directive is allowed by the hosting plan; nginx may need its own rules.
+Options -Indexes
+<FilesMatch "^(?:pass\.php|config\.php|game_db\.local\.php|pv_security\.php|\.env(?:\..*)?|.*\.(?:sql|sql\.gz|bak|log|old))$">
+    Require all denied
+</FilesMatch>
+# Sensitive backups must be outside document roots regardless of these rules.
