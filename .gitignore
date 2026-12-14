@@ -1,5 +1,6 @@
 # Local secrets and private files. Never commit actual credentials.
 **/pass.php
+!/pass.php
 **/config.php
 **/*.local.php
 **/.env*

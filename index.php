@@ -458,7 +458,7 @@ function handle_api_requests() {
 
             $raw = file_get_contents('php://input');
             $input = json_decode($raw, true) ?? $_POST;
-            if (!pv_login_limit()) send_json_response(['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'],429);
+            if (!pv_registration_limit()) send_json_response(['success'=>false,'message'=>'Слишком много попыток регистрации. Повторите позже.'],429);
             $login=$input['login']??null;$password=$input['password']??null;$confirm=$input['confirm']??null;
             if(!pv_valid_login_input($login,$password)||!is_string($confirm)||strlen($confirm)>1024) send_json_response(['success'=>false,'message'=>'Некорректные данные.'],400);
             $login=trim($login);

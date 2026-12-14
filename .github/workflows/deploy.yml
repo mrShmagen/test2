@@ -27,14 +27,13 @@ jobs:
           git ls-files '*.php' | while IFS= read -r f; do php -l "$f" || exit 1; done
           git ls-files '*.js' | while IFS= read -r f; do node --check "$f" || exit 1; done
 
-      - name: FTPS Deploy
+      - name: FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          security: strict
+          protocol: ftp
           port: 21
           local-dir: ./
           server-dir: /
@@ -51,7 +50,7 @@ jobs:
             **/*.log
             **/*.bak
             **/*.sql.gz
-            **/pass.php
+            **/tycoon/pass.php
             **/game_db.local.php
             **/config.php
             **/.htaccess

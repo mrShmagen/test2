@@ -60,23 +60,42 @@ function pv_csrf_valid(): bool {
     $v=$_POST['pv_csrf']??$_SERVER['HTTP_X_PV_CSRF']??null;
     return is_string($v)&&hash_equals(pv_csrf(),$v);
 }
-// Shared IP limiter, including new sessions. Fixed buckets bound disk use.
-function pv_login_limit(): bool {
+// Shared limiter independent of PHP sessions. Bounded file buckets, private directory.
+function pv_rate_limit(string $scope,string $key,int $limit,int $window): bool {
     $dir=rtrim(sys_get_temp_dir(),DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'pv-auth-'.substr(hash('sha256',__DIR__),0,24);
-    if (!is_dir($dir)&&!@mkdir($dir,0700)&&!is_dir($dir)) {error_log('Pivland: login limiter unavailable');return false;}
+    if (!is_dir($dir)&&!@mkdir($dir,0700)&&!is_dir($dir)) {error_log('Pivland: limiter unavailable');return false;}
     if (is_link($dir)||(fileperms($dir)&0077)!==0) {error_log('Pivland: unsafe limiter permissions');return false;}
-    $bucket=substr(hash('sha256',(string)($_SERVER['REMOTE_ADDR']??'unknown')),0,4);
+    $bucket=$scope.'-'.substr(hash('sha256',$key),0,4);
     $fp=@fopen($dir.'/'.$bucket,'c+');
     if (!$fp) return false;
     try {
         if (!flock($fp,LOCK_EX)) return false;
         $now=time();$data=json_decode(stream_get_contents($fp),true);
-        if (!is_array($data)||!isset($data['start'],$data['count'])||$data['start']>$now||$data['start']<=$now-300) $data=['start'=>$now,'count'=>0];
-        if ((int)$data['count']>=20) return false;
+        if (!is_array($data)||!isset($data['start'],$data['count'])||$data['start']>$now||$data['start']<=$now-$window) $data=['start'=>$now,'count'=>0];
+        if ((int)$data['count']>=$limit) return false;
         $data['count']++;
         $json=json_encode($data);
         rewind($fp);return ftruncate($fp,0)&&fwrite($fp,$json)===strlen($json)&&fflush($fp);
     } finally {flock($fp,LOCK_UN);fclose($fp);}
+}
+function pv_login_limit(): bool {
+    return pv_rate_limit('login',(string)($_SERVER['REMOTE_ADDR']??'unknown'),20,300);
+}
+// The cookie is only a supplementary anti-abuse signal, not verified identity.
+function pv_registration_limit(): bool {
+    $ip=(string)($_SERVER['REMOTE_ADDR']??'unknown');
+    $name='PVREG'.substr(hash('sha256',__DIR__),0,12);
+    $device=$_COOKIE[$name]??'';
+    if (!is_string($device)||!preg_match('/\A[a-f0-9]{64}\z/',$device)) {
+        $device=bin2hex(random_bytes(32));
+        $p=session_get_cookie_params();
+        setcookie($name,$device,['expires'=>time()+86400*30,'path'=>$p['path'],'secure'=>pv_https(),'httponly'=>true,'samesite'=>'Lax']);
+        $_COOKIE[$name]=$device;
+    }
+    return pv_rate_limit('reg-global','all',100,900)
+        && pv_rate_limit('reg-ip-short',$ip,5,900)
+        && pv_rate_limit('reg-ip-day',$ip,20,86400)
+        && pv_rate_limit('reg-device',$device,3,86400);
 }
 function pv_valid_login_input($login,$password): bool {
     return is_string($login)&&is_string($password)&&trim($login)!==''&&strlen($login)<=200&&$password!==''&&strlen($password)<=1024;

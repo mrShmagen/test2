@@ -5,7 +5,7 @@ function empire_defaults(){static $v=null;if($v===null)$v=json_decode(file_get_c
 function empire_db(){
  static $db=null;if($db)return $db;
  require_once __DIR__.'/../pass.php';
- if(is_file(__DIR__.'/game_db.local.php'))require_once __DIR__.'/game_db.local.php';
+ if (defined('PV_PRIVATE_DIR')&&is_file(PV_PRIVATE_DIR.'/game_db.local.php')) require_once PV_PRIVATE_DIR.'/game_db.local.php';
  mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
  $db=mysqli_init();mysqli_options($db,MYSQLI_OPT_CONNECT_TIMEOUT,4);
  try{mysqli_real_connect($db,defined('GAME_DB_HOST')?GAME_DB_HOST:DB_HOST,defined('GAME_DB_USER')?GAME_DB_USER:DB_USER,defined('GAME_DB_PASS')?GAME_DB_PASS:DB_PASS,'u1677858_game_empire',3306);$db->set_charset('utf8mb4');return $db;}catch(Throwable $e){$db=null;throw $e;}
