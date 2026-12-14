@@ -1,3 +1,4 @@
+<?php if (is_file(__DIR__."/seasonal_newyear.php") && (include __DIR__."/seasonal_newyear.php") === true) return; ?>
 <ul class="bg-bubbles" aria-hidden="true"></ul>
 <script>
 (function initBubbles() {
