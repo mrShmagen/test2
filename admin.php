@@ -732,7 +732,6 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
     <link rel="stylesheet" href="style.css?v=<?= @filemtime('style.css') ?: time() ?>">
     <style>
-	.visits-table td { white-space: nowrap; }
 	.sortable-ghost { opacity: 0.4; background: rgba(245, 158, 11, 0.1); }
         .admin-layout { align-items: start; }
         /* Hide native page/sidebar scrollbars without disabling scrolling. */
@@ -834,9 +833,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 <li><a href="tycoon/economy.php" class="admin-nav-item"><i class="fa-solid fa-gamepad"></i> Империя пивоваров</a></li>
                 <li><a href="?tab=profile_requests" class="admin-nav-item <?= $active_tab==='profile_requests'?'active':'' ?>"><i class="fa-solid fa-bell"></i> Изменения профиля <?php if($profile_pending): ?><strong style="background:#dc2626;color:white;border-radius:20px;padding:2px 8px"><?= $profile_pending ?></strong><?php endif; ?></a></li>
                 <li><a href="?tab=users" class="admin-nav-item <?= $active_tab === 'users' ? 'active' : '' ?>"><i class="fa-solid fa-users"></i> Пользователи</a></li>
-				<li><a href="?tab=visits" class="admin-nav-item <?= $active_tab === 'visits' ? 'active' : '' ?>">
-					<i class="fa-solid fa-chart-line"></i> Посещения
-				</a></li>
+				
                 <li><a href="?tab=settings" class="admin-nav-item <?= $active_tab === 'settings' ? 'active' : '' ?>"><i class="fa-solid fa-gear"></i> Настройки профиля</a></li>
                 <li><a href="?tab=site_settings" class="admin-nav-item <?= $active_tab === 'site_settings' ? 'active' : '' ?>"><i class="fa-solid fa-sliders"></i> Настройки сайта</a></li>
                 <li style="margin-top: auto;"><a href="index.php" class="admin-nav-item" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Открыть витрину</a></li>
@@ -1370,48 +1367,6 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                     </form>
                 </div>
             <?php endif; ?>
-			<?php if ($active_tab === 'visits'):
-				$online = (int)mysqli_fetch_assoc(mysqli_query($db,
-					"SELECT COUNT(DISTINCT session_id) c FROM visits WHERE last_seen_at > NOW() - INTERVAL 5 MINUTE"))['c'];
-				$visits_list = [];
-				$r = mysqli_query($db, "SELECT * FROM visits ORDER BY id DESC LIMIT 100");
-				while ($row = mysqli_fetch_assoc($r)) $visits_list[] = $row;
-			?>
-				<div style="margin-bottom: 20px;">
-					<h3>Посещения сайта</h3>
-					<p style="color: var(--text-secondary); font-size: 0.9rem;">
-						Сейчас онлайн: <strong style="color: var(--success);"><?= $online ?></strong>
-						(активные за последние 5 минут) &nbsp;|&nbsp;
-						Всего визитов: <strong><?= count($visits_list) ?></strong>
-					</p>
-				</div>
-				<div class="data-table-wrapper">
-					<table class="data-table">
-						<thead><tr>
-							<th>ID</th><th>IP</th><th>Страница входа</th><th>18+</th>
-							<th>Длит.</th><th>Начало</th><th>Последняя активность</th><th>Закрыт</th>
-						</tr></thead>
-						<tbody>
-						<?php foreach ($visits_list as $v): ?>
-							<tr>
-								<td>#<?= (int)$v['id'] ?></td>
-								<td><code><?= htmlspecialchars($v['ip']) ?></code></td>
-								<td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-									<?= htmlspecialchars($v['landing_page'] ?: '—') ?>
-								</td>
-								<td><?= $v['age_confirmed']
-									? '<span class="neon-badge" style="color:#10b981;border-color:#10b981;">Да</span>'
-									: '<span class="neon-badge" style="color:#ef4444;border-color:#ef4444;">Нет</span>' ?></td>
-								<td><?= gmdate('H:i:s', (int)$v['duration_seconds']) ?></td>
-								<td style="font-size:0.85rem;"><?= htmlspecialchars($v['started_at']) ?></td>
-								<td style="font-size:0.85rem;"><?= htmlspecialchars($v['last_seen_at']) ?></td>
-								<td style="font-size:0.85rem;"><?= $v['closed_at'] ? htmlspecialchars($v['closed_at']) : '—' ?></td>
-							</tr>
-						<?php endforeach; ?>
-						</tbody>
-					</table>
-				</div>
-			<?php endif; ?>
         </main>
     </div>
 

@@ -17,7 +17,6 @@
  *   14. Визуальные эффекты (пузырьки, буквы, скролл)
  *   15. Бургер-меню
  *   16. Кнопка «наверх»
- *   17. Трекер поведения
  */
 
 /* =========================================================
@@ -51,7 +50,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initHeroSlideshow();
     initLetterAnimation();
     initScrollAnimations();
-    initTracker();
     runBadgeSequence();
 });
 
@@ -99,9 +97,7 @@ function confirmAge(allowed) {
     if (allowed) {
         localStorage.setItem('pivlyandiya_age_confirmed', 'true');
         if (ageModal) ageModal.classList.remove('active');
-        trackEventBeacon({ action: 'age_confirm' });
     } else {
-        trackEventBeacon({ action: 'age_decline' });
         
         // Вместо перехода на Гугл — меняем окно на сообщение об отказе
         if (ageModal) {
@@ -1294,104 +1290,7 @@ window.addEventListener('scroll', () => {
 });
 
 /* =========================================================
-   17. ТРЕКЕР ПОВЕДЕНИЯ
-   ========================================================= */
-const TRACKER = {
-    endpoint: 'track.php',
-    sessionId: null,
-    startTime: Date.now(),
-    heartbeatTimer: null
-};
-
-function getVisitSessionId() {
-    try {
-        const stored = JSON.parse(localStorage.getItem('pivlyandiya_visit') || '{}');
-        const now = Date.now();
-        if (stored.id && stored.expires > now) return stored.id;
-        const id = (crypto.randomUUID ? crypto.randomUUID()
-                  : 'v-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 10));
-        localStorage.setItem('pivlyandiya_visit', JSON.stringify({ id, expires: now + 30 * 60 * 1000 }));
-        return id;
-    } catch { return 'v-' + Date.now(); }
-}
-
-// Обычный fetch — для случая, когда нужен ответ (получить session_id)
-function trackEventAsync(payload) {
-    payload.session_id = TRACKER.sessionId;
-    payload.page = location.pathname + location.search;
-    return fetch(TRACKER.endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        keepalive: true
-    }).then(r => r.json()).catch(() => null);
-}
-
-// sendBeacon — для кликов/ухода/heartbeat (переживает закрытие вкладки)
-function trackEventBeacon(payload) {
-    if (!TRACKER.sessionId) return;
-    payload.session_id = TRACKER.sessionId;
-    payload.page = location.pathname + location.search;
-    const body = JSON.stringify(payload);
-    if (navigator.sendBeacon) {
-        navigator.sendBeacon(TRACKER.endpoint, new Blob([body], { type: 'application/json' }));
-    } else {
-        fetch(TRACKER.endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: body, keepalive: true
-        }).catch(() => {});
-    }
-}
-
-function initTracker() {
-    TRACKER.sessionId = getVisitSessionId();
-
-    // 1) Первое событие + фиксируем session_id на сервере
-    trackEventAsync({ action: 'page_view' });
-
-    // 2) Возвратный посетитель, который уже подтверждал 18+
-    if (localStorage.getItem('pivlyandiya_age_confirmed') === 'true') {
-        trackEventBeacon({ action: 'age_confirm' });
-    }
-
-    // 3) Heartbeat — обновляет last_seen_at и duration_seconds
-    TRACKER.heartbeatTimer = setInterval(() => {
-        if (document.visibilityState === 'visible') {
-            trackEventBeacon({ action: 'heartbeat' });
-        }
-    }, 30000);
-
-    // При уходе во вкладку/сворачивании — тоже heartbeat
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') {
-            trackEventBeacon({ action: 'heartbeat' });
-        }
-    });
-
-    // 4) Клики по интерактиву
-    document.addEventListener('click', (e) => {
-        const el = e.target.closest('button, a, .btn, .category-tab, [onclick]');
-        if (!el) return;
-        const text = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-        trackEventBeacon({
-            action: 'click',
-            tag: el.tagName.toLowerCase(),
-            text: text,
-            href: el.getAttribute('href') || ''
-        });
-    }, true);
-
-    // 5) Закрытие вкладки/уход
-    const sendUnload = () => {
-        const duration = Math.round((Date.now() - TRACKER.startTime) / 1000);
-        trackEventBeacon({ action: 'unload', duration });
-    };
-    window.addEventListener('pagehide', sendUnload);
-    window.addEventListener('beforeunload', sendUnload);
-}
-/* =========================================================
-   18. ПОДСКАЗКИ ДЛЯ ИКОНОК ПРЕИМУЩЕСТВ
+   17. ПОДСКАЗКИ ДЛЯ ИКОНОК ПРЕИМУЩЕСТВ
    ========================================================= */
 let activeTooltipElement = null;
 let activeHideTooltipHandler = null;
