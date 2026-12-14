@@ -92,10 +92,10 @@ function pv_registration_limit(): bool {
         setcookie($name,$device,['expires'=>time()+86400*30,'path'=>$p['path'],'secure'=>pv_https(),'httponly'=>true,'samesite'=>'Lax']);
         $_COOKIE[$name]=$device;
     }
-    return pv_rate_limit('reg-global','all',100,900)
+    return pv_rate_limit('reg-device',$device,3,86400)
         && pv_rate_limit('reg-ip-short',$ip,5,900)
         && pv_rate_limit('reg-ip-day',$ip,20,86400)
-        && pv_rate_limit('reg-device',$device,3,86400);
+        && pv_rate_limit('reg-global','all',100,900);
 }
 function pv_valid_login_input($login,$password): bool {
     return is_string($login)&&is_string($password)&&trim($login)!==''&&strlen($login)<=200&&$password!==''&&strlen($password)<=1024;

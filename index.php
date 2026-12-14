@@ -354,6 +354,7 @@ function toggle_favorite_product($product_id) {
 function handle_api_requests() {
     $action = $_GET['action'] ?? $_GET['api'] ?? '';
     if (!is_string($action)||$action==='') return;
+    if ($_SERVER['REQUEST_METHOD']==='POST' && (int)($_SERVER['CONTENT_LENGTH']??0)>16384) send_json_response(['success'=>false,'message'=>'Слишком большой запрос.'],413);
     if ($_SERVER['REQUEST_METHOD']==='POST' && !pv_same_origin($action==='native_auth')) send_json_response(['success'=>false,'message'=>'Запрос отклонён.'],403);
     if (in_array($action,['auth','register','native_auth','logout','order'],true) && $_SERVER['REQUEST_METHOD']!=='POST') send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
 
@@ -412,7 +413,7 @@ function handle_api_requests() {
                 send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
             }
             header('Cache-Control: private, no-store');
-            $input=json_decode(file_get_contents('php://input'),true);
+            $input=json_decode(file_get_contents('php://input',false,null,0,16385),true);
             if(!is_array($input)) $input=$_POST;
             $login=$input['login']??null;$password=$input['password']??null;
             if(!is_string($login)||!is_string($password)||strlen($login)>200||strlen($password)>1024||trim($login)===''||$password==='') {
@@ -444,7 +445,7 @@ function handle_api_requests() {
 
         case 'auth':
             if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                $raw = file_get_contents('php://input');
+                $raw = file_get_contents('php://input',false,null,0,16385);
                 $input = json_decode($raw, true) ?? $_POST;
                 $login    = $input['login'] ?? '';
                 $password = $input['password'] ?? '';
@@ -456,7 +457,7 @@ function handle_api_requests() {
         case 'register':
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
 
-            $raw = file_get_contents('php://input');
+            $raw = file_get_contents('php://input',false,null,0,16385);
             $input = json_decode($raw, true) ?? $_POST;
             if (!pv_registration_limit()) send_json_response(['success'=>false,'message'=>'Слишком много попыток регистрации. Повторите позже.'],429);
             $login=$input['login']??null;$password=$input['password']??null;$confirm=$input['confirm']??null;
@@ -526,7 +527,7 @@ function handle_api_requests() {
         /* ---------- Избранное ---------- */
         case 'favorites':
             if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                $raw = file_get_contents('php://input');
+                $raw = file_get_contents('php://input',false,null,0,16385);
                 $input = json_decode($raw, true) ?? $_POST;
                 $pid = (int)($input['product_id'] ?? 0);
                 if ($pid <= 0) {

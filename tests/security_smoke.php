@@ -42,3 +42,10 @@ check(empty($_SESSION),'logout clears session');
 $_SERVER['REMOTE_ADDR']='192.0.2.'.random_int(1,254);
 $limiterOk=true;for($i=0;$i<20;$i++) if(!pv_login_limit())$limiterOk=false;
 check($limiterOk&&!pv_login_limit(),'IP limiter survives multiple sessions and rejects 21st attempt');
+
+$deviceName='PVREG'.substr(hash('sha256',dirname(__DIR__)),0,12);
+$_COOKIE[$deviceName]=bin2hex(random_bytes(32));
+$_SERVER['REMOTE_ADDR']='198.51.100.'.random_int(1,254);
+$reg1=pv_registration_limit();$reg2=pv_registration_limit();$reg3=pv_registration_limit();
+$_SERVER['REMOTE_ADDR']='203.0.113.'.random_int(1,254);
+check($reg1&&$reg2&&$reg3&&!pv_registration_limit(),'registration limiter follows browser even if IP changes');
