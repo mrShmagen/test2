@@ -685,6 +685,7 @@ try {
 } catch(Throwable $e){error_log('Profile admin unavailable: '.get_class($e));}
 // ==================== ЗАГРУЗКА ДАННЫХ ДЛЯ РЕНДЕРА ====================
 $active_tab = $_GET['tab'] ?? 'products';
+if ($active_tab==='holidays') require __DIR__.'/seasonal_admin.php';
 if ($active_tab==='loyalty') {
     require_once __DIR__.'/loyalty_welcome_admin.php';
     welcome_admin_handle();
@@ -836,6 +837,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 				
                 <li><a href="?tab=settings" class="admin-nav-item <?= $active_tab === 'settings' ? 'active' : '' ?>"><i class="fa-solid fa-gear"></i> Настройки профиля</a></li>
                 <li><a href="?tab=site_settings" class="admin-nav-item <?= $active_tab === 'site_settings' ? 'active' : '' ?>"><i class="fa-solid fa-sliders"></i> Настройки сайта</a></li>
+                <li><a href="?tab=holidays" class="admin-nav-item <?= $active_tab === 'holidays' ? 'active' : '' ?>"><i class="fa-solid fa-calendar-days"></i> Праздничное оформление</a></li>
                 <li style="margin-top: auto;"><a href="index.php" class="admin-nav-item" target="_blank"><i class="fa-solid fa-arrow-up-right-from-square"></i> Открыть витрину</a></li>
                 <li><a href="?action=logout" class="admin-nav-item" style="color: #ef4444;"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a></li>
             </ul>
@@ -886,7 +888,8 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
-            <?php if ($active_tab === 'lottery') require __DIR__.'/lottery_admin_view.php'; ?>
+            <?php if ($active_tab === 'holidays') require __DIR__.'/seasonal_admin_view.php'; ?>
+             <?php if ($active_tab === 'lottery') require __DIR__.'/lottery_admin_view.php'; ?>
             <?php if ($active_tab === 'products'): ?>
                 <div class="admin-section-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h3>Список сортов пива (<?= count($products) ?>)</h3>

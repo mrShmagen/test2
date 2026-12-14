@@ -2,9 +2,12 @@
 // Seasonal public-site decoration. Server time, not the visitor's device clock.
 $pvNyPage = basename($_SERVER['SCRIPT_FILENAME'] ?? '');
 if (!in_array($pvNyPage, ['index.php', 'catalog.php', 'product.php', 'shops.php', 'cabinet.php'], true)) return false;
-$pvNyDate = (new DateTimeImmutable('now', new DateTimeZone('Europe/Simferopol')))->format('Ymd');
-if ($pvNyDate < '20261214' || $pvNyDate > '20270113') return false;
-$pvNyGreeting = $pvNyDate < '20270101' ? 'С наступающим Новым годом!' : 'С Новым 2027 годом!';
+require_once __DIR__.'/seasonal_calendar.php';
+$pvHolidayDb=function_exists('get_db_connection')?get_db_connection():($db??null);
+$pvHoliday=pv_holiday_current($pvHolidayDb);
+if(!$pvHoliday) return false;
+if($pvHoliday['theme']!=='newyear') return include __DIR__.'/seasonal_other.php';
+$pvNyGreeting=pv_holiday_greeting($pvHoliday,pv_holiday_today());
 ?>
 <style>
 body.pv-ny-season{background:radial-gradient(ellipse at 9% 0%,rgba(15,92,65,.24),transparent 40%),radial-gradient(ellipse at 91% 4%,rgba(137,26,38,.19),transparent 35%),#050807}
@@ -27,6 +30,8 @@ body.pv-ny-season{background:radial-gradient(ellipse at 9% 0%,rgba(15,92,65,.24)
 .pv-ny-season .pv-mobile-nav{border-top-color:rgba(242,200,119,.62)}
 @media(max-width:767px){.pv-ny-pine{top:54px;width:112px;opacity:.52}.pv-ny-flake:nth-child(n+19){display:none}.pv-ny-season .site-header::after{height:17px;bottom:-9px;background-size:140px 19px}.pv-ny-greeting{margin:0 auto 15px;padding:10px 13px;gap:9px;text-align:left}.pv-ny-greeting svg{width:31px;height:31px}.pv-ny-greeting small{font-size:.61rem}}
 @media(prefers-reduced-motion:reduce){.pv-ny-flake{animation:none;top:var(--y);will-change:auto}.pv-ny-flake:nth-child(n+13){display:none}}
+.pv-ny-season.pv-holiday-motion-0 .pv-ny-flake{animation:none;top:var(--y);will-change:auto}
+.pv-ny-season.pv-holiday-motion-0 .pv-ny-flake:nth-child(n+13),.pv-ny-season.pv-holiday-motion-1 .pv-ny-flake:nth-child(n+19){display:none}
 </style>
 <div class="pv-ny-scene" aria-hidden="true">
 <?php for ($pvNySide = 0; $pvNySide < 2; $pvNySide++): ?>
@@ -55,7 +60,7 @@ body.pv-ny-season{background:radial-gradient(ellipse at 9% 0%,rgba(15,92,65,.24)
 <template id="pv-ny-greeting-template"><div class="pv-ny-greeting"><svg viewBox="0 0 42 42" fill="none" aria-hidden="true"><path d="M21 2l4 7 8 1-6 6 1 8-7-4-7 4 1-8-6-6 8-1z" fill="#f4cc7b" opacity=".2"/><path d="M21 8l2.5 4.5 5 .8-3.5 3.8.8 5-4.8-2.4-4.8 2.4.8-5-3.5-3.8 5-.8z" fill="#ffda87"/><path d="M21 21l-10 11h20L21 21Z" fill="#3b9265"/><path d="M21 15l-8 11h16L21 15Z" fill="#4ba271"/><path d="M21 27L8 37h26L21 27Z" fill="#317a53"/><path d="M19 36h4v5h-4z" fill="#d0a158"/><circle cx="17" cy="27" r="1.7" fill="#ef7776"/><circle cx="25" cy="32" r="1.6" fill="#ffdb83"/></svg><span><small>Пивляндия · Праздничные дни</small><?= htmlspecialchars($pvNyGreeting,ENT_QUOTES,'UTF-8') ?></span></div></template>
 <script>
 (function(){
-    document.body.classList.add('pv-ny-season');
+    document.body.classList.add('pv-ny-season','pv-holiday-motion-<?= (int)$pvHoliday['motion'] ?>');
     function addGreeting(){
         var hero=document.querySelector('.hero-content');
         var tpl=document.getElementById('pv-ny-greeting-template');

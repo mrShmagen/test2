@@ -682,6 +682,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         wrap.innerHTML = '<button type="button" class="btn btn-outline btn-sm user-menu-toggle"><i class="fa-solid fa-user"></i> <span class="user-menu-name">' + pmEsc(user.login || user.name || 'Профиль') + '</span> <i class="fa-solid fa-chevron-down" style="font-size:.7rem;opacity:.7;"></i></button>'
             + '<div class="user-menu-dropdown">'
             + (user.cabinet_allowed ? <?= (function(){require_once __DIR__.'/cabinet_menu.php';return json_encode(pv_cabinet_menu_links(get_db_connection(), 'user-menu-item'),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);})() ?> : '')
+            + (user.role === 'admin' ? '<a href="admin.php" class="user-menu-item"><i class="fa-solid fa-user-shield"></i> Админка</a>' : '')
             + '<a href="javascript:void(0)" class="user-menu-item" onclick="pmLogout();return false;"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>'
             + '</div>';
         btn.parentNode.replaceChild(wrap, btn);

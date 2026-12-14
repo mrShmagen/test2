@@ -825,6 +825,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                         </button>
                         <div class="user-menu-dropdown">
                             <?= pv_cabinet_menu_links($db, 'user-menu-item',$active_tab) ?>
+                            <?php if (($user['role']??'')==='admin'): ?><a href="admin.php" class="user-menu-item"><i class="fa-solid fa-user-shield"></i> <span>Админка</span></a><?php endif; ?>
                             <div class="user-menu-divider"></div>
                             <a href="cabinet.php?action=logout" class="user-menu-item cabinet-logout"><i class="fa-solid fa-arrow-right-from-bracket"></i> Выйти</a>
                         </div>
@@ -846,6 +847,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
 
             <nav class="cabinet-nav" aria-label="Разделы личного кабинета">
                 <?= pv_cabinet_menu_links($db, 'cabinet-nav-item',$active_tab) ?>
+                            <?php if (($user['role']??'')==='admin'): ?><a href="admin.php" class="cabinet-nav-item"><i class="fa-solid fa-user-shield"></i> <span>Админка</span></a><?php endif; ?>
             </nav>
 
             <div class="cabinet-sidebar-footer">

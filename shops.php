@@ -24,7 +24,7 @@ function shop_e($value):string{return htmlspecialchars((string)$value,ENT_QUOTES
 <?php include __DIR__.'/background_bubbles.php'; ?>
 <header class="site-header"><div class="container"><div class="header-inner">
 <a href="index.php" class="neon-logo"><span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span><div><span class="brand-name">ПИВЛЯНДИЯ</span><div style="font-size:.7rem;color:var(--gold-light)">СИМФЕРОПОЛЬ • 7 ТОЧЕК</div></div></a>
-<div class="header-actions"><a class="header-phone" href="tel:+79180642817" aria-label="Позвонить"><i class="fa-solid fa-phone-volume"></i></a></div>
+<div class="header-actions"><?php if (($_SESSION['user']['role']??'')==='admin'): ?><a href="admin.php" class="btn btn-outline btn-sm"><i class="fa-solid fa-user-shield"></i> Админка</a><?php endif; ?><a class="header-phone" href="tel:+79180642817" aria-label="Позвонить"><i class="fa-solid fa-phone-volume"></i></a></div>
 </div></div></header>
 <main class="container pv-shops-main">
 <div class="pv-shops-heading"><h1>Магазины <small><?= count($shops) ?></small></h1><button id="pv-map-toggle" type="button" class="btn btn-secondary btn-sm" aria-controls="pv-shop-map" aria-expanded="false"><i class="fa-solid fa-map"></i> <span>На карте</span></button></div>
