@@ -3094,3 +3094,119 @@ html.pv-stock-scroll-locked body {
 .pv-phone-dialog::backdrop { background: #000b; }
 .pv-phone-dialog-body { padding: 24px; text-align: center; }
 #pv-phone-shop { margin-bottom: 18px; color: var(--text-secondary); }
+
+/* PV_NEWYEAR_DETAIL_2026: only enabled by seasonal_newyear.php, through 13 January. */
+body.pv-ny-season {
+    --pv-ny-snow-top: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20480%2038%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff%22%2F%3E%3Cstop%20offset%3D%22.58%22%20stop-color%3D%22%23eef8ff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23b3d2e7%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M0%200H480V18Q465%2020%20452%2013T416%2014Q402%2023%20385%2019Q365%2014%20352%2021T318%2023Q304%2015%20287%2017T251%2013Q235%2020%20216%2015T183%2017Q170%2028%20151%2025T114%2018Q102%2012%2085%2019T54%2016Q39%209%2023%2018T0%2026Z%22%20fill%3D%22%236d9dbb%22%20opacity%3D%22.54%22%20transform%3D%22translate(0%203)%22%2F%3E%3Cpath%20d%3D%22M0%200H480V15Q465%2017%20452%2010T416%2011Q402%2020%20385%2016Q365%2011%20352%2018T318%2020Q304%2012%20287%2014T251%2010Q235%2017%20216%2012T183%2014Q170%2025%20151%2022T114%2015Q102%209%2085%2016T54%2013Q39%206%2023%2015T0%2023Z%22%20fill%3D%22url(%23s)%22%2F%3E%3Cpath%20d%3D%22M22%2014q4%2012%202%2017q-2%205-4-1l-2-14M151%2021l3%2013q1%204%203-1l3-12M386%2015l3%2011q2%204%203-1l2-11%22%20fill%3D%22%23e1f1fc%22%2F%3E%3Cpath%20d%3D%22M12%205Q39%200%2064%206M138%207Q162%2014%20184%207M278%205Q309%200%20336%207M420%205Q445%201%20466%207%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.95%22%2F%3E%3C%2Fsvg%3E");
+    --pv-ny-snow-bottom: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20480%2045%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff%22%2F%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23e4f2fb%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23a9cce0%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M0%2017Q23%203%2049%2019T96%2024Q114%2031%20139%2021T185%2022Q205%2010%20227%2024T269%2022Q295%2030%20315%2019T361%2016Q388%203%20413%2017T448%2019Q467%207%20480%2012V45H0Z%22%20fill%3D%22%2383a9bf%22%20opacity%3D%22.45%22%2F%3E%3Cpath%20d%3D%22M0%2022Q23%208%2049%2024T96%2029Q114%2036%20139%2026T185%2027Q205%2015%20227%2029T269%2027Q295%2035%20315%2024T361%2021Q388%208%20413%2022T448%2024Q467%2012%20480%2017V45H0Z%22%20fill%3D%22url(%23s)%22%2F%3E%3Cpath%20d%3D%22M0%2034Q45%2021%2086%2037T173%2034Q213%2029%20260%2040T350%2032Q395%2023%20434%2036T480%2030V45H0Z%22%20fill%3D%22%23fff%22%20opacity%3D%22.53%22%2F%3E%3Cpath%20d%3D%22M12%2021q16-10%2033%200M192%2025q17-9%2030-1M372%2017q20-10%2038%203%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E");
+    --pv-ny-card-cap: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%2012%22%3E%3Cpath%20d%3D%22M0%200H180V4Q167%209%20156%204T132%205Q120%209%20110%204T86%205Q72%2010%2060%204T36%205Q24%2010%2012%204T0%206Z%22%20fill%3D%22%23d4e8f4%22%20opacity%3D%22.88%22%2F%3E%3Cpath%20d%3D%22M0%200H180V2Q165%206%20156%202T132%203Q121%206%20110%202T86%203Q72%207%2060%202T36%203Q24%206%2012%202T0%204Z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E");
+    --pv-ny-garland: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20240%2052%22%3E%3Cpath%20d%3D%22M0%207Q60%2035%20120%207T240%207%22%20stroke%3D%22%2337654a%22%20stroke-width%3D%223%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M0%207.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M10%208.1l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M20%2011.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M30%2015.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M40%2019.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M50%2021.9l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M60%2023.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M70%2021.9l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M80%2019.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M90%2015.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M100%2011.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M110%208.1l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M120%207.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M130%208.1l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M140%2011.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M150%2015.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M160%2019.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M170%2021.9l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M180%2023.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M190%2021.9l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M200%2019.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M210%2015.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M220%2011.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M230%208.1l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%23397654%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M240%207.0l-11%20-9m11%209%205%2010m-5-10%2012%20-5%22%20fill%3D%22none%22%20stroke%3D%22%2324533a%22%20stroke-width%3D%222.6%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M20%2011.0v6%22%20stroke%3D%22%23bfac72%22%2F%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2222.0%22%20r%3D%228%22%20fill%3D%22%23efc477%22%20opacity%3D%22.16%22%2F%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2222.0%22%20r%3D%224%22%20fill%3D%22%23efc477%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2220.5%22%20r%3D%221.25%22%20fill%3D%22%23fff%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M60%2023.0v6%22%20stroke%3D%22%23bfac72%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2234.0%22%20r%3D%228%22%20fill%3D%22%23ce4e54%22%20opacity%3D%22.16%22%2F%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2234.0%22%20r%3D%224%22%20fill%3D%22%23ce4e54%22%2F%3E%3Ccircle%20cx%3D%2259%22%20cy%3D%2232.5%22%20r%3D%221.25%22%20fill%3D%22%23fff%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M100%2011.0v6%22%20stroke%3D%22%23bfac72%22%2F%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2222.0%22%20r%3D%228%22%20fill%3D%22%23ffe0a0%22%20opacity%3D%22.16%22%2F%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2222.0%22%20r%3D%224%22%20fill%3D%22%23ffe0a0%22%2F%3E%3Ccircle%20cx%3D%2299%22%20cy%3D%2220.5%22%20r%3D%221.25%22%20fill%3D%22%23fff%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M140%2011.0v6%22%20stroke%3D%22%23bfac72%22%2F%3E%3Ccircle%20cx%3D%22140%22%20cy%3D%2222.0%22%20r%3D%228%22%20fill%3D%22%2363b4a1%22%20opacity%3D%22.16%22%2F%3E%3Ccircle%20cx%3D%22140%22%20cy%3D%2222.0%22%20r%3D%224%22%20fill%3D%22%2363b4a1%22%2F%3E%3Ccircle%20cx%3D%22139%22%20cy%3D%2220.5%22%20r%3D%221.25%22%20fill%3D%22%23fff%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M180%2023.0v6%22%20stroke%3D%22%23bfac72%22%2F%3E%3Ccircle%20cx%3D%22180%22%20cy%3D%2234.0%22%20r%3D%228%22%20fill%3D%22%23d9665c%22%20opacity%3D%22.16%22%2F%3E%3Ccircle%20cx%3D%22180%22%20cy%3D%2234.0%22%20r%3D%224%22%20fill%3D%22%23d9665c%22%2F%3E%3Ccircle%20cx%3D%22179%22%20cy%3D%2232.5%22%20r%3D%221.25%22%20fill%3D%22%23fff%22%20opacity%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M220%2011.0v6%22%20stroke%3D%22%23bfac72%22%2F%3E%3Ccircle%20cx%3D%22220%22%20cy%3D%2222.0%22%20r%3D%228%22%20fill%3D%22%23ffd98c%22%20opacity%3D%22.16%22%2F%3E%3Ccircle%20cx%3D%22220%22%20cy%3D%2222.0%22%20r%3D%224%22%20fill%3D%22%23ffd98c%22%2F%3E%3Ccircle%20cx%3D%22219%22%20cy%3D%2220.5%22%20r%3D%221.25%22%20fill%3D%22%23fff%22%20opacity%3D%22.8%22%2F%3E%3C%2Fsvg%3E");
+    --pv-ny-forest: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20500%20156%22%3E%3Cg%20fill%3D%22%23234a38%22%20opacity%3D%22.64%22%3E%3Cpath%20d%3D%22M62%2015L25%2083h21L12%20122h100L78%2083h21Z%22%2F%3E%3Cpath%20d%3D%22M174%205l-43%2077h24l-42%2061h122l-42-61h24Z%22%2F%3E%3Cpath%20d%3D%22M309%2024l-38%2062h21l-35%2045h104l-35-45h21Z%22%2F%3E%3Cpath%20d%3D%22M436%200l-46%2078h28l-46%2067h128l-46-67h28Z%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%23c7e0e9%22%20opacity%3D%22.55%22%20fill%3D%22none%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M62%2020l-23%2045%2014-4M174%2011l-31%2056%2018-6M309%2029l-24%2044%2014-5M436%208l-33%2057%2019-4%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23f3d48f%22%20opacity%3D%22.7%22%3E%3Ccircle%20cx%3D%2223%22%20cy%3D%2224%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%22116%22%20cy%3D%2218%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%22248%22%20cy%3D%2242%22%20r%3D%222%22%2F%3E%3Ccircle%20cx%3D%22379%22%20cy%3D%2217%22%20r%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M264%207l2%205%205%202-5%202-2%205-2-5-5-2%205-2ZM475%2042l2%204%204%202-4%202-2%204-2-4-4-2%204-2Z%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M0%20147Q65%20128%20132%20144T264%20144Q343%20130%20405%20146T500%20140V156H0Z%22%20fill%3D%22%239abcc4%22%20opacity%3D%22.38%22%2F%3E%3C%2Fsvg%3E");
+}
+/* Frosted photo frame. Keep the existing slideshow dimensions and mobile hiding. */
+.pv-ny-season .hero-card-glow > .hero-slideshow {
+    isolation: isolate;
+    box-shadow: inset 0 0 0 2px rgba(225,244,255,.62);
+}
+.pv-ny-season .hero-slideshow::before,
+.pv-ny-season .hero-slideshow::after {
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:2;
+}
+.pv-ny-season .hero-slideshow::before {
+    background:var(--pv-ny-snow-top) top center/100% 38px no-repeat,
+               var(--pv-ny-snow-bottom) bottom center/100% 45px no-repeat;
+    border-radius:inherit;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.24));
+}
+.pv-ny-season .hero-slideshow::after {
+    background:linear-gradient(90deg,rgba(239,249,255,.9) 0,rgba(177,218,237,.45) 2px,rgba(186,222,239,.16) 5px,transparent 11px),
+               linear-gradient(270deg,rgba(239,249,255,.9) 0,rgba(177,218,237,.45) 2px,rgba(186,222,239,.16) 5px,transparent 11px);
+    box-shadow:inset 0 0 0 1px rgba(221,241,255,.4);
+}
+.pv-ny-season .hero-card-floating { z-index:3; }
+/* Product photography and all real badges remain untouched, apart from a narrow snowy edge. */
+.pv-ny-season :is(.product-card,.combo-card,.related-card) {
+    border-color:rgba(127,174,146,.37);
+    background:linear-gradient(155deg,#15271f 0%,#101915 46%,#171719 100%);
+}
+.pv-ny-season :is(.product-card,.combo-card,.related-card)::before {
+    content:"";position:absolute;top:0;left:0;right:0;height:9px;z-index:4;
+    pointer-events:none;background:var(--pv-ny-card-cap) repeat-x top left/180px 9px;
+}
+.pv-ny-season :is(.product-card,.combo-card,.related-card)::after {
+    content:"";position:absolute;bottom:0;left:12px;right:12px;height:2px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,#427d62 16%,#c7ab6c 48%,#b77469 78%,transparent);
+    opacity:.8;
+}
+.pv-ny-season .product-card .product-content {
+    background:linear-gradient(135deg,rgba(29,72,52,.24),transparent 58%,rgba(128,49,46,.13));
+}
+.pv-ny-season .product-card .product-image-title {
+    background:linear-gradient(180deg,rgba(13,28,21,.96),rgba(12,21,17,.75) 45%,transparent);
+}
+.pv-ny-season .product-card .product-image-title span::before {
+    background:linear-gradient(#fff0b0,#dcae57,#5d9c7e);
+    box-shadow:0 0 8px rgba(246,208,120,.5);
+}
+.pv-ny-season :is(.product-card,.combo-card,.related-card):hover {
+    border-color:rgba(244,204,120,.72);
+    box-shadow:0 10px 24px rgba(0,0,0,.48),0 0 15px rgba(245,193,101,.15);
+}
+.pv-ny-season .section-header .section-tag {
+    text-shadow:0 0 12px rgba(244,204,120,.4);
+}
+.pv-ny-season .section-header .section-tag::before,
+.pv-ny-season .section-header .section-tag::after {
+    content:"\2744"; display:inline-block; margin:0 .55em; color:#d5e8f2; font-size:.8em;
+    text-shadow:0 0 8px rgba(174,217,243,.5);
+}
+/* Footer: a separate festive finish, no changes to links or the mandatory warning. */
+.pv-ny-season .site-footer {
+    position:relative;
+    isolation:isolate;
+    border-top:1px solid rgba(231,195,124,.58);
+    background:radial-gradient(ellipse at 9% 12%,rgba(36,95,66,.37),transparent 55%),
+               radial-gradient(ellipse at 92% 20%,rgba(111,38,38,.22),transparent 57%),
+               linear-gradient(180deg,#0d1d16,#0a1210 70%,#102019);
+    padding-top:65px;
+    padding-bottom:39px;
+}
+.pv-ny-season .site-footer::before {
+    content:"";position:absolute;left:0;right:0;top:-8px;height:48px;pointer-events:none;z-index:0;
+    background:var(--pv-ny-garland) repeat-x top center/240px 48px;
+    filter:drop-shadow(0 2px 5px rgba(0,0,0,.35));
+}
+.pv-ny-season .site-footer::after {
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:var(--pv-ny-snow-bottom) repeat-x bottom center/480px 25px,
+               var(--pv-ny-forest) no-repeat bottom 17px right/ min(500px,48%) auto,
+               var(--pv-ny-forest) no-repeat bottom 17px left/ min(500px,48%) auto;
+    opacity:.55;
+}
+.pv-ny-season .site-footer > .container {position:relative;z-index:1;}
+.pv-ny-season .site-footer .footer-col h4 {color:#f4d18c;}
+.pv-ny-season .site-footer .footer-col h4::after {
+    content:""; display:block; width:34px; height:2px; margin-top:7px;
+    background:linear-gradient(90deg,#ebc476,#468368);border-radius:3px;
+}
+.pv-ny-season .site-footer .footer-bottom {
+    color:#b9c9c1; border-top-color:rgba(208,187,120,.27);
+    background:linear-gradient(90deg,transparent,rgba(8,19,15,.74) 18%,rgba(8,19,15,.74) 82%,transparent);
+}
+.pv-ny-season .site-footer .footer-bottom::before {
+    content:"\2744  Счастья, тепла и радости в новом году!  \2744";
+    display:block;color:#f6d794;font-size:clamp(.93rem,2vw,1.18rem);font-weight:750;
+    margin:0 0 12px;line-height:1.55;letter-spacing:.015em;
+}
+@media (max-width:1024px) {
+    .pv-ny-season .hero-card-floating {z-index:auto;}
+}
+@media (max-width:767px) {
+    .pv-ny-season :is(.product-card,.combo-card,.related-card)::before {
+        height:6px;background-size:140px 6px;
+    }
+    .pv-ny-season .site-footer {padding-top:49px;padding-bottom:30px;}
+    .pv-ny-season .site-footer::before {height:35px;background-size:180px 35px;top:-6px;}
+    .pv-ny-season .site-footer::after {background-size:320px 18px,68% auto,68% auto;opacity:.42;}
+    .pv-ny-season .site-footer .footer-bottom::before {font-size:.92rem;margin-bottom:9px;}
+}
