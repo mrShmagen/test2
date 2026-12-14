@@ -1,0 +1,31 @@
+name: Security staging checks
+on:
+  push:
+    branches:
+      - security-review-20261214
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: local_ci_only
+          MYSQL_DATABASE: pivland_ci
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP and JavaScript syntax
+        run: |
+          php -v
+          php -m
+          git ls-files '*.php' | while IFS= read -r f; do php -l "$f" || exit 1; done
+          git ls-files '*.js' | while IFS= read -r f; do node --check "$f" || exit 1; done
+      - name: Auth, session and CSRF regression tests
+        env:
+          PV_CI_DB_PASS: local_ci_only
+        run: php tests/security_smoke.php
