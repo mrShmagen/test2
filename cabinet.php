@@ -1,5 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) { session_start(); }
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
@@ -14,7 +15,7 @@ function get_db_connection() {
         mysqli_options($conn, MYSQLI_OPT_READ_TIMEOUT, 10);
         if (!@mysqli_real_connect($conn, DB_HOST, DB_USER, DB_PASS, DB_NAME, 3306)) {
             http_response_code(500);
-            die('Ошибка подключения к БД: ' . mysqli_connect_error());
+            error_log('Pivland: database connection failed'); die('Сервис временно недоступен.');
         }
         mysqli_set_charset($conn, 'utf8mb4');
         $tbl = mysqli_query($conn, "SHOW TABLES LIKE 'users'");
@@ -42,12 +43,14 @@ function get_setting($key, $default = null) {
     return $row ? $row['setting_value'] : $default;
 }
 
-function logout_user() { unset($_SESSION['user']); session_destroy(); }
+function logout_user() { pv_logout(); }
 function is_logged_in() { return isset($_SESSION['user']); }
 
 if (isset($_GET['action']) && $_GET['action'] === 'logout') { logout_user(); header('Location: index.php'); exit; }
 header('Cache-Control: private, no-store');
 $native_v3=($_GET['api']??'')==='native_v3';
+if ($_SERVER['REQUEST_METHOD']==='POST' && !$native_v3 && !pv_same_origin()) {http_response_code(403);exit('Запрос отклонён.');}
+if ($_SERVER['REQUEST_METHOD']==='POST' && !$native_v3 && (isset($_POST['choose_favorite_drink'])||isset($_POST['update_credentials'])) && !pv_csrf_valid()) {http_response_code(403);exit('Обновите страницу.');}
 function pv_native_reply(int $status,array $payload): void {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
@@ -880,7 +883,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <?php endif; ?>
                     <?php if($profile_available && (!$profile_request || !in_array($profile_request['status'],['pending','approved'],true))): ?>
                     <details class="loyalty-progress-card profile-edit"><summary class="btn btn-primary" style="cursor:pointer">Изменить данные</summary>
-                        <form method="POST" action="cabinet.php?tab=profile" style="margin-top:16px">
+                        <form method="POST" action="cabinet.php?tab=profile" style="margin-top:16px"><?= pv_csrf_input() ?>
                             <input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>">
                             <?php foreach(profile_fields() as $field=>$label): ?>
                             <div class="form-group"><label class="form-label" for="edit-<?= profile_e($field) ?>"><?= profile_e($label) ?></label>
@@ -914,7 +917,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                             <div style="padding:14px;border:1px solid #489e5d;border-radius:12px;background:linear-gradient(135deg,#164c2b,#23763d);color:#fff;"><strong style="display:block;font-size:1.05rem">Получить новую карту</strong><span>С кэшбэком от 1% <i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i></span><div style="font-size:.85rem;margin-top:7px">Попросите кассира выдать код новой карты.</div></div>
                             <div style="padding:14px;border:1px solid var(--gold-primary);border-radius:12px;"><strong style="display:block">Привязать существующую карту</strong><div style="font-size:.85rem;margin-top:7px">Предъявите карту кассиру и получите код привязки.</div></div>
                         </div>
-                        <form method="POST" action="cabinet.php?tab=loyalty">
+                        <form method="POST" action="cabinet.php?tab=loyalty"><?= pv_csrf_input() ?>
                             <input type="hidden" name="loyalty_csrf" value="<?= htmlspecialchars($_SESSION['loyalty_csrf'],ENT_QUOTES) ?>">
                             <div class="form-group"><label class="form-label" for="link_code">Код от кассира</label><input class="form-control" id="link_code" name="link_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
                             <button class="btn btn-primary" type="submit" name="link_1c_card">Подтвердить код</button>
@@ -993,7 +996,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <?php if ($favorite_drink_products): ?>
                         <?php $canChangeFavorite = !$favorite_drink || empty($favorite_drink['change_available_at']) || strtotime($favorite_drink['change_available_at']) <= time(); ?>
                         <?php if ($canChangeFavorite): ?>
-                            <form method="POST" action="cabinet.php?tab=drink" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px;">
+                            <form method="POST" action="cabinet.php?tab=drink" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px;"><?= pv_csrf_input() ?>
                                 <div class="form-group" style="flex:1;min-width:220px;margin:0;">
                                     <label class="form-label"><?= $favorite_drink && !empty($favorite_drink['product_id']) ? 'Выбрать новый сорт' : 'Выберите любимый напиток' ?></label>
                                     <?php $selectedFavorite=null; foreach($favorite_drink_products as $fp)if($favorite_drink&&(int)$favorite_drink['product_id']===(int)$fp['id']){$selectedFavorite=$fp;break;} ?>
@@ -1058,7 +1061,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <p>Для изменения учётных данных подтвердите текущий пароль</p>
                 </div>
 
-                <form method="POST">
+                <form method="POST"><?= pv_csrf_input() ?>
                     <div class="form-group">
                         <label class="form-label" for="current_password">Текущий пароль <span style="color:#ef4444;">*</span></label>
                         <input type="password" name="current_password" id="current_password" class="form-control" required autocomplete="current-password" placeholder="Введите текущий пароль" />
@@ -1384,7 +1387,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
     <script src="script.js?v=<?= @filemtime('script.js') ?: time() ?>"></script>
     <script>
         window.pricesEnabled = <?= $prices_enabled ? 'true' : 'false' ?>;
-        window.stockSummary = <?= json_encode($favorites_stock_summary, JSON_UNESCAPED_UNICODE) ?>;
+        window.stockSummary = <?= json_encode($favorites_stock_summary, JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
     </script>
     <script src="stock-widget.js?v=<?= @filemtime('stock-widget.js') ?: time() ?>"></script>
 <style>

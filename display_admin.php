@@ -1,5 +1,6 @@
 <?php
-if (session_status()===PHP_SESSION_NONE) session_start();
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 if (($_SESSION['user']['role']??null)!=='admin') {header('Location: admin.php');exit;}
 require_once __DIR__.'/display_common.php';
 header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');

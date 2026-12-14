@@ -87,7 +87,7 @@ function welcome_admin_view(): void {
         <?php if($configError): ?><div class="alert alert-danger">Не удалось прочитать настройки. Сохраните корректные значения заново.</div><?php endif; ?>
         <?php if(!$available): ?><div class="alert alert-warning">База 1С недоступна. Список шаблонов и запас не загружены. Автоматическую выдачу можно отключить.</div><?php endif; ?>
         <?php if($legacy): ?><div class="alert alert-warning">Пока используется прежний поиск по названию. Сохраните настройки, чтобы закрепить шаблон по GUID.<?php if(!$selected): ?> Прежний шаблон не найден однозначно: выберите нужный.<?php endif; ?></div><?php endif; ?>
-        <form method="POST" action="?tab=loyalty#welcome-promo" style="display:grid;gap:12px;max-width:760px;">
+        <form method="POST" action="?tab=loyalty#welcome-promo" style="display:grid;gap:12px;max-width:760px;"><?= pv_csrf_input() ?>
             <input type="hidden" name="welcome_csrf" value="<?= welcome_admin_e($_SESSION['welcome_csrf']??'') ?>">
             <label style="display:flex;align-items:center;gap:10px;font-weight:600;"><input type="checkbox" name="welcome_enabled" value="1" <?= $config['e']?'checked':'' ?>> Автоматическая выдача включена</label>
             <div class="form-group"><label class="form-label" for="welcome-guid">Шаблон промокодов из 1С</label>

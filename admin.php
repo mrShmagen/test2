@@ -6,9 +6,8 @@
  */
 
 // ==================== CONFIG ====================
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 
 include 'pass.php';
 
@@ -30,7 +29,7 @@ function get_db_connection() {
         mysqli_options($conn, MYSQLI_OPT_READ_TIMEOUT, 10);
         if (!@mysqli_real_connect($conn, DB_HOST, DB_USER, DB_PASS, DB_NAME, 3306)) {
             http_response_code(500);
-            die('Ошибка подключения к БД: ' . mysqli_connect_error());
+            error_log('Pivland: database connection failed'); die('Сервис временно недоступен.');
         }
         mysqli_set_charset($conn, 'utf8mb4');
 
@@ -125,54 +124,14 @@ function get_current_user_data() {
     return $_SESSION['user'] ?? null;
 }
 
-function authenticate_user($login, $password) {
-    $login = trim($login);
-    $password = trim($password);
-
-    if (empty($login)) {
-        return ['success' => false, 'message' => 'Введите логин'];
-    }
-
-    $db = get_db_connection();
-    $stmt = mysqli_prepare($db, "SELECT id, login, password_hash, role FROM users WHERE login = ?");
-    if ($stmt) {
-        mysqli_stmt_bind_param($stmt, "s", $login);
-        mysqli_stmt_execute($stmt);
-        $res = mysqli_stmt_get_result($stmt);
-        $user = mysqli_fetch_assoc($res);
-        mysqli_stmt_close($stmt);
-
-        if ($user) {
-            if ($user['role'] === 'admin' && !password_verify($password, $user['password_hash'])) {
-                return ['success' => false, 'message' => 'Неверный пароль администратора'];
-            }
-            $_SESSION['user'] = [
-                'id' => (int)$user['id'],
-                'login' => $user['login'],
-                'role' => $user['role'],
-                'name' => $user['login']
-            ];
-            return ['success' => true, 'role' => $user['role'], 'user' => $_SESSION['user']];
-        }
-    }
-
-    if ($login !== 'admin') {
-        $_SESSION['user'] = [
-            'id' => 0,
-            'login' => $login,
-            'role' => 'user',
-            'name' => $login
-        ];
-        return ['success' => true, 'role' => 'user', 'user' => $_SESSION['user']];
-    }
-
-    return ['success' => false, 'message' => 'Пользователь не найден'];
+function authenticate_user($login,$password) {
+    if (!pv_login_limit()) return ['success'=>false];
+    $user=pv_auth_account(get_db_connection(),$login,$password,true);
+    if (!$user) return ['success'=>false];
+    pv_login_session($user);
+    return ['success'=>true,'role'=>'admin','user'=>$user];
 }
-
-function logout_user() {
-    unset($_SESSION['user']);
-    session_destroy();
-}
+function logout_user() { pv_logout(); }
 
 function get_categories() {
     $db = get_db_connection();
@@ -243,6 +202,8 @@ function get_stats() {
 require_once __DIR__ . '/attributes.php';
 $message = '';
 $error = '';
+if ($_SERVER['REQUEST_METHOD']==='POST' && (!pv_same_origin() || !pv_csrf_valid())) {http_response_code(403);exit('Обновите страницу. Запрос отклонён.');}
+if ($_SERVER['REQUEST_METHOD']!=='POST' && (in_array($_GET['action']??'', ['update_order','update_category_order','toggle_visibility'],true) || array_intersect(['delete_product','delete_category','delete_combo','delete_attribute','delete_user','delete_loyalty_level'],array_keys($_GET)))) {http_response_code(405);exit('Метод недоступен.');}
 
 if (isset($_GET['action']) && $_GET['action'] === 'logout') {
     logout_user();
@@ -262,6 +223,14 @@ if (isset($_POST['admin_login_submit'])) {
     }
 }
 
+if (is_admin()) {
+    $authDb=get_db_connection();$authId=(int)($_SESSION['user']['id']??0);
+    $authStmt=mysqli_prepare($authDb,"SELECT id FROM users WHERE id=? AND role='admin'");
+    if (!$authStmt) {http_response_code(503);exit('Сервис временно недоступен.');}
+    mysqli_stmt_bind_param($authStmt,'i',$authId);mysqli_stmt_execute($authStmt);
+    if (!mysqli_fetch_assoc(mysqli_stmt_get_result($authStmt))) {pv_logout();header('Location: admin.php');exit;}
+    mysqli_stmt_close($authStmt);
+}
 if (!is_admin()) {
     ?>
     <!DOCTYPE html>
@@ -294,7 +263,7 @@ if (!is_admin()) {
                     <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
                 <?php endif; ?>
 
-                <form method="POST">
+                <form method="POST"><?= pv_csrf_input() ?>
                     <div class="form-group">
                         <label class="form-label" for="login">Логин</label>
                         <input type="text" name="login" id="login" class="form-control" placeholder="Введите логин" autocomplete="username" required />
@@ -402,7 +371,7 @@ if(isset($_POST['award_favorite_drink'])) {
 if(isset($_POST['save_loyalty_discount'])){$uid=(int)($_POST['loyalty_user_id']??0);$percent=max(0,min(100,(float)($_POST['discount_percent']??1)));if($uid>0){$code='PV'.strtoupper(bin2hex(random_bytes(8)));$st=mysqli_prepare($db,"INSERT INTO loyalty_cards(user_id,card_code,discount_percent) VALUES(?,?,?) ON DUPLICATE KEY UPDATE discount_percent=VALUES(discount_percent)");mysqli_stmt_bind_param($st,'isd',$uid,$code,$percent);mysqli_stmt_execute($st);$message='Процент скидки сохранён.';}}
 if(isset($_POST['save_loyalty_level'])){$cid=(int)($_POST['level_category_id']??0);$name=trim($_POST['level_name']??'');$threshold=max(0.001,(float)($_POST['level_threshold']??0));$unit=trim($_POST['level_unit']??'л');$sort=(int)($_POST['level_sort']??0);$giftProduct=(int)($_POST['level_gift_product_id']??0);$giftQty=max(0.001,(float)($_POST['level_gift_quantity']??1));if($cid>0&&$name!==''){$st=mysqli_prepare($db,"INSERT INTO loyalty_levels(category_id,level_name,threshold,unit_label,sort_order,gift_product_id,gift_quantity) VALUES(?,?,?,?,?,?,?)");mysqli_stmt_bind_param($st,'isdsiid',$cid,$name,$threshold,$unit,$sort,$giftProduct,$giftQty);mysqli_stmt_execute($st);$message='Уровень добавлен.';}}
 if(isset($_POST['update_loyalty_level'])){$id=(int)($_POST['level_id']??0);$cid=(int)($_POST['level_category_id']??0);$name=trim($_POST['level_name']??'');$threshold=max(0.001,(float)($_POST['level_threshold']??0));$unit=trim($_POST['level_unit']??'л');$sort=(int)($_POST['level_sort']??0);$giftProduct=(int)($_POST['level_gift_product_id']??0);$giftQty=max(0.001,(float)($_POST['level_gift_quantity']??1));if($id>0&&$cid>0&&$name!==''){$st=mysqli_prepare($db,"UPDATE loyalty_levels SET category_id=?,level_name=?,threshold=?,unit_label=?,sort_order=?,gift_product_id=?,gift_quantity=? WHERE id=?");mysqli_stmt_bind_param($st,'isdsiidi',$cid,$name,$threshold,$unit,$sort,$giftProduct,$giftQty,$id);mysqli_stmt_execute($st);$message='Уровень обновлён.';}}
-if(isset($_GET['delete_loyalty_level'])){$id=(int)$_GET['delete_loyalty_level'];$st=mysqli_prepare($db,"DELETE FROM loyalty_levels WHERE id=?");mysqli_stmt_bind_param($st,'i',$id);mysqli_stmt_execute($st);header('Location: admin.php?tab=loyalty');exit;}
+if(isset($_POST['delete_loyalty_level'])){$id=(int)$_POST['delete_loyalty_level'];$st=mysqli_prepare($db,"DELETE FROM loyalty_levels WHERE id=?");mysqli_stmt_bind_param($st,'i',$id);mysqli_stmt_execute($st);header('Location: admin.php?tab=loyalty');exit;}
 if(isset($_POST['assign_loyalty_promo'])){$uid=(int)($_POST['promo_user_id']??0);$code=strtoupper(trim($_POST['promo_code']??''));$title=trim($_POST['promo_title']??'');$description=trim($_POST['promo_description']??'');$type=trim($_POST['promo_reward_type']??'gift');$value=trim($_POST['promo_reward_value']??'');$starts=trim($_POST['promo_starts_at']??'');$expires=trim($_POST['promo_expires_at']??'');$starts=$starts!==''?$starts.' 00:00:00':'';$expires=$expires!==''?$expires.' 23:59:59':'';$adminId=(int)($_SESSION['user']['id']??0);if($uid>0&&$code!==''&&$title!==''){$st=mysqli_prepare($db,"INSERT INTO loyalty_promocodes(user_id,code,title,description,reward_type,reward_value,starts_at,expires_at,created_by) VALUES(?,?,?,?,?,?,NULLIF(?,''),NULLIF(?,''),?)");mysqli_stmt_bind_param($st,'isssssssi',$uid,$code,$title,$description,$type,$value,$starts,$expires,$adminId);if(mysqli_stmt_execute($st))$message='Промокод выдан.';else $error='Не удалось выдать промокод: проверьте уникальность кода.';}}
 if(isset($_POST['add_loyalty_purchase'])){$uid=(int)($_POST['purchase_user_id']??0);$cid=(int)($_POST['purchase_category_id']??0);$qty=(float)($_POST['purchase_quantity']??0);$note=trim($_POST['purchase_note']??'');if($uid>0&&$cid>0&&$qty>0){$st=mysqli_prepare($db,"INSERT INTO loyalty_purchases(user_id,category_id,quantity,source,note) VALUES(?,?,?,'admin',?)");mysqli_stmt_bind_param($st,'iids',$uid,$cid,$qty,$note);mysqli_stmt_execute($st);$message='Объём покупки добавлен в прогресс.';}}
 
@@ -436,7 +405,7 @@ if (isset($_POST['save_product'])) {
     $allowed = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
     $images_dir = __DIR__ . '/images';
     if (!is_dir($images_dir)) @mkdir($images_dir, 0755, true);
-    if ($info && in_array($info[2], $allowed, true) && function_exists('imagewebp')) {
+    if ($info && filesize($tmp_file)<=10485760 && $info[0]<=4096 && $info[1]<=4096 && $info[0]*$info[1]<=12000000 && in_array($info[2], $allowed, true) && function_exists('imagewebp')) {
         $src_img = null;
         switch ($info[2]) {
             case IMAGETYPE_JPEG: $src_img = @imagecreatefromjpeg($tmp_file); break;
@@ -460,8 +429,8 @@ if ($id > 0 && !empty($_POST['attrs'])) {
     }
 }
 
-if (isset($_GET['delete_product'])) {
-    $id = (int)$_GET['delete_product'];
+if (isset($_POST['delete_product'])) {
+    $id = (int)$_POST['delete_product'];
     $stmt = mysqli_prepare($db, "DELETE FROM products WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
@@ -491,8 +460,8 @@ if (isset($_POST['save_category'])) {
     }
 }
 
-if (isset($_GET['delete_category'])) {
-    $id = (int)$_GET['delete_category'];
+if (isset($_POST['delete_category'])) {
+    $id = (int)$_POST['delete_category'];
     $stmt = mysqli_prepare($db, "DELETE FROM categories WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
@@ -522,8 +491,8 @@ if (isset($_POST['save_combo'])) {
     }
 }
 
-if (isset($_GET['delete_combo'])) {
-    $id = (int)$_GET['delete_combo'];
+if (isset($_POST['delete_combo'])) {
+    $id = (int)$_POST['delete_combo'];
     $stmt = mysqli_prepare($db, "DELETE FROM combos WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
@@ -556,8 +525,8 @@ if (isset($_POST['save_attribute'])) {
     mysqli_stmt_execute($stmt);
     $message = "Атрибут «{$name}» сохранён!";
 }
-if (isset($_GET['delete_attribute'])) {
-    $id = (int)$_GET['delete_attribute'];
+if (isset($_POST['delete_attribute'])) {
+    $id = (int)$_POST['delete_attribute'];
     $stmt = mysqli_prepare($db, "DELETE FROM attributes WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "i", $id);
     mysqli_stmt_execute($stmt);
@@ -615,8 +584,8 @@ if (isset($_POST['save_user'])) {
     }
 }
 
-if (isset($_GET['delete_user'])) {
-    $id = (int)$_GET['delete_user'];
+if (isset($_POST['delete_user'])) {
+    $id = (int)$_POST['delete_user'];
     $self_id = (int)($_SESSION['user']['id'] ?? 0);
     if ($id === $self_id) {
         $error = 'Нельзя удалить собственный аккаунт';
@@ -916,7 +885,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                         <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Поле</th><th>Было</th><th>Предлагается</th></tr></thead><tbody>
                         <?php foreach(profile_fields() as $key=>$label): ?><tr><td><?= profile_e($label) ?></td><td><?= profile_e($old[$key]??'') ?></td><td <?= ($old[$key]??'')!==($new[$key]??'')?'style="color:#fbbf24;font-weight:bold"':'' ?>><?= profile_e($new[$key]??'') ?></td></tr><?php endforeach; ?>
                         </tbody></table></div>
-                        <?php if($req['status']==='pending'): ?><form method="POST" action="?tab=profile_requests"><input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>"><input type="hidden" name="profile_request_id" value="<?= (int)$req['id'] ?>"><button class="btn btn-primary" name="profile_decision" value="approved">Одобрить</button> <button class="btn btn-secondary" name="profile_decision" value="rejected">Отклонить</button></form><?php endif; ?>
+                        <?php if($req['status']==='pending'): ?><form method="POST" action="?tab=profile_requests"><?= pv_csrf_input() ?><input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>"><input type="hidden" name="profile_request_id" value="<?= (int)$req['id'] ?>"><button class="btn btn-primary" name="profile_decision" value="approved">Одобрить</button> <button class="btn btn-secondary" name="profile_decision" value="rejected">Отклонить</button></form><?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
@@ -946,7 +915,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                                         <div class="table-actions">
 											<a href="product.php?id=<?= (int)$p['id'] ?>" target="_blank" class="btn btn-secondary btn-sm" title="Открыть на витрине"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>
 											<button class="btn btn-secondary btn-sm" onclick="editProduct(<?= htmlspecialchars(json_encode($p), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-solid fa-pen"></i></button>
-											<a href="?tab=products&delete_product=<?= $p['id'] ?>" class="btn btn-danger btn-sm" onclick="return confirm('Удалить этот сорт?')"><i class="fa-solid fa-trash"></i></a>
+											<form method="POST" action="?tab=products" style="display:inline" onsubmit="return confirm('Удалить запись?')"><?= pv_csrf_input() ?><button type="submit" class="btn btn-danger btn-sm" name="delete_product" value="<?= $p['id'] ?>"><i class="fa-solid fa-trash"></i></button></form>
 										</div>
                                     </td>
                                 </tr>
@@ -982,7 +951,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                                     <td>
                                         <div class="table-actions">
                                             <button class="btn btn-secondary btn-sm" onclick="editCategory(<?= htmlspecialchars(json_encode($c), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-solid fa-pen"></i></button>
-                                            <a href="?tab=categories&delete_category=<?= $c['id'] ?>" class="btn btn-danger btn-sm" onclick="return confirm('Удалить категорию?')"><i class="fa-solid fa-trash"></i></a>
+                                            <form method="POST" action="?tab=categories" style="display:inline" onsubmit="return confirm('Удалить запись?')"><?= pv_csrf_input() ?><button type="submit" class="btn btn-danger btn-sm" name="delete_category" value="<?= $c['id'] ?>"><i class="fa-solid fa-trash"></i></button></form>
                                         </div>
                                     </td>
                                 </tr>
@@ -1012,7 +981,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                                     <td>
                                         <div class="table-actions">
                                             <button class="btn btn-secondary btn-sm" onclick="editCombo(<?= htmlspecialchars(json_encode($cb), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-solid fa-pen"></i></button>
-                                            <a href="?tab=combos&delete_combo=<?= $cb['id'] ?>" class="btn btn-danger btn-sm" onclick="return confirm('Удалить этот комбо-набор?')"><i class="fa-solid fa-trash"></i></a>
+                                            <form method="POST" action="?tab=combos" style="display:inline" onsubmit="return confirm('Удалить запись?')"><?= pv_csrf_input() ?><button type="submit" class="btn btn-danger btn-sm" name="delete_combo" value="<?= $cb['id'] ?>"><i class="fa-solid fa-trash"></i></button></form>
                                         </div>
                                     </td>
                                 </tr>
@@ -1078,7 +1047,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 								<td>
 									<div class="table-actions">
 										<button class="btn btn-secondary btn-sm" onclick='editAttribute(<?= json_encode($a, JSON_UNESCAPED_UNICODE|JSON_HEX_APOS|JSON_HEX_QUOT) ?>)'><i class="fa-solid fa-pen"></i></button>
-										<a href="?tab=attributes&delete_attribute=<?= (int)$a['id'] ?>" class="btn btn-danger btn-sm" onclick="return confirm('Удалить атрибут и все его значения у товаров?')"><i class="fa-solid fa-trash"></i></a>
+										<form method="POST" action="?tab=attributes" style="display:inline" onsubmit="return confirm('Удалить запись?')"><?= pv_csrf_input() ?><button type="submit" class="btn btn-danger btn-sm" name="delete_attribute" value="<?= (int)$a['id'] ?>"><i class="fa-solid fa-trash"></i></button></form>
 									</div>
 								</td>
 							</tr>
@@ -1091,7 +1060,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 					<div class="modal-box">
 						<button class="modal-close" onclick="closeModal('attribute-modal')"><i class="fa-solid fa-xmark"></i></button>
 						<h3 id="attribute-modal-title" style="margin-bottom:20px;">Атрибут</h3>
-						<form method="POST">
+						<form method="POST"><?= pv_csrf_input() ?>
 							<input type="hidden" name="attribute_id" id="attr-id" value="0" />
 							<div class="form-group">
 								<label class="form-label">Название</label>
@@ -1190,7 +1159,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             <?php welcome_admin_view(); ?>
             <div class="data-table-wrapper" style="padding:18px;margin-bottom:20px;">
                 <h4>Дисконтные карты</h4>
-                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;"><?= pv_csrf_input() ?>
                     <div class="form-group"><label class="form-label">Пользователь</label><select class="form-control" name="loyalty_user_id" required><?php if($loyalty_users){mysqli_data_seek($loyalty_users,0);while($lu=mysqli_fetch_assoc($loyalty_users)): ?><option value="<?= (int)$lu['id'] ?>"><?= htmlspecialchars($lu['login']) ?> (#<?= (int)$lu['id'] ?>)</option><?php endwhile;} ?></select></div>
                     <div class="form-group"><label class="form-label">Скидка, %</label><input class="form-control" type="number" min="0" max="100" step="0.01" name="discount_percent" value="1" required></div>
                     <button class="btn btn-primary" name="save_loyalty_discount">Сохранить скидку</button>
@@ -1200,7 +1169,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             <div class="data-table-wrapper" style="padding:18px;margin-bottom:20px;">
                 <h4>Прокачка любимого напитка</h4>
                 <p style="color:var(--text-secondary);font-size:.85rem;">Начальная скидка — 1%. Здесь можно вручную начислять дополнительные проценты за задания, розыгрыши и игры. Скидка применяется только к выбранному любимому напитку.</p>
-                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;"><?= pv_csrf_input() ?>
                     <div class="form-group"><label class="form-label">Пользователь</label><select class="form-control" name="favorite_reward_user_id" required><?php if($loyalty_users){mysqli_data_seek($loyalty_users,0);while($lu=mysqli_fetch_assoc($loyalty_users)): ?><option value="<?= (int)$lu['id'] ?>"><?= htmlspecialchars($lu['login']) ?> (#<?= (int)$lu['id'] ?>)</option><?php endwhile;} ?></select></div>
                     <div class="form-group"><label class="form-label">Добавить скидку, %</label><input class="form-control" type="number" min="0.01" max="50" step="0.01" name="favorite_reward_percent" value="1" required></div>
                     <div class="form-group"><label class="form-label">Основание награды</label><input class="form-control" name="favorite_reward_reason" placeholder="Выполнил задание / выиграл игру"></div>
@@ -1209,18 +1178,18 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             </div>
             <div class="data-table-wrapper" style="padding:18px;margin-bottom:20px;">
                 <h4>Уровни покупок по категориям</h4><p style="color:var(--text-secondary);font-size:.85rem;">Порог задаётся в единицах категории: литры, килограммы или штуки.</p>
-                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;"><?= pv_csrf_input() ?>
                     <div class="form-group"><label class="form-label">Категория</label><select class="form-control" name="level_category_id" required><?php foreach($loyalty_cats as $lc): ?><option value="<?= (int)$lc['id'] ?>"><?= htmlspecialchars($lc['name']) ?></option><?php endforeach; ?></select></div>
                     <div class="form-group"><label class="form-label">Название уровня</label><input class="form-control" name="level_name" placeholder="Серебро" required></div>
                     <div class="form-group"><label class="form-label">Порог количества</label><input class="form-control" type="number" min="0.001" step="0.001" name="level_threshold" placeholder="10" required></div><div class="form-group"><label class="form-label">Единица</label><input class="form-control" name="level_unit" value="л" maxlength="20" required></div>
                     <div class="form-group"><label class="form-label">Порядок</label><input class="form-control" type="number" name="level_sort" value="0"></div><div class="form-group" style="min-width:260px;flex:1"><label class="form-label">Товар-подарок</label><div class="gift-product-picker"><input type="hidden" name="level_gift_product_id" value="0"><button type="button" class="gift-product-current form-control"><span>Без подарка</span><i class="fa-solid fa-chevron-down"></i></button><div class="gift-product-menu"><button type="button" class="gift-product-option" data-id="0" data-name="Без подарка"><span>Без подарка</span></button><?php foreach($giftProducts as $gp): ?><button type="button" class="gift-product-option" data-id="<?= (int)$gp['id'] ?>" data-name="<?= htmlspecialchars($gp['name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($gp['image']) ?>" alt=""><span><?= htmlspecialchars($gp['name']) ?><?= !empty($gp['volume'])?' · '.htmlspecialchars($gp['volume']):'' ?></span></button><?php endforeach; ?></div></div></div><div class="form-group"><label class="form-label">Количество подарка</label><input class="form-control" type="number" min="0.001" step="0.001" name="level_gift_quantity" value="1" style="width:100px"></div>
                     <button class="btn btn-primary" name="save_loyalty_level">Добавить уровень</button>
                 </form>
-                <div style="overflow:auto;margin-top:12px;"><table class="data-table"><thead><tr><th>Категория</th><th>Уровень</th><th>Порог</th><th></th></tr></thead><tbody><?php if($levelRows):while($lv=mysqli_fetch_assoc($levelRows)): ?><tr><td colspan="4"><form method="POST" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input type="hidden" name="level_id" value="<?= (int)$lv['id'] ?>"><select class="form-control" name="level_category_id" style="max-width:160px"><?php foreach($loyalty_cats as $lc): ?><option value="<?= (int)$lc['id'] ?>" <?= (int)$lc['id']===(int)$lv['category_id']?'selected':'' ?>><?= htmlspecialchars($lc['name']) ?></option><?php endforeach; ?></select><input class="form-control" name="level_name" value="<?= htmlspecialchars($lv['level_name']) ?>" style="max-width:140px"><input class="form-control" type="number" min="0.001" step="0.001" name="level_threshold" value="<?= htmlspecialchars($lv['threshold']) ?>" style="max-width:100px"><input class="form-control" name="level_unit" value="<?= htmlspecialchars($lv['unit_label']??'л') ?>" style="max-width:60px"><input type="hidden" name="level_sort" value="<?= (int)$lv['sort_order'] ?>"><div class="gift-product-picker"><input type="hidden" name="level_gift_product_id" value="<?= (int)($lv['gift_product_id']??0) ?>"><button type="button" class="gift-product-current form-control"><?php $currentGiftImage=''; foreach($giftProducts as $gp)if((int)$gp['id']===(int)($lv['gift_product_id']??0)){$currentGiftImage=$gp['image'];break;} if($currentGiftImage!==''): ?><img src="<?= htmlspecialchars($currentGiftImage) ?>" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:5px"><?php endif; ?><span><?php if(!empty($lv['gift_product_joined_id'])): ?><?= htmlspecialchars($lv['gift_product_name']) ?><?php else: ?>Без подарка<?php endif; ?></span><i class="fa-solid fa-chevron-down"></i></button><div class="gift-product-menu"><button type="button" class="gift-product-option" data-id="0" data-name="Без подарка"><span>Без подарка</span></button><?php foreach($giftProducts as $gp): ?><button type="button" class="gift-product-option" data-id="<?= (int)$gp['id'] ?>" data-name="<?= htmlspecialchars($gp['name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($gp['image']) ?>" alt=""><span><?= htmlspecialchars($gp['name']) ?><?= !empty($gp['volume'])?' · '.htmlspecialchars($gp['volume']):'' ?></span></button><?php endforeach; ?></div></div><input class="form-control" type="number" min="0.001" step="0.001" name="level_gift_quantity" value="<?= htmlspecialchars((string)($lv['gift_quantity']??1)) ?>" style="width:82px"><button class="btn btn-primary btn-sm" name="update_loyalty_level">Сохранить</button><a class="btn btn-danger btn-sm" href="?tab=loyalty&delete_loyalty_level=<?= (int)$lv['id'] ?>" onclick="return confirm('Удалить уровень?')"><i class="fa-solid fa-trash"></i></a></form></td></tr><?php endwhile;endif; ?></tbody></table></div>
+                <div style="overflow:auto;margin-top:12px;"><table class="data-table"><thead><tr><th>Категория</th><th>Уровень</th><th>Порог</th><th></th></tr></thead><tbody><?php if($levelRows):while($lv=mysqli_fetch_assoc($levelRows)): ?><tr><td colspan="4"><form method="POST" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><?= pv_csrf_input() ?><input type="hidden" name="level_id" value="<?= (int)$lv['id'] ?>"><select class="form-control" name="level_category_id" style="max-width:160px"><?php foreach($loyalty_cats as $lc): ?><option value="<?= (int)$lc['id'] ?>" <?= (int)$lc['id']===(int)$lv['category_id']?'selected':'' ?>><?= htmlspecialchars($lc['name']) ?></option><?php endforeach; ?></select><input class="form-control" name="level_name" value="<?= htmlspecialchars($lv['level_name']) ?>" style="max-width:140px"><input class="form-control" type="number" min="0.001" step="0.001" name="level_threshold" value="<?= htmlspecialchars($lv['threshold']) ?>" style="max-width:100px"><input class="form-control" name="level_unit" value="<?= htmlspecialchars($lv['unit_label']??'л') ?>" style="max-width:60px"><input type="hidden" name="level_sort" value="<?= (int)$lv['sort_order'] ?>"><div class="gift-product-picker"><input type="hidden" name="level_gift_product_id" value="<?= (int)($lv['gift_product_id']??0) ?>"><button type="button" class="gift-product-current form-control"><?php $currentGiftImage=''; foreach($giftProducts as $gp)if((int)$gp['id']===(int)($lv['gift_product_id']??0)){$currentGiftImage=$gp['image'];break;} if($currentGiftImage!==''): ?><img src="<?= htmlspecialchars($currentGiftImage) ?>" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:5px"><?php endif; ?><span><?php if(!empty($lv['gift_product_joined_id'])): ?><?= htmlspecialchars($lv['gift_product_name']) ?><?php else: ?>Без подарка<?php endif; ?></span><i class="fa-solid fa-chevron-down"></i></button><div class="gift-product-menu"><button type="button" class="gift-product-option" data-id="0" data-name="Без подарка"><span>Без подарка</span></button><?php foreach($giftProducts as $gp): ?><button type="button" class="gift-product-option" data-id="<?= (int)$gp['id'] ?>" data-name="<?= htmlspecialchars($gp['name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($gp['image']) ?>" alt=""><span><?= htmlspecialchars($gp['name']) ?><?= !empty($gp['volume'])?' · '.htmlspecialchars($gp['volume']):'' ?></span></button><?php endforeach; ?></div></div><input class="form-control" type="number" min="0.001" step="0.001" name="level_gift_quantity" value="<?= htmlspecialchars((string)($lv['gift_quantity']??1)) ?>" style="width:82px"><button class="btn btn-primary btn-sm" name="update_loyalty_level">Сохранить</button><button type="submit" class="btn btn-danger btn-sm" name="delete_loyalty_level" value="<?= (int)$lv['id'] ?>" onclick="return confirm('Удалить уровень?')"><i class="fa-solid fa-trash"></i></button></form></td></tr><?php endwhile;endif; ?></tbody></table></div>
             </div>
             <div class="data-table-wrapper" style="padding:18px;margin-bottom:20px;">
                 <h4>Выдать персональный промокод</h4>
-                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;"><?= pv_csrf_input() ?>
                     <div class="form-group"><label class="form-label">Пользователь</label><select class="form-control" name="promo_user_id" required><?php if($loyalty_users){mysqli_data_seek($loyalty_users,0);while($lu=mysqli_fetch_assoc($loyalty_users)): ?><option value="<?= (int)$lu['id'] ?>"><?= htmlspecialchars($lu['login']) ?> (#<?= (int)$lu['id'] ?>)</option><?php endwhile;} ?></select></div>
                     <div class="form-group"><label class="form-label">Код</label><input class="form-control" name="promo_code" placeholder="PIV-2026-001" required></div>
                     <div class="form-group"><label class="form-label">Название</label><input class="form-control" name="promo_title" placeholder="Подарок за покупку" required></div>
@@ -1233,7 +1202,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             </div>
             <div class="data-table-wrapper" style="padding:18px;">
                 <h4>Добавить покупку в прогресс</h4><p style="color:var(--text-secondary);font-size:.85rem;">Реальные продажи сайт пока не сохраняет. Сейчас прогресс можно корректировать вручную; позже подключим кассу или 1С.</p>
-                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+                <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;"><?= pv_csrf_input() ?>
                     <div class="form-group"><label class="form-label">Пользователь</label><select class="form-control" name="purchase_user_id" required><?php if($loyalty_users){mysqli_data_seek($loyalty_users,0);while($lu=mysqli_fetch_assoc($loyalty_users)): ?><option value="<?= (int)$lu['id'] ?>"><?= htmlspecialchars($lu['login']) ?> (#<?= (int)$lu['id'] ?>)</option><?php endwhile;} ?></select></div>
                     <div class="form-group"><label class="form-label">Категория</label><select class="form-control" name="purchase_category_id" required><?php foreach($loyalty_cats as $lc): ?><option value="<?= (int)$lc['id'] ?>"><?= htmlspecialchars($lc['name']) ?></option><?php endforeach; ?></select></div>
                     <div class="form-group"><label class="form-label">Количество</label><input class="form-control" type="number" min="0.001" step="0.001" name="purchase_quantity" required></div>
@@ -1273,7 +1242,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                                         <div class="table-actions">
                                             <button class="btn btn-secondary btn-sm" onclick="editUser(<?= htmlspecialchars(json_encode($u), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-solid fa-pen"></i></button>
                                             <?php if (!$is_self): ?>
-                                                <a href="?tab=users&delete_user=<?= (int)$u['id'] ?>" class="btn btn-danger btn-sm" onclick="return confirm('Удалить пользователя «<?= htmlspecialchars($u['login'], ENT_QUOTES) ?>»?')"><i class="fa-solid fa-trash"></i></a>
+                                                <form method="POST" action="?tab=users" style="display:inline" onsubmit="return confirm('Удалить запись?')"><?= pv_csrf_input() ?><button type="submit" class="btn btn-danger btn-sm" name="delete_user" value="<?= (int)$u['id'] ?>"><i class="fa-solid fa-trash"></i></button></form>
                                             <?php endif; ?>
                                         </div>
                                     </td>
@@ -1292,7 +1261,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                         Для подтверждения изменений введите текущий пароль.
                     </p>
 
-                    <form method="POST" class="setup-card" style="padding: 24px;">
+                    <form method="POST" class="setup-card" style="padding: 24px;"><?= pv_csrf_input() ?>
                         <div class="form-group">
                             <label class="form-label" for="current_password">Текущий пароль <span style="color: var(--danger);">*</span></label>
                             <input type="password" name="current_password" id="current_password" class="form-control" required autocomplete="current-password" />
@@ -1324,7 +1293,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                         Глобальные параметры витрины магазина.
                     </p>
 
-                    <form method="POST" class="setup-card" style="padding: 24px;">
+                    <form method="POST" class="setup-card" style="padding: 24px;"><?= pv_csrf_input() ?>
                         <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 0;">
                             <div>
                                 <label class="form-label" style="margin-bottom: 4px;">Корзина и оформление заказа</label>
@@ -1451,7 +1420,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
         <div class="modal-box" style="max-width: 540px;">
             <button class="modal-close" onclick="closeModal('product-modal')"><i class="fa-solid fa-xmark"></i></button>
             <h3 id="product-modal-title" style="margin-bottom: 20px;">Добавить сорт пива</h3>
-            <form method="POST" enctype="multipart/form-data">
+            <form method="POST" enctype="multipart/form-data"><?= pv_csrf_input() ?>
                 <input type="hidden" name="product_id" id="prod-id" value="0" />
                 <div class="form-group">
                     <label class="form-label">Название сорта</label>
@@ -1531,7 +1500,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
         <div class="modal-box">
             <button class="modal-close" onclick="closeModal('category-modal')"><i class="fa-solid fa-xmark"></i></button>
             <h3 id="category-modal-title" style="margin-bottom: 20px;">Категория</h3>
-            <form method="POST">
+            <form method="POST"><?= pv_csrf_input() ?>
                 <input type="hidden" name="category_id" id="cat-id" value="0" />
                 <div class="form-group">
                     <label class="form-label">Название категории</label>
@@ -1565,7 +1534,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
         <div class="modal-box" style="max-width: 520px;">
             <button class="modal-close" onclick="closeModal('combo-modal')"><i class="fa-solid fa-xmark"></i></button>
             <h3 id="combo-modal-title" style="margin-bottom: 20px;">Комбо-набор</h3>
-            <form method="POST">
+            <form method="POST"><?= pv_csrf_input() ?>
                 <input type="hidden" name="combo_id" id="cb-id" value="0" />
                 <div class="form-group">
                     <label class="form-label">Название сета</label>
@@ -1603,7 +1572,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
         <div class="modal-box">
             <button class="modal-close" onclick="closeModal('user-modal')"><i class="fa-solid fa-xmark"></i></button>
             <h3 id="user-modal-title" style="margin-bottom: 20px;">Пользователь</h3>
-            <form method="POST">
+            <form method="POST"><?= pv_csrf_input() ?>
                 <input type="hidden" name="user_id" id="user-id" value="0" />
                 <div class="form-group">
                     <label class="form-label" for="user-login">Логин</label>
@@ -1763,7 +1732,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
         }
     </script>
     <!-- Подключаем SortableJS для перетаскивания -->
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
 <script>
 (function(){
   var p = new URLSearchParams(location.search);
@@ -1788,7 +1757,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
       badge.style.opacity = '0.5';
       fetch('admin.php?action=toggle_visibility', {
         method: 'POST',
-        headers: {'Content-Type':'application/x-www-form-urlencoded'},
+        headers: {'Content-Type':'application/x-www-form-urlencoded','X-PV-CSRF':<?= json_encode(pv_csrf()) ?>},
         body: 'type=' + encodeURIComponent(tab) + '&id=' + encodeURIComponent(id)
       }).then(function(r){ return r.json(); }).then(function(d){
         if (!d.success) throw new Error(d.error || 'fail');
@@ -1814,7 +1783,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 						const orderIds = Array.from(rows).map(row => row.getAttribute('data-id'));
 						fetch('admin.php?action=update_order', {
 							method: 'POST',
-							headers: { 'Content-Type': 'application/json' },
+							headers: {'Content-Type':'application/json','X-PV-CSRF':<?= json_encode(pv_csrf()) ?>},
 							body: JSON.stringify({ order: orderIds })
 						})
 						.then(res => res.json())
@@ -1834,7 +1803,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 						const orderIds = Array.from(rows).map(row => row.getAttribute('data-id'));
 						fetch('admin.php?action=update_category_order', {
 							method: 'POST',
-							headers: { 'Content-Type': 'application/json' },
+							headers: {'Content-Type':'application/json','X-PV-CSRF':<?= json_encode(pv_csrf()) ?>},
 							body: JSON.stringify({ order: orderIds })
 						})
 						.then(res => res.json())

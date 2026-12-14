@@ -4,7 +4,7 @@
 <div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
 <h3>Настройки акции</h3>
 <p>Всего вращений: <b><?= (int)$lottery_stats['spins'] ?></b> · Выигрышей: <b><?= (int)$lottery_stats['wins'] ?></b></p>
-<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px">
+<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px"><?= pv_csrf_input() ?>
 <input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="settings">
 <label><input type="checkbox" name="enabled" <?= $s['enabled']?'checked':'' ?>> Розыгрыш включён</label>
 <label>Сумма за одну попытку, ₽<input class="form-control" type="number" step=".01" min="1" max="1000000" name="step_amount" value="<?= lottery_e($s['step_amount']) ?>" required></label>
@@ -26,7 +26,7 @@
 <?php if($option['active_version']!==null&&(int)$option['active_version']!==(int)$option['current_version']): ?><p>Новая версия ещё не активирована: выдаётся прежняя активная версия.</p><?php endif; ?>
 <?php endforeach; ?>
 <?php endif; ?>
-<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px">
+<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px"><?= pv_csrf_input() ?>
 <input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="promo_pool">
 <label>Шаблон из 1С
 <select class="form-control" name="prize_template_guid">
@@ -45,7 +45,7 @@ $label=$option['name'].' · '.(!$option['is_active']?'выключен':($option
 <div class="admin-card" style="padding:18px;margin:12px 0;border:1px solid var(--border-color);border-radius:12px">
 <h3>Усилить ×2</h3>
 <?php if(!array_key_exists('boost_enabled',$s)): ?><p>Для настройки усиления выполните SQL обновления.</p><?php else: ?>
-<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px">
+<form method="post" action="?tab=lottery" style="display:grid;gap:12px;max-width:560px"><?= pv_csrf_input() ?>
 <input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="boost">
 <label><input type="checkbox" name="boost_enabled" <?= $s['boost_enabled']?'checked':'' ?>> Включить усиление</label>
 <label>Условие для покупателя<input class="form-control" name="boost_title" maxlength="255" value="<?= lottery_e($s['boost_title']) ?>" placeholder="Например: леденец или пачка чипсов"></label>
@@ -57,7 +57,7 @@ $label=$option['name'].' · '.(!$option['is_active']?'выключен':($option
 <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><input type="hidden" name="tab" value="lottery"><input class="form-control" name="lottery_search" value="<?= lottery_e($lottery_search) ?>" placeholder="Логин, телефон, имя или ID" style="max-width:350px"><button class="btn btn-secondary">Найти</button></form>
 <?php $modes=['normal'=>'Обычный','excluded'=>'Исключён из акции','gift'=>'Разовый гарантированный подарок','test_win'=>'Выигрыш без промокода','test_loss'=>'Проигрыш без списания']; ?>
 <?php foreach($lottery_users as $u): ?>
-<form method="post" action="?tab=lottery&amp;lottery_search=<?= urlencode($lottery_search) ?>" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 0;border-bottom:1px solid var(--border-color)">
+<form method="post" action="?tab=lottery&amp;lottery_search=<?= urlencode($lottery_search) ?><?= pv_csrf_input() ?>" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 0;border-bottom:1px solid var(--border-color)">
 <input type="hidden" name="lottery_csrf" value="<?= lottery_e(lottery_csrf()) ?>"><input type="hidden" name="lottery_admin_action" value="user"><input type="hidden" name="lottery_user" value="<?= (int)$u['id'] ?>">
 <strong style="flex:1;min-width:120px"><?= lottery_e($u['login']) ?> #<?= (int)$u['id'] ?> <?= lottery_e($u['name']) ?></strong>
 <select class="form-control" name="lottery_mode" style="max-width:300px"><?php foreach($modes as $k=>$label): ?><option value="<?= $k ?>" <?= $u['mode']===$k?'selected':'' ?>><?= lottery_e($label) ?></option><?php endforeach; ?></select><button class="btn btn-secondary">Сохранить</button>

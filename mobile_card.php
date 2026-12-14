@@ -1,5 +1,6 @@
 <?php
-if(session_status()===PHP_SESSION_NONE) session_start();
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');

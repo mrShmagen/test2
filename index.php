@@ -37,9 +37,8 @@
 /* =========================================================
    1. КОНФИГУРАЦИЯ
    ========================================================= */
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
@@ -67,7 +66,7 @@ function get_db_connection() {
         mysqli_options($conn, MYSQLI_OPT_READ_TIMEOUT, 10);
         if (!@mysqli_real_connect($conn, DB_HOST, DB_USER, DB_PASS, DB_NAME, 3306)) {
             http_response_code(500);
-            die('Ошибка подключения к базе данных: ' . mysqli_connect_error());
+            error_log('Pivland: database connection failed'); die('Сервис временно недоступен.');
         }
         mysqli_set_charset($conn, 'utf8mb4');
 
@@ -191,56 +190,15 @@ function get_current_user_data() {
     return $user;
 }
 
-function authenticate_user($login, $password) {
-    $login = trim($login);
-    $password = trim($password);
-
-    if (empty($login)) {
-        return ['success' => false, 'message' => 'Введите логин'];
-    }
-
-    $db = get_db_connection();
-    $stmt = mysqli_prepare($db, "SELECT id, login, password_hash, role FROM users WHERE login = ?");
-    if ($stmt) {
-        mysqli_stmt_bind_param($stmt, "s", $login);
-        mysqli_stmt_execute($stmt);
-        $res = mysqli_stmt_get_result($stmt);
-        $user = mysqli_fetch_assoc($res);
-        mysqli_stmt_close($stmt);
-
-        if ($user) {
-            $requiresPassword = $user['role'] === 'admin' || (int)$user['id'] === 3;
-            if ($requiresPassword && !password_verify($password, $user['password_hash'] ?? '')) {
-                return ['success' => false, 'message' => 'Неверный пароль'];
-            }
-            $_SESSION['user'] = [
-                'id'    => (int)$user['id'],
-                'login' => $user['login'],
-                'role'  => $user['role'],
-                'name'  => $user['login']
-            ];
-            if ($requiresPassword) $_SESSION['user']['cabinet_password_verified'] = true;
-            return ['success' => true, 'role' => $user['role'], 'user' => get_current_user_data()];
-        }
-    }
-
-    if ($login !== 'admin') {
-        $_SESSION['user'] = [
-            'id'    => 0,
-            'login' => $login,
-            'role'  => 'user',
-            'name'  => $login
-        ];
-        return ['success' => true, 'role' => 'user', 'user' => get_current_user_data()];
-    }
-
-    return ['success' => false, 'message' => 'Пользователь не найден'];
+function authenticate_user($login,$password) {
+    if (!pv_login_limit()) return ['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'];
+    $user=pv_auth_account(get_db_connection(),$login,$password);
+    if (!$user) return ['success'=>false,'message'=>'Неверный логин или пароль'];
+    pv_login_session($user);
+    return ['success'=>true,'role'=>$user['role'],'user'=>get_current_user_data()];
 }
 
-function logout_user() {
-    unset($_SESSION['user']);
-    session_destroy();
-}
+function logout_user() { pv_logout(); }
 
 /* =========================================================
    7. ЗАПРОСЫ К БД
@@ -395,7 +353,9 @@ function toggle_favorite_product($product_id) {
    ========================================================= */
 function handle_api_requests() {
     $action = $_GET['action'] ?? $_GET['api'] ?? '';
-    if (empty($action)) return;
+    if (!is_string($action)||$action==='') return;
+    if ($_SERVER['REQUEST_METHOD']==='POST' && !pv_same_origin($action==='native_auth')) send_json_response(['success'=>false,'message'=>'Запрос отклонён.'],403);
+    if (in_array($action,['auth','register','native_auth','logout','order'],true) && $_SERVER['REQUEST_METHOD']!=='POST') send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
 
     switch ($action) {
 
@@ -446,7 +406,7 @@ function handle_api_requests() {
             break;
 
         /* ---------- Авторизация ---------- */
-        // Native clients require real password verification, unlike the legacy phone-only web flow.
+        // Both web and native clients require real password verification.
         case 'native_auth':
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                 send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
@@ -459,7 +419,8 @@ function handle_api_requests() {
                 send_json_response(['success'=>false,'message'=>'Введите телефон (логин) и пароль.'],400);
             }
             $login=trim($login);
-            // Limit repeated attempts within a client session; public web login is unchanged.
+            if(!pv_login_limit()) send_json_response(['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'],429);
+            // Additional per-session limit for native clients.
             $now=time();
             $attempts=array_values(array_filter((array)($_SESSION['native_auth_attempts']??[]),static function($t)use($now){return is_int($t)&&$t>$now-300;}));
             if(count($attempts)>=5) send_json_response(['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'],429);
@@ -476,8 +437,7 @@ function handle_api_requests() {
             }
             $session=['id'=>(int)$account['id'],'login'=>$account['login'],'name'=>$account['login'],'role'=>$account['role'],'native_password_verified'=>true,'cabinet_password_verified'=>true];
             if(!pv_cabinet_allowed($db,$session))send_json_response(['success'=>false,'message'=>'Личный кабинет отключён администратором.'],403);
-            session_regenerate_id(true);
-            $_SESSION['user']=$session;
+            pv_login_session($session);
             unset($_SESSION['native_auth_attempts'],$_SESSION['native_v3_csrf'],$_SESSION['lottery_csrf'],$_SESSION['loyalty_csrf'],$_SESSION['profile_csrf']);
             send_json_response(['success'=>true,'user'=>get_current_user_data()]);
             break;
@@ -498,9 +458,10 @@ function handle_api_requests() {
 
             $raw = file_get_contents('php://input');
             $input = json_decode($raw, true) ?? $_POST;
-            $login    = trim($input['login'] ?? '');
-            $password = $input['password'] ?? '';
-            $confirm  = $input['confirm'] ?? '';
+            if (!pv_login_limit()) send_json_response(['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'],429);
+            $login=$input['login']??null;$password=$input['password']??null;$confirm=$input['confirm']??null;
+            if(!pv_valid_login_input($login,$password)||!is_string($confirm)||strlen($confirm)>1024) send_json_response(['success'=>false,'message'=>'Некорректные данные.'],400);
+            $login=trim($login);
 
             /* Валидация */
             if ($login === '' || $password === '') {
@@ -515,8 +476,8 @@ function handle_api_requests() {
             if (!preg_match('/^[a-zA-Z0-9_\-\.]+$/u', $login)) {
                 send_json_response(['success' => false, 'message' => 'Логин: только латиница, цифры, _ - .'], 400);
             }
-            if (strlen($password) < 6) {
-                send_json_response(['success' => false, 'message' => 'Пароль должен быть не короче 6 символов'], 400);
+            if (strlen($password)<8 || strlen($password)>72 || strpos($password,"\0")!==false) {
+                send_json_response(['success' => false, 'message' => 'Пароль должен содержать от 8 до 72 байт'], 400);
             }
             if ($password !== $confirm) {
                 send_json_response(['success' => false, 'message' => 'Пароли не совпадают'], 400);
@@ -538,13 +499,7 @@ function handle_api_requests() {
             $stmt = mysqli_prepare($db, "INSERT INTO users (login, password_hash, role) VALUES (?, ?, 'user')");
             mysqli_stmt_bind_param($stmt, "ss", $login, $hash);
             if (mysqli_stmt_execute($stmt)) {
-                $_SESSION['user'] = [
-                    'id'    => (int)mysqli_insert_id($db),
-                    'login' => $login,
-                    'role'  => 'user',
-                    'name'  => $login
-                ];
-                $_SESSION['user']['cabinet_password_verified'] = true;
+                pv_login_session(['id'=>(int)mysqli_insert_id($db),'login'=>$login,'role'=>'user','name'=>$login,'cabinet_password_verified'=>true]);
                 send_json_response([
                     'success' => true,
                     'user'    => get_current_user_data(),
@@ -585,15 +540,7 @@ function handle_api_requests() {
 
         /* ---------- Заказ ---------- */
         case 'order':
-            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                $raw = file_get_contents('php://input');
-                $order = json_decode($raw, true) ?? $_POST;
-                send_json_response([
-                    'success'  => true,
-                    'order_id' => rand(1000, 9999),
-                    'message'  => 'Заказ успешно оформлен! Продавец в магазине уже собирает ваш заказ к вашему визиту.'
-                ]);
-            }
+            send_json_response(['success'=>false,'message'=>'Онлайн-заказы пока недоступны.'],503);
             break;
 
         default:
@@ -1347,12 +1294,12 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     <input type="text" id="reg-login" class="form-control" placeholder="Придумайте логин" required minlength="3" maxlength="50" autocomplete="username" />
                 </div>
                 <div class="form-group">
-                    <label class="form-label" for="reg-password">Пароль <small style="color: var(--text-muted);">(минимум 6 символов)</small></label>
-                    <input type="password" id="reg-password" class="form-control" placeholder="Придумайте пароль" required minlength="6" autocomplete="new-password" />
+                    <label class="form-label" for="reg-password">Пароль <small style="color: var(--text-muted);">(минимум 8 символов)</small></label>
+                    <input type="password" id="reg-password" class="form-control" placeholder="Придумайте пароль" required minlength="8" autocomplete="new-password" />
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="reg-confirm">Подтвердите пароль</label>
-                    <input type="password" id="reg-confirm" class="form-control" placeholder="Повторите пароль" required minlength="6" autocomplete="new-password" />
+                    <input type="password" id="reg-confirm" class="form-control" placeholder="Повторите пароль" required minlength="8" autocomplete="new-password" />
                 </div>
                 <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 10px;">
                     <i class="fa-solid fa-user-plus"></i> Зарегистрироваться
@@ -1482,11 +1429,11 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         }
     ?>
     <script>
-        window.initialProducts   = <?= json_encode($client_products, JSON_UNESCAPED_UNICODE) ?>;
+        window.initialProducts   = <?= json_encode($client_products, JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
 		window.initialSnacks     = [];
-        window.initialCombos     = <?= json_encode($client_combos, JSON_UNESCAPED_UNICODE) ?>;
-        window.initialCategories = <?= json_encode($categories, JSON_UNESCAPED_UNICODE) ?>;
-        window.stockSummary      = <?= json_encode($client_stock_summary ?: new stdClass(), JSON_UNESCAPED_UNICODE) ?>;
+        window.initialCombos     = <?= json_encode($client_combos, JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
+        window.initialCategories = <?= json_encode($categories, JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
+        window.stockSummary      = <?= json_encode($client_stock_summary ?: new stdClass(), JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
         window.initialFavorites  = <?= json_encode(get_user_favorites()) ?>;
         window.favoriteDrinkEnabled = <?= $drink_enabled ? 'true' : 'false' ?>;
         window.favoriteDrink = <?= json_encode(['productId'=>(int)$favorite_drink_discount['product_id'], 'discountPercent'=>(float)$favorite_drink_discount['discount_percent']]) ?>;

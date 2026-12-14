@@ -12,7 +12,7 @@ function empire_db(){
 }
 function empire_config($db){$r=$db->query("SELECT config,revision FROM empire_config WHERE id=1")->fetch_assoc();if(!$r)throw new RuntimeException('Import game_empire.sql first');$stored=json_decode($r['config'],true,512,JSON_THROW_ON_ERROR);$config=array_replace_recursive(empire_defaults(),$stored);return ['config'=>empire_check($config),'revision'=>(int)$r['revision']];}
 function empire_admin_id(){
- if(session_status()===PHP_SESSION_NONE)session_start();
+ require_once __DIR__.'/../pv_security.php'; pv_session_start();
  $id=(int)($_SESSION['user']['id']??0);if($id<=0||($_SESSION['user']['role']??'')!=='admin')return 0;
  require_once __DIR__.'/../pass.php';mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
  $db=new mysqli(DB_HOST,DB_USER,DB_PASS,DB_NAME,3306);$db->set_charset('utf8mb4');

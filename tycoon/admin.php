@@ -1,6 +1,7 @@
 <?php
 // Isolated TEST economy. No operations write existing loyalty, promo or POS tables.
-if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__.'/../pv_security.php';
+pv_session_start();
 header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');

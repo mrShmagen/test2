@@ -1,5 +1,6 @@
 <?php
-if(session_status()===PHP_SESSION_NONE)session_start();
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 require_once __DIR__.'/pass.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 $shops=[];$failed=false;

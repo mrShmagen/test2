@@ -2,9 +2,8 @@
 /**
  * Открывается по адресу: product.php?id=<ID товара>
  */
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
@@ -20,7 +19,7 @@ function get_db_connection() {
         mysqli_options($conn, MYSQLI_OPT_READ_TIMEOUT, 10);
         if (!@mysqli_real_connect($conn, DB_HOST, DB_USER, DB_PASS, DB_NAME, 3306)) {
             http_response_code(500);
-            die('Ошибка подключения к базе данных: ' . mysqli_connect_error());
+            error_log('Pivland: database connection failed'); die('Сервис временно недоступен.');
         }
         mysqli_set_charset($conn, 'utf8mb4');
 
@@ -410,7 +409,7 @@ if (isset($_SESSION['user'])) {
     <script>
         window.initialFavorites = <?= json_encode($favorites_ids) ?>;
         window.pricesEnabled = <?= $prices_enabled ? 'true' : 'false' ?>;
-        window.stockSummary = <?= json_encode($stock_summary, JSON_UNESCAPED_UNICODE) ?>;
+        window.stockSummary = <?= json_encode($stock_summary, JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
     </script>
 
     <?php if ($cart_enabled): ?>
@@ -457,13 +456,13 @@ if (isset($_SESSION['user'])) {
         }
     ?>
     <script>
-        window.initialProducts   = <?= json_encode($client_products, JSON_UNESCAPED_UNICODE) ?>;
+        window.initialProducts   = <?= json_encode($client_products, JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
         window.initialSnacks     = [];
         window.initialCombos     = [];
         window.initialCategories = [];
         window.cartEnabled       = <?= $cart_enabled ? 'true' : 'false' ?>;
         window.pricesEnabled     = <?= $prices_enabled ? 'true' : 'false' ?>;
-        window.stockSummary      = <?= json_encode($stock_summary, JSON_UNESCAPED_UNICODE) ?>;
+        window.stockSummary      = <?= json_encode($stock_summary, JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
         window.favoriteDrinkEnabled = <?= $drink_enabled ? 'true' : 'false' ?>;
         window.favoriteDrink = <?= json_encode(['productId'=>(int)$favorite_drink_discount['product_id'],'discountPercent'=>(float)$favorite_drink_discount['discount_percent']]) ?>;
         window.combosEnabled     = false;

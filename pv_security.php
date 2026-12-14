@@ -1,0 +1,96 @@
+<?php
+// Shared security bootstrap; credentials are not stored here.
+function pv_security_headers(): void {
+    ini_set('display_errors','0');
+    ini_set('log_errors','1');
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+}
+function pv_https(): bool {
+    return (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS'])!=='off') || (int)($_SERVER['SERVER_PORT']??0)===443;
+}
+function pv_session_start(): void {
+    pv_security_headers();
+    header('Cache-Control: private, no-store');
+    if (session_status()===PHP_SESSION_NONE) {
+        ini_set('session.use_strict_mode','1');
+        ini_set('session.use_only_cookies','1');
+        ini_set('session.use_trans_sid','0');
+        $root=realpath($_SERVER['DOCUMENT_ROOT']??'')?:'';
+        $dir=realpath(__DIR__)?:__DIR__;
+        $path=$root!==''&&($dir===$root||strpos($dir,$root.'/')===0)?rtrim(substr($dir,strlen($root)),'/').'/':'/';
+        // Each installation has its own cookie; old unverified sessions cannot migrate.
+        session_name('PVSESSID'.substr(hash('sha256',$dir),0,12));
+        session_set_cookie_params(['lifetime'=>0,'path'=>$path,'secure'=>pv_https(),'httponly'=>true,'samesite'=>'Lax']);
+        if (!session_start()) {http_response_code(503);exit('Сервис временно недоступен.');}
+    }
+    if (!empty($_SESSION['user']) && empty($_SESSION['pv_auth_v2'])) unset($_SESSION['user']);
+}
+function pv_login_session(array $user): void {
+    if (!session_regenerate_id(true)) {http_response_code(503);exit('Сервис временно недоступен.');}
+    $_SESSION=['user'=>$user,'pv_auth_v2'=>true];
+}
+function pv_logout(): void {
+    $_SESSION=[];
+    if (session_status()===PHP_SESSION_ACTIVE) {
+        $p=session_get_cookie_params();
+        setcookie(session_name(),'', ['expires'=>time()-3600,'path'=>$p['path'],'domain'=>$p['domain'],'secure'=>$p['secure'],'httponly'=>true,'samesite'=>'Lax']);
+        session_destroy();
+    }
+}
+function pv_same_origin(bool $allowNonBrowser=false): bool {
+    $fetch=$_SERVER['HTTP_SEC_FETCH_SITE']??'';
+    if ($fetch!=='' && $fetch!=='same-origin') return false;
+    $source=$_SERVER['HTTP_ORIGIN']??$_SERVER['HTTP_REFERER']??'';
+    if ($source==='') return $fetch==='same-origin'||($allowNonBrowser&&$fetch==='');
+    $url=parse_url($source);
+    if (!is_array($url)||empty($url['host'])||($url['scheme']??'')!==(pv_https()?'https':'http')) return false;
+    $authority=strtolower($url['host'].(isset($url['port'])?':'.$url['port']:''));
+    return hash_equals(strtolower((string)($_SERVER['HTTP_HOST']??'')),$authority);
+}
+function pv_csrf(): string {
+    if (empty($_SESSION['pv_csrf'])) $_SESSION['pv_csrf']=bin2hex(random_bytes(32));
+    return $_SESSION['pv_csrf'];
+}
+function pv_csrf_input(): string {
+    return '<input type="hidden" name="pv_csrf" value="'.htmlspecialchars(pv_csrf(),ENT_QUOTES,'UTF-8').'">';
+}
+function pv_csrf_valid(): bool {
+    $v=$_POST['pv_csrf']??$_SERVER['HTTP_X_PV_CSRF']??null;
+    return is_string($v)&&hash_equals(pv_csrf(),$v);
+}
+// Shared IP limiter, including new sessions. Fixed buckets bound disk use.
+function pv_login_limit(): bool {
+    $dir=rtrim(sys_get_temp_dir(),DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'pv-auth-'.substr(hash('sha256',__DIR__),0,24);
+    if (!is_dir($dir)&&!@mkdir($dir,0700)&&!is_dir($dir)) {error_log('Pivland: login limiter unavailable');return false;}
+    if (is_link($dir)||(fileperms($dir)&0077)!==0) {error_log('Pivland: unsafe limiter permissions');return false;}
+    $bucket=substr(hash('sha256',(string)($_SERVER['REMOTE_ADDR']??'unknown')),0,4);
+    $fp=@fopen($dir.'/'.$bucket,'c+');
+    if (!$fp) return false;
+    try {
+        if (!flock($fp,LOCK_EX)) return false;
+        $now=time();$data=json_decode(stream_get_contents($fp),true);
+        if (!is_array($data)||!isset($data['start'],$data['count'])||$data['start']>$now||$data['start']<=$now-300) $data=['start'=>$now,'count'=>0];
+        if ((int)$data['count']>=20) return false;
+        $data['count']++;
+        $json=json_encode($data);
+        rewind($fp);return ftruncate($fp,0)&&fwrite($fp,$json)===strlen($json)&&fflush($fp);
+    } finally {flock($fp,LOCK_UN);fclose($fp);}
+}
+function pv_valid_login_input($login,$password): bool {
+    return is_string($login)&&is_string($password)&&trim($login)!==''&&strlen($login)<=200&&$password!==''&&strlen($password)<=1024;
+}
+function pv_auth_account($db,$login,$password,bool $adminOnly=false): ?array {
+    if (!pv_valid_login_input($login,$password)) return null;
+    $login=trim($login);
+    $stmt=mysqli_prepare($db,'SELECT id,login,password_hash,role FROM users WHERE login=?');
+    if (!$stmt) return null;
+    mysqli_stmt_bind_param($stmt,'s',$login);
+    if (!mysqli_stmt_execute($stmt)) {mysqli_stmt_close($stmt);return null;}
+    $r=mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));mysqli_stmt_close($stmt);
+    $hash=$r['password_hash']??'$2y$10$123456789012345678901uQ5vOG0cDPr5uS7cxJfOlTOs3.xW5z6y';
+    $valid=password_verify($password,(string)$hash);
+    if (!$r||!$valid||($adminOnly&&$r['role']!=='admin')) return null;
+    return ['id'=>(int)$r['id'],'login'=>$r['login'],'name'=>$r['login'],'role'=>$r['role'],'cabinet_password_verified'=>true];
+}

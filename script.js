@@ -151,7 +151,7 @@ function updateUserUI() {
     const authBtn = document.getElementById('auth-btn');
     if (!authBtn) return;
     if (state.user) {
-        authBtn.innerHTML = `<i class="fa-solid fa-user-check"></i> ${state.user.name || state.user.login || 'Кабинет'} <i class="fa-solid fa-chevron-down"></i>`;
+        authBtn.innerHTML = `<i class="fa-solid fa-user-check"></i> ${escapeHtml(state.user.name || state.user.login || 'Кабинет')} <i class="fa-solid fa-chevron-down"></i>`;
         authBtn.onclick = showUserMenu;
     } else {
         authBtn.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Войти`;
@@ -203,7 +203,7 @@ async function handleAuthSubmit(e) {
 
 function showUserMenu() {
     if (confirm(`Вы вошли как ${state.user?.name || 'Пользователь'}.\nХотите выйти из профиля?`)) {
-        fetch('index.php?api=logout').then(() => {
+        fetch('index.php?api=logout', {method:'POST'}).then(() => {
             state.user = null;
             updateUserUI();
             showToast('Вы вышли из системы');
@@ -1177,7 +1177,7 @@ function showToast(message) {
         toast.style.transition = 'all 0.3s ease';
         document.body.appendChild(toast);
     }
-    toast.innerHTML = `<i class="fa-solid fa-beer-mug-empty" style="color: #fbbf24; margin-right: 8px;"></i> ${message}`;
+    toast.innerHTML = `<i class="fa-solid fa-beer-mug-empty" style="color: #fbbf24; margin-right: 8px;"></i> ${escapeHtml(message)}`;
     toast.style.opacity = '1';
     toast.style.transform = 'translateY(0)';
 
