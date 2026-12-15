@@ -194,7 +194,7 @@ function authenticate_user($login,$password) {
     if (!pv_login_limit()) return ['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'];
     $user=pv_auth_account(get_db_connection(),$login,$password);
     if (!$user && ($normalized=pv_registration_phone($login)) !== null && substr($normalized,1)!==$login) $user=pv_auth_account(get_db_connection(),substr($normalized,1),$password);
-    if (!$user) return ['success'=>false,'message'=>'Неверный логин или пароль'];
+    if (!$user) return ['success'=>false,'message'=>'Неверный телефон или пароль'];
     pv_login_session($user);
     return ['success'=>true,'role'=>$user['role'],'user'=>get_current_user_data()];
 }
@@ -1312,8 +1312,8 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 
             <form id="login-form" onsubmit="handleAuthSubmit(event)">
                 <div class="form-group">
-                    <label class="form-label" for="auth-login">Телефон или логин</label>
-                    <input type="text" id="auth-login" class="form-control" placeholder="Введите телефон или логин" required autocomplete="username" />
+                    <label class="form-label" for="auth-login">Телефон</label>
+                    <input type="tel" id="auth-login" class="form-control" value="+7 " placeholder="+7 (978) 123-45-67" required pattern="\+7 \([0-9]{3}\) [0-9]{3}-[0-9]{2}-[0-9]{2}" autocomplete="username" inputmode="numeric" />
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="auth-password">Пароль</label>
@@ -1519,8 +1519,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         }
 
         /* ---------- 26.3. Авторизация / регистрация ---------- */
-        const regPhone = document.getElementById('reg-phone');
-        if (regPhone) {
+        for (const regPhone of [document.getElementById('reg-phone'), document.getElementById('auth-login')].filter(Boolean)) {
             const formatPhone = digits => {
                 const d = digits.slice(0,10);
                 return '+7 ' + (d.length ? '(' + d.slice(0,3) + (d.length >= 3 ? ') ' : '') : '') + d.slice(3,6) + (d.length > 6 ? '-' + d.slice(6,8) : '') + (d.length > 8 ? '-' + d.slice(8,10) : '');
