@@ -455,10 +455,12 @@ function handle_api_requests() {
             break;
 
         case 'registration_start':
+            if (get_setting('cabinet_public_enabled', '1') !== '1') send_json_response(['success'=>false,'message'=>'Личный кабинет в разработке. Регистрация временно недоступна.'],403);
             send_json_response(pv_registration_start());
             break;
 
         case 'register':
+            if (get_setting('cabinet_public_enabled', '1') !== '1') send_json_response(['success'=>false,'message'=>'Личный кабинет в разработке. Регистрация временно недоступна.'],403);
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
 
             $raw = file_get_contents('php://input',false,null,0,16385);
@@ -602,6 +604,7 @@ $combos     = get_combos();
 $shops      = get_shops();
 
 $is_admin_view  = is_admin();
+$registration_enabled = get_setting('cabinet_public_enabled', '1') === '1';
 $cart_enabled   = $is_admin_view || get_setting('cart_enabled', '1') === '1';
 $combos_enabled = $is_admin_view || get_setting('combos_enabled', '1') === '1';
 $hide_no_photo  = !$is_admin_view && get_setting('hide_no_photo', '0') === '1';
@@ -1322,6 +1325,13 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 </button>
             </form>
 
+            <?php if (!$registration_enabled): ?>
+            <div id="registration-unavailable" style="display:none;text-align:center;padding:20px 0;">
+                <i class="fa-solid fa-screwdriver-wrench" style="font-size:2rem;margin-bottom:12px;"></i>
+                <h3>Личный кабинет в разработке</h3>
+                <p>Регистрация временно недоступна. Скоро здесь появятся новые возможности!</p>
+            </div>
+            <?php else: ?>
             <form id="register-form" style="display: none;" onsubmit="handleRegisterSubmit(event)">
                 <div aria-hidden="true" inert style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
                     <label for="reg-website">Сайт</label>
@@ -1351,6 +1361,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     <i class="fa-solid fa-user-plus"></i> Зарегистрироваться
                 </button>
             </form>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -1506,7 +1517,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         if (authBtnEl) {
             authBtnEl.addEventListener('click', () => {
                 const regForm = document.getElementById('register-form');
-                if (regForm && regForm.style.display !== 'none') {
+                if ((regForm && regForm.style.display !== 'none') || document.getElementById('registration-unavailable')) {
                     showAuthTab('login');
                 }
             });
@@ -1542,6 +1553,8 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         }
         function showAuthTab(tab) {
             const isLogin = tab === 'login';
+            const unavailable = document.getElementById('registration-unavailable');
+            if (unavailable) unavailable.style.display = isLogin ? 'none' : 'block';
             const loginForm = document.getElementById('login-form');
             const regForm = document.getElementById('register-form');
             const loginBtn = document.getElementById('tab-login-btn');
@@ -1555,7 +1568,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             if (regBtn) regBtn.className = 'btn ' + (isLogin ? 'btn-secondary' : 'btn-primary');
             if (title) title.textContent = isLogin ? 'Авторизация' : 'Регистрация';
             if (errEl) errEl.style.display = 'none';
-            if (!isLogin) regStart().catch(() => {});
+            if (!isLogin && regForm) regStart().catch(() => {});
         }
 
         async function handleRegisterSubmit(e) {
