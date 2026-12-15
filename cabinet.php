@@ -230,6 +230,8 @@ mysqli_stmt_bind_param($pq, 'i', $user_id);
 mysqli_stmt_execute($pq);
 $pr = mysqli_stmt_get_result($pq);
 while ($promo = mysqli_fetch_assoc($pr)) $loyalty_promos[] = $promo;
+require_once __DIR__.'/loyalty_manual_promo.php';
+$loyalty_promos=pv_manual_promo_sync($loyalty_promos,$user_id);
 try {$loyalty_promos=array_merge(lottery_promos($user_id),$loyalty_promos);}catch(Throwable $e){error_log('Lottery prizes unavailable: '.get_class($e));}
 if (!$loyalty_unavailable && $real_card && (int)$real_card['is_active']===1) {
     try {

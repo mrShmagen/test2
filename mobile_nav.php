@@ -7,7 +7,7 @@ require_once __DIR__.'/cabinet_access.php';
 require_once __DIR__.'/cabinet_menu.php';
 $navUser = $_SESSION['user'] ?? null;
 $navDb = function_exists('get_db_connection') ? get_db_connection() : ($db ?? null);
-$navCabinetAllowed = pv_cabinet_allowed($navDb, $navUser);
+$navCabinetAllowed = (int)($navUser['id'] ?? 0) > 0 && pv_cabinet_allowed($navDb, $navUser);
 $navLogin = !$navCabinetAllowed && (!(int)($navUser['id'] ?? 0) ||
     (pv_cabinet_audience($navUser) === 'user_3' && empty($navUser['cabinet_password_verified'])));
 $navColumns = $navCabinetAllowed ? 5 : ($navLogin ? 4 : 3);
@@ -86,7 +86,11 @@ $navColumns = $navCabinetAllowed ? 5 : ($navLogin ? 4 : 3);
  if(page==='index.php'){
  var dest=new URLSearchParams(location.search).get('open_cabinet');
  if(dest==='profile'||dest==='loyalty'||dest==='card'||dest==='login'){
- document.addEventListener('DOMContentLoaded',function(){if(typeof openModal==='function')openModal('auth-modal');});
+ document.addEventListener('DOMContentLoaded',function(){
+ var age=document.getElementById('age-modal');
+ function showLogin(){if(age&&age.classList.contains('active'))return false;if(typeof showAuthTab==='function')showAuthTab('login');if(typeof openModal==='function')openModal('auth-modal');return true;}
+ if(!showLogin()&&age){var observer=new MutationObserver(function(){if(showLogin())observer.disconnect();});observer.observe(age,{attributes:true,attributeFilter:['class']});}
+ });
  }
  }
 })();

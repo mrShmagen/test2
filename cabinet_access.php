@@ -8,6 +8,7 @@ function pv_cabinet_audience(?array $user): string
 
 function pv_cabinet_allowed($db, ?array $user): bool
 {
+    if (!$user || (int)($user['id'] ?? 0) <= 0) return false;
     $audience = pv_cabinet_audience($user);
     if ($audience === 'admin') return true;
     if ($audience === 'user_3' && empty($user['cabinet_password_verified'])) return false;
