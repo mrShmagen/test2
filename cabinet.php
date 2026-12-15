@@ -291,7 +291,6 @@ $combos_enabled = $is_admin_view || get_setting('combos_enabled', '1') === '1';
 
 $form_name  = $user['name'] ?? '';
 $form_birth = $user['birth_date'] ?? '';
-$form_new_login = '';
 
 /* ---------- Изображения-заглушки по категории ---------- */
 function get_no_photo_url($category_name = null) {
@@ -414,10 +413,8 @@ try {
 if (isset($_POST['update_credentials'])) {
     $active_tab = 'security';
     $current  = $_POST['current_password'] ?? '';
-    $new_login = trim($_POST['new_login'] ?? '');
     $new_pass  = $_POST['new_password'] ?? '';
     $new_pass2 = $_POST['confirm_password'] ?? '';
-    $form_new_login = $new_login;
 
     $stmt = mysqli_prepare($db, 'SELECT password_hash FROM users WHERE id = ?');
     mysqli_stmt_bind_param($stmt, 'i', $user_id);
@@ -426,24 +423,12 @@ if (isset($_POST['update_credentials'])) {
 
     if (!$row || !password_verify($current, $row['password_hash'])) {
         $error = 'Текущий пароль неверен';
-    } elseif ($new_login !== '' && $new_login !== $user['login']) {
-        if (mb_strlen($new_login) < 3 || mb_strlen($new_login) > 50) {
-            $error = 'Логин: 3-50 символов';
-        } elseif (!preg_match('/^[a-zA-Z0-9_\-\.]+$/u', $new_login)) {
-            $error = 'Логин: только латиница, цифры, _ - .';
-        } else {
-            $chk = mysqli_prepare($db, 'SELECT id FROM users WHERE login = ? AND id != ?');
-            mysqli_stmt_bind_param($chk, 'si', $new_login, $user_id);
-            mysqli_stmt_execute($chk);
-            if (mysqli_fetch_assoc(mysqli_stmt_get_result($chk))) { $error = 'Логин уже занят'; }
-        }
     }
-    if (!$error && $new_pass !== '' && $new_pass !== $new_pass2) { $error = 'Пароли не совпадают'; }
-    if (!$error && $new_pass !== '' && strlen($new_pass) < 6) { $error = 'Пароль минимум 6 символов'; }
+    if (!$error && $new_pass !== $new_pass2) { $error = 'Пароли не совпадают'; }
+    if (!$error && strlen($new_pass) < 6) { $error = 'Пароль минимум 6 символов'; }
 
     if (!$error) {
         $fields = []; $types = ''; $params = [];
-        if ($new_login !== '' && $new_login !== $user['login']) { $fields[] = 'login = ?'; $types .= 's'; $params[] = $new_login; }
         if ($new_pass !== '') { $fields[] = 'password_hash = ?'; $types .= 's'; $params[] = password_hash($new_pass, PASSWORD_DEFAULT); }
         if (!empty($fields)) {
             $types .= 'i'; $params[] = $user_id;
@@ -451,8 +436,7 @@ if (isset($_POST['update_credentials'])) {
             $stmt = mysqli_prepare($db, $sql);
             mysqli_stmt_bind_param($stmt, $types, ...$params);
             mysqli_stmt_execute($stmt);
-            if ($new_login !== '') { $user['login'] = $new_login; $_SESSION['user']['login'] = $new_login; }
-            $message = 'Учётные данные обновлены';
+            $message = 'Пароль обновлён';
         } else {
             $message = 'Изменений нет';
         }
@@ -1059,8 +1043,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
             <?php endif; ?>
             <div class="cabinet-panel <?= $active_tab === 'security' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header">
-                    <h2><i class="fa-solid fa-key" style="color: var(--gold-primary, #f59e0b); margin-right: 8px;"></i> Логин и пароль</h2>
-                    <p>Для изменения учётных данных подтвердите текущий пароль</p>
+                    <h2><i class="fa-solid fa-key" style="color: var(--gold-primary, #f59e0b); margin-right: 8px;"></i> Изменение пароля</h2>
+                    <p>Для изменения пароля подтвердите текущий пароль</p>
                 </div>
 
                 <form method="POST"><?= pv_csrf_input() ?>
@@ -1073,16 +1057,12 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
 
                     <div class="cabinet-form-grid">
                         <div class="form-group">
-                            <label class="form-label" for="new_login">Новый логин <small style="color:var(--text-muted,#6b7280);">(пусто = не менять)</small></label>
-                            <input type="text" name="new_login" id="new_login" class="form-control" value="<?= htmlspecialchars($form_new_login) ?>" placeholder="<?= htmlspecialchars($user['login']) ?>" autocomplete="username" />
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label" for="new_password">Новый пароль <small style="color:var(--text-muted,#6b7280);">(пусто = не менять)</small></label>
-                            <input type="password" name="new_password" id="new_password" class="form-control" placeholder="Минимум 6 символов" autocomplete="new-password" />
+                            <label class="form-label" for="new_password">Новый пароль</label>
+                            <input type="password" name="new_password" id="new_password" class="form-control" required placeholder="Минимум 6 символов" autocomplete="new-password" />
                         </div>
                         <div class="form-group" style="grid-column: 1 / -1;">
                             <label class="form-label" for="confirm_password">Подтвердите новый пароль</label>
-                            <input type="password" name="confirm_password" id="confirm_password" class="form-control" placeholder="Повторите новый пароль" autocomplete="new-password" />
+                            <input type="password" name="confirm_password" id="confirm_password" class="form-control" required placeholder="Повторите новый пароль" autocomplete="new-password" />
                         </div>
                     </div>
 
