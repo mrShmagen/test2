@@ -820,9 +820,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                         <i class="fa-solid fa-basket-shopping" style="color: var(--gold-primary);"></i>
                     </a>
                     <div class="user-menu-wrap" id="user-menu">
-                        <button type="button" class="btn btn-outline btn-sm user-menu-toggle">
-                            <i class="fa-solid fa-user"></i>
-                            <span class="user-menu-name"><?= htmlspecialchars($user['login']) ?></span>
+                        <button type="button" class="btn btn-outline btn-sm user-menu-toggle" aria-label="Личный кабинет" title="Личный кабинет">
+                            <i class="fa-solid fa-user-circle" style="font-size:1.2rem;"></i>
                             <i class="fa-solid fa-chevron-down" style="font-size:.7rem;opacity:.7;"></i>
                         </button>
                         <div class="user-menu-dropdown">
