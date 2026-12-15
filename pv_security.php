@@ -83,7 +83,6 @@ function pv_login_limit(): bool {
 }
 // The cookie is only a supplementary anti-abuse signal, not verified identity.
 function pv_registration_limit(): bool {
-    $ip=(string)($_SERVER['REMOTE_ADDR']??'unknown');
     $name='PVREG'.substr(hash('sha256',__DIR__),0,12);
     $device=$_COOKIE[$name]??'';
     if (!is_string($device)||!preg_match('/\A[a-f0-9]{64}\z/',$device)) {
@@ -93,9 +92,56 @@ function pv_registration_limit(): bool {
         $_COOKIE[$name]=$device;
     }
     return pv_rate_limit('reg-device',$device,3,86400)
-        && pv_rate_limit('reg-ip-short',$ip,5,900)
-        && pv_rate_limit('reg-ip-day',$ip,20,86400)
         && pv_rate_limit('reg-global','all',100,900);
+}
+// Registration form tokens are session-bound, bounded and single-use on success.
+function pv_registration_start(): array {
+    $now=time();
+    $forms=(array)($_SESSION['pv_registration_forms']??[]);
+    $forms=array_filter($forms,static function($f)use($now){
+        return is_array($f)&&isset($f['created'])&&$f['created']>=$now-3600;
+    });
+    $forms=array_slice($forms,-7,null,true);
+    $token=bin2hex(random_bytes(24));
+    $forms[$token]=['created'=>$now];
+    $_SESSION['pv_registration_forms']=$forms;
+    return ['success'=>true,'registration_token'=>$token];
+}
+function pv_registration_check(array $input): array {
+    $token=$input['registration_token']??null;
+    $trap=$input['website']??null;
+    $answer=$input['captcha_answer']??null;
+    $forms=&$_SESSION['pv_registration_forms'];
+    if (!is_string($token)||!preg_match('/\A[a-f0-9]{48}\z/',$token)
+        ||!is_array($forms)||!isset($forms[$token])||$forms[$token]['created']<time()-3600) {
+        return ['success'=>false,'registration_restart'=>true,'message'=>'Обновите проверку и повторите регистрацию.'];
+    }
+    $form=&$forms[$token];
+    $challenge=isset($form['answer']);
+    $form['attempts']=(int)($form['attempts']??0)+1;
+    $suspicious=!is_string($trap)||$trap!==''||time()-$form['created']<3||$form['attempts']>=3;
+    if (!$challenge && !$suspicious) return ['success'=>true];
+    if ($challenge && is_string($trap)&&$trap===''&&is_string($answer)
+        && preg_match('/\A[0-9]{1,2}\z/',$answer)&&(int)$answer===$form['answer']) {
+        $form['verified']=true;
+        return ['success'=>true];
+    }
+    if (!empty($form['verified'])&&is_string($trap)&&$trap==='') return ['success'=>true];
+    $a=random_int(1,9);$b=random_int(1,9);
+    $form['answer']=$a+$b;
+    unset($form['verified']);
+    return ['success'=>false,'captcha_required'=>true,'captcha_question'=>$a.' + '.$b.' = ?','message'=>'Пожалуйста, решите простой пример.'];
+}
+function pv_registration_consume(string $token): void {
+    unset($_SESSION['pv_registration_forms'][$token]);
+}
+function pv_registration_phone($input): ?string {
+    if (!is_string($input)||strlen($input)>40||!preg_match('/\A[+0-9 ()-]+\z/',$input)) return null;
+    $digits=preg_replace('/[^0-9]/','',$input);
+    if (strlen($digits)===10) $digits='7'.$digits;
+    elseif (strlen($digits)===11&&$digits[0]==='8') $digits='7'.substr($digits,1);
+    if (!preg_match('/\A7[0-9]{10}\z/',$digits)) return null;
+    return '+'.$digits;
 }
 function pv_valid_login_input($login,$password): bool {
     return is_string($login)&&is_string($password)&&trim($login)!==''&&strlen($login)<=200&&$password!==''&&strlen($password)<=1024;

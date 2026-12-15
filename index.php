@@ -356,7 +356,7 @@ function handle_api_requests() {
     if (!is_string($action)||$action==='') return;
     if ($_SERVER['REQUEST_METHOD']==='POST' && (int)($_SERVER['CONTENT_LENGTH']??0)>16384) send_json_response(['success'=>false,'message'=>'Слишком большой запрос.'],413);
     if ($_SERVER['REQUEST_METHOD']==='POST' && !pv_same_origin($action==='native_auth')) send_json_response(['success'=>false,'message'=>'Запрос отклонён.'],403);
-    if (in_array($action,['auth','register','native_auth','logout','order'],true) && $_SERVER['REQUEST_METHOD']!=='POST') send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
+    if (in_array($action,['auth','register','registration_start','native_auth','logout','order'],true) && $_SERVER['REQUEST_METHOD']!=='POST') send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
 
     switch ($action) {
 
@@ -454,12 +454,20 @@ function handle_api_requests() {
             }
             break;
 
+        case 'registration_start':
+            send_json_response(pv_registration_start());
+            break;
+
         case 'register':
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
 
             $raw = file_get_contents('php://input',false,null,0,16385);
             $input = json_decode($raw, true) ?? $_POST;
-            if (!pv_registration_limit()) send_json_response(['success'=>false,'message'=>'Слишком много попыток регистрации. Повторите позже.'],429);
+            if (!is_array($input)) send_json_response(['success'=>false,'message'=>'Некорректные данные.'],400);
+            $phone=pv_registration_phone($input['phone']??null);
+            if ($phone===null) send_json_response(['success'=>false,'message'=>'Введите номер телефона в формате +7 (999) 123-45-67.'],400);
+            $check=pv_registration_check($input);
+            if (!$check['success']) send_json_response($check,400);
             $login=$input['login']??null;$password=$input['password']??null;$confirm=$input['confirm']??null;
             if(!pv_valid_login_input($login,$password)||!is_string($confirm)||strlen($confirm)>1024) send_json_response(['success'=>false,'message'=>'Некорректные данные.'],400);
             $login=trim($login);
@@ -489,6 +497,26 @@ function handle_api_requests() {
 
             /* Проверка уникальности и создание */
             $db = get_db_connection();
+            $phone7=substr($phone,1);$phone10=substr($phone,2);$phone8='8'.$phone10;
+            $phoneStmt=mysqli_prepare($db,'SELECT id FROM users WHERE registration_phone=? OR (registration_phone IS NULL AND login IN (?,?,?,?)) LIMIT 1');
+            if (!$phoneStmt) {error_log('Pivland: registration phone migration required');send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);}
+            mysqli_stmt_bind_param($phoneStmt,'sssss',$phone,$phone7,$phone8,$phone10,$phone);
+            if (!mysqli_stmt_execute($phoneStmt)) {mysqli_stmt_close($phoneStmt);send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);}
+            $phoneExists=mysqli_fetch_assoc(mysqli_stmt_get_result($phoneStmt));
+            mysqli_stmt_close($phoneStmt);
+            if ($phoneExists) send_json_response(['success'=>false,'message'=>'Этот номер телефона уже используется.'],409);
+
+            // Existing linked cards may already contain a phone from 1C.
+            // Compare common Russian formats, without modifying card data.
+            try {
+                require_once __DIR__.'/loyalty_1c.php';
+                $registeredPhone=loyalty1c_db()->prepare("SELECT 1 FROM loyalty_cards_1c WHERE user_id IS NOT NULL AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone,'+',''),' ',''),'-',''),'(',''),')','') IN (?,?,?) LIMIT 1");
+                $registeredPhone->execute([$phone7,$phone8,$phone10]);
+                if ($registeredPhone->fetchColumn()!==false) send_json_response(['success'=>false,'message'=>'Этот номер телефона уже используется.'],409);
+            } catch (Throwable $e) {
+                error_log('Pivland: linked phone check unavailable');
+                send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна. Попробуйте позже.'],503);
+            }
             $stmt = mysqli_prepare($db, "SELECT id FROM users WHERE login = ?");
             mysqli_stmt_bind_param($stmt, "s", $login);
             mysqli_stmt_execute($stmt);
@@ -496,10 +524,13 @@ function handle_api_requests() {
                 send_json_response(['success' => false, 'message' => 'Пользователь с таким логином уже существует'], 409);
             }
 
+            if (!pv_registration_limit()) send_json_response(['success'=>false,'message'=>'Слишком много попыток регистрации. Повторите позже.'],429);
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = mysqli_prepare($db, "INSERT INTO users (login, password_hash, role) VALUES (?, ?, 'user')");
-            mysqli_stmt_bind_param($stmt, "ss", $login, $hash);
+            $stmt = mysqli_prepare($db, "INSERT INTO users (login, password_hash, role, registration_phone) VALUES (?, ?, 'user', ?)");
+            if (!$stmt) send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);
+            mysqli_stmt_bind_param($stmt, "sss", $login, $hash, $phone);
             if (mysqli_stmt_execute($stmt)) {
+                pv_registration_consume($input['registration_token']);
                 pv_login_session(['id'=>(int)mysqli_insert_id($db),'login'=>$login,'role'=>'user','name'=>$login,'cabinet_password_verified'=>true]);
                 send_json_response([
                     'success' => true,
@@ -507,6 +538,7 @@ function handle_api_requests() {
                     'message' => 'Регистрация успешна'
                 ]);
             } else {
+                if (mysqli_stmt_errno($stmt)===1062) send_json_response(['success'=>false,'message'=>'Этот логин или номер телефона уже используется.'],409);
                 send_json_response(['success' => false, 'message' => 'Ошибка при создании пользователя'], 500);
             }
             break;
@@ -1291,9 +1323,17 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             </form>
 
             <form id="register-form" style="display: none;" onsubmit="handleRegisterSubmit(event)">
+                <div aria-hidden="true" inert style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
+                    <label for="reg-website">Сайт</label>
+                    <input type="text" id="reg-website" name="website" tabindex="-1" autocomplete="off" />
+                </div>
                 <div class="form-group">
                     <label class="form-label" for="reg-login">Логин <small style="color: var(--text-muted);">(минимум 3 символа)</small></label>
                     <input type="text" id="reg-login" class="form-control" placeholder="Придумайте логин" required minlength="3" maxlength="50" autocomplete="username" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="reg-phone">Телефон</label>
+                    <input type="tel" id="reg-phone" class="form-control" placeholder="+7 (999) 123-45-67" required maxlength="40" autocomplete="tel" />
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="reg-password">Пароль <small style="color: var(--text-muted);">(минимум 8 символов)</small></label>
@@ -1303,7 +1343,11 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     <label class="form-label" for="reg-confirm">Подтвердите пароль</label>
                     <input type="password" id="reg-confirm" class="form-control" placeholder="Повторите пароль" required minlength="8" autocomplete="new-password" />
                 </div>
-                <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 10px;">
+                <div class="form-group" id="reg-captcha" hidden style="display:none;">
+                    <label class="form-label" for="reg-captcha-answer" id="reg-captcha-question"></label>
+                    <input type="text" id="reg-captcha-answer" class="form-control" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" autocomplete="off" disabled />
+                </div>
+                <button type="submit" id="reg-submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 10px;">
                     <i class="fa-solid fa-user-plus"></i> Зарегистрироваться
                 </button>
             </form>
@@ -1469,6 +1513,33 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         }
 
         /* ---------- 26.3. Авторизация / регистрация ---------- */
+        let regToken = '';
+        let regStartPromise = null;
+        let regSubmitting = false;
+        function regSetCaptcha(question) {
+            const box = document.getElementById('reg-captcha');
+            const answer = document.getElementById('reg-captcha-answer');
+            box.hidden = !question;
+            box.style.display = question ? '' : 'none';
+            answer.disabled = !question;
+            answer.required = !!question;
+            answer.value = '';
+            document.getElementById('reg-captcha-question').textContent = question || '';
+        }
+        async function regStart() {
+            if (regToken) return regToken;
+            if (!regStartPromise) {
+                regStartPromise = fetch('index.php?api=registration_start', {
+                    method: 'POST', credentials: 'same-origin', cache: 'no-store'
+                }).then(async res => {
+                    const data = await res.json();
+                    if (!res.ok || !data.success || !data.registration_token) throw new Error('registration_start');
+                    regToken = data.registration_token;
+                    return regToken;
+                }).finally(() => { regStartPromise = null; });
+            }
+            return regStartPromise;
+        }
         function showAuthTab(tab) {
             const isLogin = tab === 'login';
             const loginForm = document.getElementById('login-form');
@@ -1484,23 +1555,34 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             if (regBtn) regBtn.className = 'btn ' + (isLogin ? 'btn-secondary' : 'btn-primary');
             if (title) title.textContent = isLogin ? 'Авторизация' : 'Регистрация';
             if (errEl) errEl.style.display = 'none';
+            if (!isLogin) regStart().catch(() => {});
         }
 
         async function handleRegisterSubmit(e) {
             e.preventDefault();
+            if (regSubmitting) return;
+            regSubmitting = true;
+            const submit = document.getElementById('reg-submit');
+            submit.disabled = true;
             const login = document.getElementById('reg-login').value.trim();
+            const phone = document.getElementById('reg-phone').value.trim();
             const password = document.getElementById('reg-password').value;
             const confirm = document.getElementById('reg-confirm').value;
             const errorEl = document.getElementById('auth-error');
 
             try {
+                const registration_token = await regStart();
+                const website = document.getElementById('reg-website').value;
+                const captcha_answer = document.getElementById('reg-captcha-answer').value;
                 const res = await fetch('index.php?api=register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ login, password, confirm })
+                    body: JSON.stringify({ login, phone, password, confirm, registration_token, website, captcha_answer })
                 });
                 const data = await res.json();
                 if (data.success) {
+                    regToken = '';
+                    regSetCaptcha('');
                     state.user = data.user;
                     closeModal('auth-modal');
                     if (data.user.cabinet_allowed) {
@@ -1514,6 +1596,16 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                         alert(`Добро пожаловать, ${login}!`);
                     }
                 } else {
+                    if (data.registration_restart) {
+                        regToken = '';
+                        regSetCaptcha('');
+                        regStart().catch(() => {});
+                    }
+                    if (data.captcha_required) {
+                        document.getElementById('reg-website').value = '';
+                        regSetCaptcha(data.captcha_question);
+                        document.getElementById('reg-captcha-answer').focus();
+                    }
                     if (errorEl) {
                         errorEl.textContent = data.message || 'Ошибка регистрации';
                         errorEl.style.display = 'block';
@@ -1524,6 +1616,9 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     errorEl.textContent = 'Ошибка соединения с сервером';
                     errorEl.style.display = 'block';
                 }
+            } finally {
+                regSubmitting = false;
+                submit.disabled = false;
             }
         }
 
