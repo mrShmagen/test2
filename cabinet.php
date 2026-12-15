@@ -815,9 +815,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 </nav>
 
                 <div class="header-actions">
-                    <a class="pv-mobile-phone" href="tel:+79180642817" aria-label="Позвонить"><i class="fa-solid fa-phone-volume"></i></a>
-                    <a href="index.php" class="cart-btn" title="Корзина" style="text-decoration: none;">
-                        <i class="fa-solid fa-basket-shopping" style="color: var(--gold-primary);"></i>
+                    <a href="tel:+79180642817" class="header-phone" aria-label="Телефон офиса" title="Телефон офиса">
+                        <i class="fa-solid fa-phone-volume"></i>
                     </a>
                     <div class="user-menu-wrap" id="user-menu">
                         <button type="button" class="btn btn-outline btn-sm user-menu-toggle" aria-label="Личный кабинет" title="Личный кабинет">
