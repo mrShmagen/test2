@@ -193,6 +193,7 @@ function get_current_user_data() {
 function authenticate_user($login,$password) {
     if (!pv_login_limit()) return ['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'];
     $user=pv_auth_account(get_db_connection(),$login,$password);
+    if (!$user && ($normalized=pv_registration_phone($login)) !== null && substr($normalized,1)!==$login) $user=pv_auth_account(get_db_connection(),substr($normalized,1),$password);
     if (!$user) return ['success'=>false,'message'=>'Неверный логин или пароль'];
     pv_login_session($user);
     return ['success'=>true,'role'=>$user['role'],'user'=>get_current_user_data()];
@@ -470,7 +471,7 @@ function handle_api_requests() {
             if ($phone===null) send_json_response(['success'=>false,'message'=>'Введите номер телефона в формате +7 (999) 123-45-67.'],400);
             $check=pv_registration_check($input);
             if (!$check['success']) send_json_response($check,400);
-            $login=$input['login']??null;$password=$input['password']??null;$confirm=$input['confirm']??null;
+            $login=substr($phone,1);$password=$input['password']??null;$confirm=$input['confirm']??null;
             if(!pv_valid_login_input($login,$password)||!is_string($confirm)||strlen($confirm)>1024) send_json_response(['success'=>false,'message'=>'Некорректные данные.'],400);
             $login=trim($login);
 
@@ -1313,8 +1314,8 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 
             <form id="login-form" onsubmit="handleAuthSubmit(event)">
                 <div class="form-group">
-                    <label class="form-label" for="auth-login">Логин</label>
-                    <input type="text" id="auth-login" class="form-control" placeholder="Введите логин" required autocomplete="username" />
+                    <label class="form-label" for="auth-login">Телефон или логин</label>
+                    <input type="text" id="auth-login" class="form-control" placeholder="Введите телефон или логин" required autocomplete="username" />
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="auth-password">Пароль</label>
@@ -1338,12 +1339,8 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     <input type="text" id="reg-website" name="website" tabindex="-1" autocomplete="off" />
                 </div>
                 <div class="form-group">
-                    <label class="form-label" for="reg-login">Логин <small style="color: var(--text-muted);">(минимум 3 символа)</small></label>
-                    <input type="text" id="reg-login" class="form-control" placeholder="Придумайте логин" required minlength="3" maxlength="50" autocomplete="username" />
-                </div>
-                <div class="form-group">
                     <label class="form-label" for="reg-phone">Телефон</label>
-                    <input type="tel" id="reg-phone" class="form-control" placeholder="+7 (999) 123-45-67" required maxlength="40" autocomplete="tel" />
+                    <input type="tel" id="reg-phone" class="form-control" value="+7 " placeholder="+7 (978) 123-45-67" required pattern="\+7 \([0-9]{3}\) [0-9]{3}-[0-9]{2}-[0-9]{2}" autocomplete="tel" inputmode="numeric" />
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="reg-password">Пароль <small style="color: var(--text-muted);">(минимум 8 символов)</small></label>
@@ -1524,6 +1521,28 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         }
 
         /* ---------- 26.3. Авторизация / регистрация ---------- */
+        const regPhone = document.getElementById('reg-phone');
+        if (regPhone) {
+            const formatPhone = digits => {
+                const d = digits.slice(0,10);
+                return '+7 ' + (d.length ? '(' + d.slice(0,3) + (d.length >= 3 ? ') ' : '') : '') + d.slice(3,6) + (d.length > 6 ? '-' + d.slice(6,8) : '') + (d.length > 8 ? '-' + d.slice(8,10) : '');
+            };
+            let previous = '';
+            regPhone.addEventListener('input', e => {
+                let raw = regPhone.value;
+                let d = raw.startsWith('+7') ? raw.slice(2).replace(/\D/g,'') : raw.replace(/\D/g,'');
+                if (d.length === 11 && /^[78]/.test(d)) d = d.slice(1);
+                if (e.inputType === 'deleteContentBackward' && d === previous && d.length) d = d.slice(0,-1);
+                previous = d.slice(0,10);
+                regPhone.value = formatPhone(previous);
+            });
+            regPhone.addEventListener('paste', e => {
+                const d = e.clipboardData.getData('text').replace(/\D/g,'');
+                if (d.length === 10 || (d.length === 11 && /^[78]/.test(d))) {
+                    e.preventDefault(); previous = d.slice(-10); regPhone.value = formatPhone(previous);
+                }
+            });
+        }
         let regToken = '';
         let regStartPromise = null;
         let regSubmitting = false;
@@ -1577,8 +1596,8 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             regSubmitting = true;
             const submit = document.getElementById('reg-submit');
             submit.disabled = true;
-            const login = document.getElementById('reg-login').value.trim();
             const phone = document.getElementById('reg-phone').value.trim();
+            const login = phone.replace(/\D/g, '');
             const password = document.getElementById('reg-password').value;
             const confirm = document.getElementById('reg-confirm').value;
             const errorEl = document.getElementById('auth-error');
