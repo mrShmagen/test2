@@ -3406,3 +3406,27 @@ body .pv-catalog-rail-panel button > i.pv-ach-art{width:32px;height:32px;min-wid
  .pv-brew-grid{grid-template-columns:1fr}
  .pv-economy-empty{padding:25px 12px}
 }
+
+/* Compact recipe lists on the exchange, warehouse and purchase history. */
+.pv-recipe-list{display:flex;flex-direction:column;min-width:0}
+.pv-recipe-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #78553080;font-size:.86rem}
+.pv-recipe-row:last-child{border-bottom:0}
+.pv-recipe-offer{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto}
+.pv-recipe-name{display:flex;align-items:center;gap:9px;min-width:0}
+.pv-recipe-name>i{flex-shrink:0;color:#e3b15b;font-size:1.15rem}
+.pv-recipe-name>div,.pv-recipe-seller{min-width:0;overflow-wrap:anywhere}
+.pv-recipe-name strong{display:block;color:#ffe6bb;font-size:.92rem;line-height:1.3}
+.pv-recipe-row small{display:block;font-size:.75rem;line-height:1.35;color:var(--text-secondary)}
+.pv-recipe-seller>span{display:block}
+.pv-recipe-row form{margin:0;min-width:0}
+.pv-recipe-row .btn,.pv-recipe-amount{white-space:nowrap;justify-self:end}
+.pv-recipe-row .btn{min-height:36px;padding:7px 10px}
+.pv-recipe-amount{color:#ffe5ae}
+@media(max-width:900px){
+ .pv-recipe-offer{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
+ .pv-recipe-offer .pv-recipe-name{grid-column:1;grid-row:1}
+ .pv-recipe-offer .pv-recipe-seller{grid-column:1;grid-row:2;padding-left:25px;font-size:.75rem}
+ .pv-recipe-offer .pv-recipe-seller>span,.pv-recipe-offer .pv-recipe-seller small{display:inline}
+ .pv-recipe-offer .pv-recipe-seller small::before{content:' · '}
+ .pv-recipe-offer form{grid-column:2;grid-row:1/3;justify-self:end}
+}

@@ -61,21 +61,22 @@ $economyRarity = ['common'=>'Обычный','rare'=>'Редкий','unique'=>'�
         <?php if ($offers): ?>
             <div class="pv-economy-card">
                 <h3>Рецепты</h3>
-                <div class="pv-economy-grid">
+                <div class="pv-recipe-list">
                     <?php foreach ($offers as $offer): ?>
-                        <div class="pv-economy-tile">
-                            <i class="fa-solid fa-scroll" aria-hidden="true"></i>
-                            <strong><?= $economyEscape($offer['name']) ?></strong>
-                            <span><?= $economyEscape($economyRarity[$offer['rarity']] ?? $offer['rarity']) ?> · Навык <?= (int)$offer['required_skill'] ?></span>
-                            <span>Продавец: Пивляндия</span>
-                            <span>В наличии: без ограничений</span>
+                        <div class="pv-recipe-row pv-recipe-offer">
+                            <div class="pv-recipe-name">
+                                <i class="fa-solid fa-scroll" aria-hidden="true"></i>
+                                <div><strong><?= $economyEscape($offer['name']) ?></strong>
+                                <small><?= $economyEscape($economyRarity[$offer['rarity']] ?? $offer['rarity']) ?> · Навык <?= (int)$offer['required_skill'] ?></small></div>
+                            </div>
+                            <div class="pv-recipe-seller"><span>Пивляндия</span><small>Без ограничений</small></div>
                             <form method="POST" action="cabinet.php?tab=gold&amp;view=buy&amp;category=recipes">
                                 <?= pv_csrf_input() ?>
                                 <input type="hidden" name="buy_brewery_recipe" value="1">
                                 <input type="hidden" name="recipe_id" value="<?= (int)$offer['id'] ?>">
                                 <input type="hidden" name="expected_price" value="<?= (int)$offer['price_gold'] ?>">
                                 <input type="hidden" name="purchase_token" value="<?= bin2hex(random_bytes(32)) ?>">
-                                <button class="btn btn-outline btn-sm" type="submit">Купить за <?= (int)$offer['price_gold'] ?> <i class="fa-solid fa-coins" aria-hidden="true"></i><span> золотых</span></button>
+                                <button class="btn btn-outline btn-sm" type="submit" aria-label="Купить за <?= (int)$offer['price_gold'] ?> золотых">Купить · <?= (int)$offer['price_gold'] ?> <i class="fa-solid fa-coins" aria-hidden="true"></i></button>
                             </form>
                         </div>
                     <?php endforeach; ?>
@@ -117,12 +118,14 @@ $economyRarity = ['common'=>'Обычный','rare'=>'Редкий','unique'=>'�
         <div class="pv-economy-card">
             <h3>История покупок</h3>
             <?php if ($history): ?>
-                <div class="pv-economy-grid">
+                <div class="pv-recipe-list">
                 <?php foreach ($history as $purchase): ?>
-                    <div class="pv-economy-tile">
-                        <strong><?= $economyEscape($purchase['name']) ?></strong>
-                        <span>Пивляндия · <?= $economyEscape(date('d.m.Y H:i', strtotime($purchase['created_at']))) ?></span>
-                        <span>-<?= (int)$purchase['price_gold'] ?> <i class="fa-solid fa-coins" aria-hidden="true"></i> золотых</span>
+                    <div class="pv-recipe-row">
+                        <div class="pv-recipe-name"><i class="fa-solid fa-scroll" aria-hidden="true"></i><div>
+                            <strong><?= $economyEscape($purchase['name']) ?></strong>
+                            <small>Пивляндия · <?= $economyEscape(date('d.m.Y H:i', strtotime($purchase['created_at']))) ?></small>
+                        </div></div>
+                        <span class="pv-recipe-amount">-<?= (int)$purchase['price_gold'] ?> <i class="fa-solid fa-coins" aria-hidden="true"></i></span>
                     </div>
                 <?php endforeach; ?>
                 </div>
@@ -174,13 +177,14 @@ $economyRarity = ['common'=>'Обычный','rare'=>'Редкий','unique'=>'�
     <div class="pv-economy-card" id="brewery-warehouse">
         <h3>Склад игрока</h3>
         <?php if ($inventory): ?>
-            <div class="pv-economy-grid">
+            <div class="pv-recipe-list">
             <?php foreach ($inventory as $recipe): ?>
-                <div class="pv-economy-tile">
-                    <i class="fa-solid fa-scroll" aria-hidden="true"></i>
-                    <strong><?= $economyEscape($recipe['name']) ?></strong>
-                    <span><?= $economyEscape($economyRarity[$recipe['rarity']] ?? $recipe['rarity']) ?> · Навык <?= (int)$recipe['required_skill'] ?></span>
-                    <span>Количество: <?= (int)$recipe['quantity'] ?> шт.</span>
+                <div class="pv-recipe-row">
+                    <div class="pv-recipe-name"><i class="fa-solid fa-scroll" aria-hidden="true"></i><div>
+                        <strong><?= $economyEscape($recipe['name']) ?></strong>
+                        <small><?= $economyEscape($economyRarity[$recipe['rarity']] ?? $recipe['rarity']) ?> · Навык <?= (int)$recipe['required_skill'] ?></small>
+                    </div></div>
+                    <strong class="pv-recipe-amount"><?= (int)$recipe['quantity'] ?> шт.</strong>
                 </div>
             <?php endforeach; ?>
             </div>
