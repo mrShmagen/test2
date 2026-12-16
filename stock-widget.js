@@ -1,5 +1,13 @@
 (() => {
     const stock = window.stockSummary;
+    const lowStockNote = 'Фактическое наличие уточняйте в магазине.';
+    const shopCountText = count => `в ${count} ${count % 10 === 1 && count % 100 !== 11 ? 'магазине' : 'магазинах'}`;
+    function makeLowStockNote() {
+        const note = document.createElement('span');
+        note.className = 'stock-low-note';
+        note.textContent = lowStockNote;
+        return note;
+    }
     if (!stock || typeof stock !== 'object') return;
 
     const dialog = document.createElement('dialog');
@@ -71,10 +79,11 @@
             const address = document.createElement('span');
             const status = document.createElement('span');
             const available = Number(shop.quantity) > 0;
+            const low = available && Number(shop.is_low_stock) === 1;
             const price = Number(shop.price);
             name.textContent = shop.name;
             address.textContent = shop.address || '';
-            status.textContent = available ? 'В наличии' : 'Нет в наличии';
+            status.textContent = low ? 'Заканчивается' : (available ? 'В наличии' : 'Нет в наличии');
             item.className = 'stock-shop-row';
             name.className = 'stock-shop-name';
             address.className = 'stock-shop-addr';
@@ -89,9 +98,13 @@
                 amount.textContent = price.toLocaleString('ru-RU') + ' ₽';
                 info.appendChild(amount);
             }
-            status.className = available ? 'p-status stock-in' : 'p-status stock-out';
+            status.className = low ? 'p-status stock-low' : (available ? 'p-status stock-in' : 'p-status stock-out');
             info.appendChild(status);
             item.append(location, info);
+            if (low) {
+                item.classList.add('stock-shop-low-row');
+                item.appendChild(makeLowStockNote());
+            }
             list.appendChild(item);
         }
         results.replaceChildren(list);
@@ -112,7 +125,7 @@
 
         const currentRequest = ++requestId;
         try {
-            const response = await fetch('index.php?api=product_stock&product_id=' + encodeURIComponent(productId));
+            const response = await fetch('index.php?api=product_stock&product_id=' + encodeURIComponent(productId), {cache: 'no-store'});
             const result = await response.json();
             if (!response.ok || !result.success || !Array.isArray(result.data)) {
                 throw new Error('Stock unavailable');
@@ -137,17 +150,30 @@
             const body = bodySelector ? card.querySelector(bodySelector) : card;
             if (!body || body.querySelector('.pv-stock-label')) continue;
 
-            const count = Number(stock[card.dataset.productId]?.cnt) || 0;
+            const summary = stock[card.dataset.productId];
+            const count = Number(summary?.cnt) || 0;
+            const lowCount = Math.max(0, Math.min(count, Number(summary?.low_cnt) || 0));
+            const inCount = count - lowCount;
             const label = document.createElement('button');
             label.type = 'button';
             label.setAttribute('aria-haspopup', 'dialog');
             label.className = 'pv-stock-label stock-badge';
             label.classList.toggle('stock-empty', count <= 0);
             label.innerHTML = '<span class="sb-label"><i class="fa-solid fa-store" aria-hidden="true"></i> Наличие:</span><strong></strong>';
-            label.classList.toggle('is-available', count > 0);
-            label.querySelector('strong').textContent = count > 0
-                ? `в ${count} ${count % 10 === 1 && count % 100 !== 11 ? 'магазине' : 'магазинах'}`
-                : 'Нет в наличии';
+            label.classList.toggle('stock-low-only', lowCount > 0 && inCount === 0);
+            label.classList.toggle('is-available', inCount > 0);
+            const mainStatus = label.querySelector('strong');
+            mainStatus.textContent = inCount > 0 ? shopCountText(inCount)
+                : lowCount > 0 ? 'Заканчивается ' + shopCountText(lowCount) : 'Нет в наличии';
+            if (lowCount > 0) {
+                if (inCount > 0) {
+                    const lowStatus = document.createElement('strong');
+                    lowStatus.className = 'stock-low';
+                    lowStatus.textContent = 'Заканчивается ' + shopCountText(lowCount);
+                    label.appendChild(lowStatus);
+                }
+                label.appendChild(makeLowStockNote());
+            }
             const title = body.querySelector('.product-title, .product-page-title, .related-card-title, .favorite-card-title');
             label.addEventListener('click', event => {
                 event.preventDefault();

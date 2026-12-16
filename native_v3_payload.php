@@ -35,7 +35,7 @@ case 'receipts':
     $out['receipts']=$receipt_rows;$out['more']=$receipt_more;$out['page']=$receipt_page;$out['receipt_error']=$receipt_error;
     break;
 case 'favorites':
-    foreach($favorites_list as &$f){if(!$prices_enabled)unset($f['price']);$f['stock_count']=$favorites_stock_summary[(int)$f['id']]['cnt']??0;}unset($f);
+    foreach($favorites_list as &$f){if(!$prices_enabled)unset($f['price']);$f['stock_count']=$favorites_stock_summary[(int)$f['id']]['cnt']??0;$f['low_stock_count']=$favorites_stock_summary[(int)$f['id']]['low_cnt']??0;}unset($f);
     $out['favorites']=$favorites_list;
     break;
 case 'profile':

@@ -10,6 +10,7 @@ require_once __DIR__.'/pv_security.php';
 pv_session_start();
 
 include 'pass.php';
+require_once __DIR__.'/stock_availability.php';
 
 define('SITE_NAME', 'Пивляндия');
 define('SITE_SLOGAN', 'Сеть магазинов крафтового и разливного пива в Симферополе');
@@ -661,17 +662,23 @@ if (isset($_POST['save_site_settings'])) {
         http_response_code(403);
         exit('Обновите страницу настроек и повторите сохранение.');
     }
-    save_setting('cart_enabled', isset($_POST['cart_enabled']) ? '1' : '0');
-    save_setting('combos_enabled', isset($_POST['combos_enabled']) ? '1' : '0');
-    save_setting('hide_no_photo', isset($_POST['hide_no_photo']) ? '1' : '0');
-    save_setting('prices_enabled', isset($_POST['prices_enabled']) ? '1' : '0');
-    save_setting('hide_pwa_install', isset($_POST['hide_pwa_install']) ? '1' : '0');
-    save_setting('cabinet_public_enabled', isset($_POST['cabinet_public_enabled']) ? '1' : '0');
-    save_setting('cabinet_user_3_enabled', isset($_POST['cabinet_user_3_enabled']) ? '1' : '0');
-    foreach (['cabinet_progress_enabled','cabinet_drink_enabled','cabinet_lottery_enabled','cabinet_receipts_enabled','site_games_visible'] as $key) {
-        save_setting($key, isset($_POST[$key]) ? '1' : '0');
+    $draft_threshold = pv_stock_parse_threshold($_POST['draft_low_stock_liters'] ?? null);
+    if ($draft_threshold === null) {
+        $error = 'Введите корректный порог остатка разливных напитков (от 0 до 1000000 л).';
+    } else {
+        save_setting('draft_low_stock_liters', json_encode($draft_threshold));
+        save_setting('cart_enabled', isset($_POST['cart_enabled']) ? '1' : '0');
+        save_setting('combos_enabled', isset($_POST['combos_enabled']) ? '1' : '0');
+        save_setting('hide_no_photo', isset($_POST['hide_no_photo']) ? '1' : '0');
+        save_setting('prices_enabled', isset($_POST['prices_enabled']) ? '1' : '0');
+        save_setting('hide_pwa_install', isset($_POST['hide_pwa_install']) ? '1' : '0');
+        save_setting('cabinet_public_enabled', isset($_POST['cabinet_public_enabled']) ? '1' : '0');
+        save_setting('cabinet_user_3_enabled', isset($_POST['cabinet_user_3_enabled']) ? '1' : '0');
+        foreach (['cabinet_progress_enabled','cabinet_drink_enabled','cabinet_lottery_enabled','cabinet_receipts_enabled','site_games_visible'] as $key) {
+            save_setting($key, isset($_POST[$key]) ? '1' : '0');
+        }
+        $message = 'Настройки сайта сохранены!';
     }
-    $message = 'Настройки сайта сохранены!';
 }
 
 require_once __DIR__.'/profile_requests.php';
@@ -1354,6 +1361,11 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                         </div>
                         <?php endforeach; ?>
                         <p style="font-size:.85rem;color:var(--text-muted);margin:12px 0 0;">Переключатели разделов кабинета действуют на всех пользователей, включая администратора и ID 3. Карта, выданные промокоды и данные сохраняются. Игры скрываются с главной страницы.</p>
+                        <div class="form-group" style="padding:12px 0;border-top:1px solid var(--border-color);margin-top:12px;">
+                            <label class="form-label" for="draft_low_stock_liters">Порог остатка разливных напитков, л</label>
+                            <input class="form-input" id="draft_low_stock_liters" name="draft_low_stock_liters" type="number" min="0" max="1000000" step="any" required value="<?= htmlspecialchars((string)pv_stock_low_threshold(), ENT_QUOTES, 'UTF-8') ?>">
+                            <p style="font-size:.85rem;color:var(--text-muted);margin:8px 0 0;">При положительном остатке до указанного значения включительно показывается «Заканчивается». Укажите 0, чтобы отключить этот статус.</p>
+                        </div>
                         <input type="hidden" name="site_settings_csrf" value="<?= $_SESSION['site_settings_csrf'] ?>">
                         <button type="submit" name="save_site_settings" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 12px;">
                             <i class="fa-solid fa-floppy-disk"></i> Сохранить настройки

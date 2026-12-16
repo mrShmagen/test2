@@ -7,6 +7,7 @@ pv_session_start();
 
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
+require_once __DIR__.'/stock_availability.php';
 
 mysqli_report(MYSQLI_REPORT_OFF);
 
@@ -131,16 +132,7 @@ if (!empty($product['category_id'])) {
 }
 
 $stock_product_ids = array_values(array_unique(array_map('intval', array_merge([(int)$product['id']], array_column($related, 'id')))));
-$stock_summary = [];
-if ($stock_product_ids) {
-    $stock_ids_sql = implode(',', $stock_product_ids);
-    $stock_result = mysqli_query($db, "SELECT product_id, COUNT(*) AS cnt FROM shop_stock WHERE product_id IN ($stock_ids_sql) AND quantity > 0 GROUP BY product_id");
-    if ($stock_result) {
-        while ($stock_row = mysqli_fetch_assoc($stock_result)) {
-            $stock_summary[(int)$stock_row['product_id']] = ['cnt' => (int)$stock_row['cnt']];
-        }
-    }
-}
+$stock_summary = pv_stock_summary($db, $stock_product_ids);
 
 require_once __DIR__ . '/attributes.php';
 $product_attrs = get_product_attributes_by_code((int)$product['id']);

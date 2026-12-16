@@ -42,6 +42,7 @@ pv_session_start();
 
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
+require_once __DIR__.'/stock_availability.php';
 
 $is_catalog_page = ($renderCatalogPage ?? false) === true;
 
@@ -268,20 +269,7 @@ function get_product_image($id, $category_name = null) {
 }
 
 function get_products_stock_summary(array $product_ids) {
-    if (empty($product_ids)) return [];
-    $db = get_db_connection();
-    $ids = implode(',', array_map('intval', $product_ids));
-    $r = mysqli_query($db, "SELECT product_id, COUNT(*) AS cnt, MIN(NULLIF(price, 0)) AS min_price FROM shop_stock WHERE product_id IN ($ids) AND quantity > 0 GROUP BY product_id");
-    $out = [];
-    if ($r) {
-        while ($row = mysqli_fetch_assoc($r)) {
-            $out[(int)$row['product_id']] = [
-                'cnt' => (int)$row['cnt'],
-                'min_price' => (float)$row['min_price']
-            ];
-        }
-    }
-    return $out;
+    return pv_stock_summary(get_db_connection(), $product_ids, true);
 }
 
 /* =========================================================
@@ -393,7 +381,14 @@ function handle_api_requests() {
             $pid = (int)($_GET['product_id'] ?? 0);
             if ($pid <= 0) { send_json_response(['success' => false, 'message' => 'bad id'], 400); }
             $db = get_db_connection();
-            $stmt = mysqli_prepare($db, "SELECT s.id, s.name, s.address, s.phone, s.working_hours, ss.price, ss.quantity FROM shops s LEFT JOIN shop_stock ss ON ss.shop_id = s.id AND ss.product_id = ? ORDER BY s.id ASC");
+            header('Cache-Control: no-store');
+            $low_case = pv_stock_low_case_sql();
+            $stmt = mysqli_prepare($db, "SELECT s.id, s.name, s.address, s.phone, s.working_hours, ss.price, ss.quantity, $low_case AS is_low_stock
+                FROM shops s
+                LEFT JOIN shop_stock ss ON ss.shop_id = s.id AND ss.product_id = ?
+                LEFT JOIN products p ON p.id = ss.product_id
+                LEFT JOIN categories c ON c.id = p.category_id
+                ORDER BY s.id ASC");
             mysqli_stmt_bind_param($stmt, "i", $pid);
             mysqli_stmt_execute($stmt);
             $r = mysqli_stmt_get_result($stmt);
@@ -401,6 +396,7 @@ function handle_api_requests() {
             $show_prices = is_admin() || get_setting('prices_enabled', '1') === '1';
             while ($row = mysqli_fetch_assoc($r)) {
                 $row['has_price'] = (float)($row['price'] ?? 0) > 0;
+                $row['is_low_stock'] = (bool)$row['is_low_stock'];
                 if (!$show_prices) unset($row['price']);
                 $out[] = $row;
             }

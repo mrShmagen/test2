@@ -43,6 +43,8 @@ function get_setting($key, $default = null) {
     return $row ? $row['setting_value'] : $default;
 }
 
+require_once __DIR__.'/stock_availability.php';
+
 function logout_user() { pv_logout(); }
 function is_logged_in() { return isset($_SESSION['user']); }
 
@@ -360,17 +362,8 @@ if ($user_id > 0) {
     }
 }
 
-$favorites_stock_summary = [];
 $favorites_product_ids = array_values(array_unique(array_map('intval', array_column($favorites_list, 'id'))));
-if ($favorites_product_ids) {
-    $favorites_ids_sql = implode(',', $favorites_product_ids);
-    $stock_result = mysqli_query($db, "SELECT product_id, COUNT(*) AS cnt FROM shop_stock WHERE product_id IN ($favorites_ids_sql) AND quantity > 0 GROUP BY product_id");
-    if ($stock_result) {
-        while ($stock_row = mysqli_fetch_assoc($stock_result)) {
-            $favorites_stock_summary[(int)$stock_row['product_id']] = ['cnt' => (int)$stock_row['cnt']];
-        }
-    }
-}
+$favorites_stock_summary = pv_stock_summary($db, $favorites_product_ids);
 
 if (isset($_POST['choose_favorite_drink'])) {
     $active_tab = 'drink';
