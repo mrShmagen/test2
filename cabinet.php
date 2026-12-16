@@ -123,6 +123,40 @@ mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 if (!$user) { logout_user(); if($native_v3) pv_native_reply(401,['success'=>false,'message'=>'Войдите снова.']); header('Location: index.php'); exit; }
+// Recipe purchases are web-only and handled before other cabinet actions or output.
+if (in_array($active_tab, ['gold','brewery'], true)) require_once __DIR__.'/brewery_market.php';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['buy_brewery_recipe'])) {
+    if ($native_v3 || $active_tab !== 'gold' || !pv_csrf_valid()) {
+        http_response_code(403); exit('Обновите страницу.');
+    }
+    $recipeId = filter_var($_POST['recipe_id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>4294967295]]);
+    $price = filter_var($_POST['expected_price'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>4294967295]]);
+    $token = $_POST['purchase_token'] ?? null;
+    try {
+        if ($recipeId === false || $price === false || !is_string($token)) {
+            throw new PvBreweryPurchaseRejected('Некорректный запрос. Обновите страницу.');
+        }
+        $purchase = pv_brewery_purchase($db, $user_id, $recipeId, $price, $token);
+        $_SESSION['brewery_market_flash'] = ['user_id'=>$user_id,'message'=>$purchase === 'replayed'
+            ? 'Эта покупка уже выполнена. Повторного списания нет.'
+            : 'Рецепт куплен и отправлен на склад Пивзавода.'];
+    } catch (PvBreweryPurchaseRejected $e) {
+        $_SESSION['brewery_market_flash'] = ['user_id'=>$user_id,'error'=>$e->getMessage()];
+    } catch (Throwable $e) {
+        error_log('Pivland: recipe purchase failed; type='.get_class($e).'; code='.$e->getCode());
+        $_SESSION['brewery_market_flash'] = ['user_id'=>$user_id,'error'=>'Не удалось подтвердить покупку. Проверьте склад и историю перед повторной попыткой.'];
+    }
+    header('Location: cabinet.php?tab=gold&view=buy&category=recipes', true, 303);
+    exit;
+}
+if (!$native_v3 && $active_tab === 'gold' && isset($_SESSION['brewery_market_flash'])) {
+    $flash = $_SESSION['brewery_market_flash'];
+    unset($_SESSION['brewery_market_flash']);
+    if (($flash['user_id'] ?? null) === $user_id) {
+        $message = $flash['message'] ?? '';
+        $error = $flash['error'] ?? '';
+    }
+}
 require_once __DIR__.'/loyalty_1c.php';
 require_once __DIR__.'/lottery.php';
 if ($active_tab==='lottery' && isset($_POST['lottery_play'])) {

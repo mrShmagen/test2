@@ -1,5 +1,5 @@
 <?php
-// Web-only cabinet preview. No trade or crafting operations are enabled.
+// Web-only cabinet economy. Only system recipe purchases are enabled.
 if (!isset($active_tab, $db, $user_id) || $user_id <= 0 ||
     !in_array($active_tab, ['gold','brewery'], true)) {
     http_response_code(404);
@@ -8,6 +8,7 @@ if (!isset($active_tab, $db, $user_id) || $user_id <= 0 ||
 $economyEscape = static function ($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 };
+$economyRarity = ['common'=>'Обычный','rare'=>'Редкий','unique'=>'Уникальный','legendary'=>'Легендарный'];
 ?>
 <section class="cabinet-panel active pv-economy">
 <?php if ($active_tab === 'gold'):
@@ -49,11 +50,45 @@ $economyEscape = static function ($value): string {
                 <a class="<?= $marketCategory===$key ? 'active' : '' ?>" href="cabinet.php?tab=gold&amp;view=buy&amp;category=<?= $economyEscape($key) ?>"<?= $marketCategory===$key ? ' aria-current="page"' : '' ?>><i class="fa-solid fa-<?= $economyEscape($item[1]) ?>" aria-hidden="true"></i> <?= $economyEscape($item[0]) ?></a>
             <?php endforeach; ?>
         </nav>
-        <div class="pv-economy-card pv-economy-empty">
-            <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
-            <h3>Биржа готовится к открытию</h3>
-            <p>Пока нет доступных лотов<?= $marketCategory !== 'all' ? ' в выбранной категории' : '' ?>. Покупки появятся после запуска торгов.</p>
-        </div>
+        <?php
+        $offers = [];
+        $offerError = false;
+        if (in_array($marketCategory, ['all','recipes'], true)) {
+            try { $offers = pv_brewery_offers($db); }
+            catch (Throwable $e) { $offerError = true; error_log('Pivland: recipe offers unavailable'); }
+        }
+        ?>
+        <?php if ($offers): ?>
+            <div class="pv-economy-card">
+                <h3>Рецепты</h3>
+                <div class="pv-economy-grid">
+                    <?php foreach ($offers as $offer): ?>
+                        <div class="pv-economy-tile">
+                            <i class="fa-solid fa-scroll" aria-hidden="true"></i>
+                            <strong><?= $economyEscape($offer['name']) ?></strong>
+                            <span><?= $economyEscape($economyRarity[$offer['rarity']] ?? $offer['rarity']) ?> · Навык <?= (int)$offer['required_skill'] ?></span>
+                            <span>Продавец: Пивляндия</span>
+                            <span>В наличии: без ограничений</span>
+                            <form method="POST" action="cabinet.php?tab=gold&amp;view=buy&amp;category=recipes">
+                                <?= pv_csrf_input() ?>
+                                <input type="hidden" name="buy_brewery_recipe" value="1">
+                                <input type="hidden" name="recipe_id" value="<?= (int)$offer['id'] ?>">
+                                <input type="hidden" name="expected_price" value="<?= (int)$offer['price_gold'] ?>">
+                                <input type="hidden" name="purchase_token" value="<?= bin2hex(random_bytes(32)) ?>">
+                                <button class="btn btn-outline btn-sm" type="submit">Купить за <?= (int)$offer['price_gold'] ?> <i class="fa-solid fa-coins" aria-hidden="true"></i><span> золотых</span></button>
+                            </form>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <p class="pv-economy-note">Купленные рецепты поступают <a href="cabinet.php?tab=brewery#brewery-warehouse">на склад Пивзавода</a>.</p>
+            </div>
+        <?php else: ?>
+            <div class="pv-economy-card pv-economy-empty">
+                <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+                <h3><?= $offerError ? 'Биржа временно недоступна' : 'Нет доступных лотов' ?></h3>
+                <p><?= $offerError ? 'Попробуйте зайти позже.' : 'В этой категории пока нет предложений.' ?></p>
+            </div>
+        <?php endif; ?>
     <?php elseif ($marketView === 'sell'): ?>
         <div class="pv-economy-card">
             <h3>Что можно будет выставлять на биржу</h3>
@@ -73,8 +108,25 @@ $economyEscape = static function ($value): string {
             <i class="fa-solid fa-box-open" aria-hidden="true"></i><h3>У вас пока нет лотов</h3><p>Здесь появятся выставленные вами предметы после запуска биржи.</p>
         </div>
     <?php else: ?>
-        <div class="pv-economy-card pv-economy-empty">
-            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><h3>История операций</h3><p>Журнал движения золота пока не подключён.</p>
+        <?php
+        $history = [];
+        $historyError = false;
+        try { $history = pv_brewery_history($db, $user_id); }
+        catch (Throwable $e) { $historyError = true; error_log('Pivland: recipe purchase history unavailable'); }
+        ?>
+        <div class="pv-economy-card">
+            <h3>История покупок</h3>
+            <?php if ($history): ?>
+                <div class="pv-economy-grid">
+                <?php foreach ($history as $purchase): ?>
+                    <div class="pv-economy-tile">
+                        <strong><?= $economyEscape($purchase['name']) ?></strong>
+                        <span>Пивляндия · <?= $economyEscape(date('d.m.Y H:i', strtotime($purchase['created_at']))) ?></span>
+                        <span>-<?= (int)$purchase['price_gold'] ?> <i class="fa-solid fa-coins" aria-hidden="true"></i> золотых</span>
+                    </div>
+                <?php endforeach; ?>
+                </div>
+            <?php else: ?><p><?= $historyError ? 'История временно недоступна.' : 'Покупок пока нет.' ?></p><?php endif; ?>
         </div>
     <?php endif; ?>
 <?php else: ?>
@@ -110,29 +162,33 @@ $economyEscape = static function ($value): string {
         </div>
         <div class="pv-economy-card pv-brew-feature">
             <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i><h3>Склад</h3><p>Ингредиенты, готовые виртуальные напитки и игровые предметы.</p>
-            <button type="button" class="btn btn-outline btn-sm" disabled>Открыть склад</button>
+            <a class="btn btn-outline btn-sm" href="#brewery-warehouse">Открыть склад</a>
         </div>
     </div>
     <?php
-    $breweryRecipes = [];
-    $breweryReady = false;
-    try {
-        $recipeResult = mysqli_query($db, "SELECT name, rarity, required_skill FROM brewery_recipes WHERE enabled=1 ORDER BY id");
-        if ($recipeResult) {
-            $breweryReady = true;
-            while ($recipeRow = mysqli_fetch_assoc($recipeResult)) $breweryRecipes[] = $recipeRow;
-            mysqli_free_result($recipeResult);
-        }
-    } catch (Throwable $e) { error_log('Pivland: brewery recipes unavailable'); }
+    $inventory = [];
+    $inventoryError = false;
+    try { $inventory = pv_brewery_inventory($db, $user_id); }
+    catch (Throwable $e) { $inventoryError = true; error_log('Pivland: recipe inventory unavailable'); }
     ?>
-    <?php if ($breweryReady): ?>
-        <div class="pv-economy-card"><h3>Каталог рецептов</h3>
-        <div class="pv-economy-grid">
-        <?php foreach ($breweryRecipes as $recipe): ?>
-            <div class="pv-economy-tile"><i class="fa-solid fa-scroll" aria-hidden="true"></i><strong><?= $economyEscape($recipe['name']) ?></strong><span><?= $economyEscape(['common'=>'Обычный','rare'=>'Редкий','unique'=>'Уникальный','legendary'=>'Легендарный'][$recipe['rarity']] ?? $recipe['rarity']) ?> · Навык <?= (int)$recipe['required_skill'] ?></span></div>
-        <?php endforeach; ?>
-        </div></div>
-    <?php endif; ?>
-    <p class="pv-economy-note">Все игровые механики пивзавода находятся в разработке. Реальные покупки и бонусы не изменяются.</p>
+    <div class="pv-economy-card" id="brewery-warehouse">
+        <h3>Склад игрока</h3>
+        <?php if ($inventory): ?>
+            <div class="pv-economy-grid">
+            <?php foreach ($inventory as $recipe): ?>
+                <div class="pv-economy-tile">
+                    <i class="fa-solid fa-scroll" aria-hidden="true"></i>
+                    <strong><?= $economyEscape($recipe['name']) ?></strong>
+                    <span><?= $economyEscape($economyRarity[$recipe['rarity']] ?? $recipe['rarity']) ?> · Навык <?= (int)$recipe['required_skill'] ?></span>
+                    <span>Количество: <?= (int)$recipe['quantity'] ?> шт.</span>
+                </div>
+            <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <p><?= $inventoryError ? 'Склад временно недоступен.' : 'На складе пока нет рецептов.' ?></p>
+        <?php endif; ?>
+    </div>
+    <p class="pv-economy-note">Изучение рецептов и варка пока недоступны. Реальные покупки и бонусы не изменяются.</p>
 <?php endif; ?>
 </section>
+
