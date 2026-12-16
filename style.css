@@ -3331,3 +3331,10 @@ body.pv-tavern.pv-ny-season{background:radial-gradient(ellipse at 0% 0%,#2753354
 body .pv-catalog-rail-panel .category-tab,body .pv-catalog-rail-panel .pv-catalog-rail-toggle{grid-template-columns:50px minmax(0,1fr);align-items:center;justify-items:start;gap:0;margin:0;padding:0;min-height:44px}
 body .pv-catalog-rail-panel button > i{grid-column:1;justify-self:center;align-self:center;margin:0!important;text-align:center}
 body .pv-catalog-rail-panel button > i.pv-ach-art{width:32px;height:32px;min-width:32px}
+
+/* Animated catalog drawer */
+.pv-catalog-rail-panel{transition:width .34s cubic-bezier(.22,.85,.25,1),box-shadow .3s ease}
+.pv-catalog-rail-panel button span{visibility:visible;opacity:0;transform:translateX(-10px);transition:opacity .15s ease,transform .28s ease;pointer-events:none}
+.pv-catalog-rail.is-expanded button span{opacity:1;transform:translateX(0);transition-delay:.07s}
+.pv-catalog-rail-panel button i{transition:transform .34s cubic-bezier(.22,.85,.25,1)}
+@media(prefers-reduced-motion:reduce){.pv-catalog-rail-panel,.pv-catalog-rail-panel button span,.pv-catalog-rail-panel button i{transition:none}}
