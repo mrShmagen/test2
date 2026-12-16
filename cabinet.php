@@ -142,7 +142,7 @@ if ($fdTable && mysqli_num_rows($fdTable) > 0) {
     mysqli_stmt_bind_param($fdq, 'i', $user_id);
     mysqli_stmt_execute($fdq);
     $favorite_drink = mysqli_fetch_assoc(mysqli_stmt_get_result($fdq)) ?: null;
-    $fdp = mysqli_query($db, "SELECT p.id,p.name,p.volume,c.name AS category_name FROM products p INNER JOIN categories c ON c.id=p.category_id WHERE LOWER(c.name) LIKE '%разлив%' ORDER BY p.sort_order,p.name");
+    $fdp = mysqli_query($db, "SELECT p.id,p.name,p.volume,c.name AS category_name FROM products p INNER JOIN categories c ON c.id=p.category_id WHERE LOWER(c.name) LIKE '%разлив%' ORDER BY p.name ASC, p.id ASC");
     if ($fdp) while ($row=mysqli_fetch_assoc($fdp)) { $row['image']=''; foreach(['webp','jpg','jpeg','png'] as $ext){$img='images/image-'.(int)$row['id'].'.'.$ext;if(file_exists(__DIR__.'/'.$img)){$row['image']=$img;break;}} if($row['image']==='')$row['image']=get_no_photo_url($row['category_name']??null); $favorite_drink_products[]=$row; }
     $fdr = mysqli_prepare($db, "SELECT percent_added,reason,created_at FROM favorite_drink_rewards WHERE user_id=? ORDER BY created_at DESC LIMIT 10");
     if ($fdr) {
