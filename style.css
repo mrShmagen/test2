@@ -3350,3 +3350,10 @@ body .pv-catalog-rail-panel button > i.pv-ach-art{width:32px;height:32px;min-wid
  .site-header .header-actions:has(.pv-gold-balance:not([hidden])){gap:6px!important;min-width:0}
  .site-header .pv-gold-balance{padding:7px 8px;gap:5px;font-size:.85rem;max-width:125px}
 }
+
+/* Keep desktop account navigation labels on one line. */
+@media (min-width: 769px) {
+  .header-actions .user-menu-dropdown { width: max-content; min-width: 240px; }
+  .header-actions .user-menu-dropdown .user-menu-item { white-space: nowrap; }
+  .header-actions .user-menu-dropdown .user-menu-item i { flex-shrink: 0; }
+}
