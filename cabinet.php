@@ -961,13 +961,27 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
             <div class="cabinet-panel <?= $active_tab === 'drink' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header"><h2><i class="fa-solid fa-beer-mug-empty" style="color:var(--gold-primary);margin-right:8px"></i>Любимый напиток</h2></div>
                 <div class="loyalty-progress-card favorite-drink-card">
-                    <?php if ($favorite_drink && !empty($favorite_drink['product_id'])): ?>
+                    <?php
+                    $hasSelectedFavorite = !empty($favorite_drink['product_id']);
+                    $favoriteDiscount = (float)($favorite_drink['discount_percent'] ?? 1);
+                    $favoriteDiscountFormatted = rtrim(rtrim(number_format($favoriteDiscount, 2, ',', ''), '0'), ',');
+                    $showInitialFavoriteDiscount = !$hasSelectedFavorite && $favoriteDiscount <= 1;
+                    ?>
+                    <?php if ($hasSelectedFavorite): ?>
                         <div class="favorite-drink-photo"><img src="<?= htmlspecialchars($favorite_drink['image'] ?? get_no_photo_url($favorite_drink['category_name'] ?? null)) ?>" alt="<?= htmlspecialchars($favorite_drink['product_name'] ?? 'Любимый напиток') ?>"></div>
-                        <div class="loyalty-progress-heading"><strong><?= htmlspecialchars($favorite_drink['product_name'] ?? 'Любимый напиток') ?></strong><span>Скидка <?= number_format((float)$favorite_drink['discount_percent'],2,',',' ') ?>%</span></div>
+                        <div class="loyalty-progress-heading"><strong><?= htmlspecialchars($favorite_drink['product_name'] ?? 'Любимый напиток') ?></strong></div>
                         <p style="color:var(--text-secondary);margin:8px 0;">Выбранный сорт разливного пива. Сменить его можно после <?= !empty($favorite_drink['change_available_at']) ? date('d.m.Y',strtotime($favorite_drink['change_available_at'])) : 'одного месяца' ?>.</p>
                     <?php else: ?>
-                        <p style="color:var(--text-secondary);margin:8px 0;">Выберите один сорт разливного пива. Ваша текущая скидка после наград — <?= number_format((float)($favorite_drink['discount_percent'] ?? 1),2,',',' ') ?>%.</p>
+                        <p style="color:var(--text-secondary);margin:8px 0;">Выберите один сорт разливного пива.</p>
                     <?php endif; ?>
+                    <p style="color:var(--text-secondary);margin:8px 0;">
+                        <?php if ($showInitialFavoriteDiscount): ?>
+                            <strong>Начальная скидка - 1%</strong>
+                        <?php else: ?>
+                            <strong>Ваша текущая скидка - <?= $favoriteDiscountFormatted ?>%.</strong>
+                            Повысить скидку можно, участвуя в акциях, выигрывая в розыгрышах или выполняя определённые условия покупок.
+                        <?php endif; ?>
+                    </p>
                     <?php if ($favorite_drink_rewards): ?>
                         <div style="margin-top:12px;">
                             <strong style="font-size:.9rem;">История наград</strong>
