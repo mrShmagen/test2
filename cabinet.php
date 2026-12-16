@@ -819,7 +819,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         .pv-achievement .loyalty-progress-fill{position:relative;background:linear-gradient(90deg,var(--glow),var(--ac));box-shadow:0 0 10px var(--glow),inset 0 1px 2px #fff9;animation:pvAchFill .7s ease-out both}
         .pv-achievement .loyalty-progress-fill::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(110deg,transparent 30%,#fff7 48%,transparent 66%);background-size:230% 100%;animation:pvAchShine 4s ease-in-out infinite}
         .pv-ach-next{font-size:.78rem;color:#e3ddcf;overflow-wrap:anywhere}
-        .pv-ach-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:7px;margin-top:14px}
+        .pv-ach-levels[hidden]{display:none}.pv-ach-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:7px;margin-top:14px}
         .pv-ach-level{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:7px 3px 9px;border:1px solid #ffffff15;background:#0d101578;border-radius:11px;text-align:center;color:#c5c6ce}
         .pv-ach-level .pv-ach-art{width:52px;height:52px;border-radius:10px;font-size:26px}
         .pv-ach-level.is-locked .pv-ach-art{filter:grayscale(1) brightness(.65)}
@@ -987,7 +987,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     $pct=$target>0 ? min(100,$bought/$target*100) : 0;
                     $theme='other'; $icon='fa-star';
                     foreach ([
-                        'beer'=>['/пив|сидр|квас/iu','fa-beer-mug-empty'],
+                        'beer'=>['/разлив|пив/iu','fa-beer-mug-empty'],
                         'fish'=>['/рыб|морепродукт/iu','fa-fish'],
                         'snack'=>['/снек|закус|чипс|орех|сухар/iu','fa-cookie-bite'],
                         'food'=>['/мяс|колбас|сыр/iu','fa-cheese'],
@@ -1005,15 +1005,12 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <div class="pv-ach-progress-heading"><span><?= $next ? 'Прогресс до уровня' : 'Максимальный уровень' ?></span><b><?= htmlspecialchars($progressValue) ?></b></div>
                     <div class="loyalty-progress-track" role="progressbar" aria-label="Прогресс: <?= htmlspecialchars($lc['name'], ENT_QUOTES) ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= max(0, min(100, (int)round($pct))) ?>" aria-valuetext="<?= htmlspecialchars($progressValue, ENT_QUOTES) ?>"><div class="loyalty-progress-fill" style="width:<?= max(0,$pct) ?>%"></div></div>
                     <?php if ($next): ?><div class="pv-ach-next">Следующий: <strong><?= htmlspecialchars($next['level_name']) ?></strong></div><?php endif; ?>
-                    <div class="pv-ach-levels">
-                        <?php $nextMarked=false; foreach($lc['levels'] as $levelIndex=>$lv):
-                            $reached=$bought >= (float)$lv['threshold'];
-                            $isNext=!$reached && !$nextMarked;
-                            if ($isNext) $nextMarked=true;
-                            $state=$reached ? 'is-reached' : ($isNext ? 'is-next' : 'is-locked');
+                    <div class="pv-ach-levels" <?= $current ? '' : 'hidden' ?> >
+                        <?php foreach($lc['levels'] as $levelIndex=>$lv):
+                            if (!$current || $lv !== $current) continue;
+                            $reached=true; $isNext=false; $state='is-reached';
                             $awardArt=$levelIndex===0 ? 'bronze' : ($levelIndex===1 ? 'silver' : 'chest');
-                        ?>
-                        <div class="pv-ach-level <?= $state ?>" aria-label="<?= $reached ? 'Достигнут' : ($isNext ? 'Следующий' : 'Закрыт') ?>">
+                        ?><div class="pv-ach-level <?= $state ?>" aria-label="<?= $reached ? 'Достигнут' : ($isNext ? 'Следующий' : 'Закрыт') ?>">
                             <span class="pv-ach-art" data-art="<?= $awardArt ?>" aria-hidden="true"><i class="fa-solid fa-award"></i></span>
                             <span class="pv-ach-level-state" aria-hidden="true"><i class="fa-solid <?= $reached ? 'fa-circle-check' : ($isNext ? 'fa-star' : 'fa-lock') ?>"></i></span>
                             <span class="pv-ach-level-name"><?= htmlspecialchars($lv['level_name']) ?></span>
