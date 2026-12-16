@@ -664,7 +664,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
     <link rel="stylesheet" href="style.css?v=<?= @filemtime('style.css') ?: time() ?>">
 </head>
-<body data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>" data-hide-pwa="<?= $hide_pwa_install ? '1' : '0' ?>">
+<body class="pv-tavern" data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>" data-hide-pwa="<?= $hide_pwa_install ? '1' : '0' ?>">
 <script>
 (function(){
     function hidePrices() {
@@ -750,7 +750,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <!-- =========================================================
          12. HTML: фон и 18+ модалка
          ========================================================= -->
-    <?php include __DIR__.'/background_bubbles.php'; ?>
+    <?php require_once __DIR__.'/tavern_ui.php'; include __DIR__.'/background_bubbles.php'; ?>
 
     <div id="age-modal" class="modal-overlay">
         <div class="modal-box" style="text-align: center;">
@@ -1047,7 +1047,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                                         aria-label="<?= htmlspecialchars($fg['label'], ENT_QUOTES) ?>" aria-pressed="false"
                                         title="<?= htmlspecialchars($fg['label'], ENT_QUOTES) ?>"
                                         onclick="selectCategory(<?= htmlspecialchars(json_encode($fg['value']), ENT_QUOTES) ?>)">
-                                    <i class="fa-solid <?= htmlspecialchars($fg['icon'], ENT_QUOTES) ?>" aria-hidden="true"></i>
+                                    <i class="pv-ach-art" data-art="<?= pv_tavern_art((string)$fg['label'],(int)$fg['cat_id']) ?>" aria-hidden="true"></i>
                                     <span><?= htmlspecialchars($fg['label']) ?></span>
                                 </button>
                             <?php endforeach; ?>
@@ -1073,7 +1073,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 							data-type="<?= $fg['type'] ?>"
 							data-cat-id="<?= $fg['cat_id'] ?>"
 							onclick="selectCategory(<?= htmlspecialchars(json_encode($fg['value']), ENT_QUOTES) ?>)">
-						<i class="fa-solid <?= htmlspecialchars($fg['icon']) ?>"></i>
+						<?php if($fg['type']==='category'): ?><i class="pv-ach-art" data-art="<?= pv_tavern_art((string)$fg['label'],(int)$fg['cat_id']) ?>" aria-hidden="true"></i><?php else: ?><i class="fa-solid <?= htmlspecialchars($fg['icon']) ?>"></i><?php endif; ?>
 						<?= htmlspecialchars($fg['label']) ?> (<?= $fg['count'] ?>)
 					</button>
 				<?php endforeach; ?>

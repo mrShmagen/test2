@@ -243,7 +243,7 @@ if (isset($_SESSION['user'])) {
         }
     </style>
 </head>
-<body data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>">
+<body class="pv-tavern" data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>">
     <?php include __DIR__.'/background_bubbles.php'; ?>
 
     <div id="age-modal" class="modal-overlay">

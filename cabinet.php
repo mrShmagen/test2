@@ -73,6 +73,7 @@ if ($native_v3 && empty($sessionUser['native_password_verified']) &&
     pv_native_reply(403,['success'=>false,'message'=>'Для нативного приложения войдите с паролем. Обновите приложение.']);
 }
 require_once __DIR__.'/cabinet_menu.php';
+require_once __DIR__.'/tavern_ui.php';
 $db = get_db_connection();
 if (!pv_cabinet_allowed($db, $sessionUser)) {
     if($native_v3) pv_native_reply(403,['success'=>false,'message'=>'Личный кабинет недоступен.']);
@@ -840,7 +841,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         @media(prefers-reduced-motion:reduce){.pv-achievement .loyalty-progress-fill,.pv-achievement .loyalty-progress-fill::after,.pv-achievement .loyalty-gift-btn .pv-ach-art{animation:none}}
     </style>
 </head>
-<body data-cabinet="<?= htmlspecialchars($active_tab) ?>">
+<body class="pv-tavern" data-cabinet="<?= htmlspecialchars($active_tab) ?>">
     <?php include __DIR__.'/background_bubbles.php'; ?>
 
     <header class="site-header">
@@ -985,38 +986,25 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     foreach($lc['levels'] as $lv){if($bought >= (float)$lv['threshold']) $current=$lv; elseif($next===null) $next=$lv;}
                     $target=$next ? (float)$next['threshold'] : (float)end($lc['levels'])['threshold'];
                     $pct=$target>0 ? min(100,$bought/$target*100) : 0;
-                    $theme='other'; $icon='fa-star';
-                    foreach ([
-                        'beer'=>['/разлив|пив/iu','fa-beer-mug-empty'],
-                        'fish'=>['/рыб|морепродукт/iu','fa-fish'],
-                        'snack'=>['/снек|закус|чипс|орех|сухар/iu','fa-cookie-bite'],
-                        'food'=>['/мяс|колбас|сыр/iu','fa-cheese'],
-                        'drink'=>['/напит|лимонад|сок|вод[аы]/iu','fa-bottle-water']
-                    ] as $key=>$appearance) {
-                        if (preg_match($appearance[0], $lc['name'])) { $theme=$key; $icon=$appearance[1]; break; }
-                    }
+                    $theme=pv_tavern_art((string)$lc['name'],(int)$lc['id']);
+                    $rank=0;
+                    foreach ($lc['levels'] as $lv) { if($bought >= (float)$lv['threshold']) ++$rank; }
+                    $awardArt=['bronze','bronze-star','silver','gold','emerald','amethyst','crown'][max(0,min(6,$rank-1))];
                     $progressValue=rtrim(rtrim(number_format($bought,3,'.',''),'0'),'.').' / '.rtrim(rtrim(number_format($target,3,'.',''),'0'),'.').' '.($next['unit_label'] ?? end($lc['levels'])['unit_label'] ?? '');
                 ?>
-                <div class="loyalty-progress-card pv-achievement" data-theme="<?= $theme ?>">
-                    <div class="pv-ach-head">
-                        <span class="pv-ach-art" data-art="<?= $theme ?>" aria-hidden="true"><i class="fa-solid <?= $icon ?>"></i></span>
-                        <div class="pv-ach-title"><strong><?= htmlspecialchars($lc['name']) ?></strong><small><?= $current ? 'Уровень: '.htmlspecialchars($current['level_name']) : 'Первый уровень впереди' ?></small></div>
-                    </div>
-                    <div class="pv-ach-progress-heading"><span><?= $next ? 'Прогресс до уровня' : 'Максимальный уровень' ?></span><b><?= htmlspecialchars($progressValue) ?></b></div>
-                    <div class="loyalty-progress-track" role="progressbar" aria-label="Прогресс: <?= htmlspecialchars($lc['name'], ENT_QUOTES) ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= max(0, min(100, (int)round($pct))) ?>" aria-valuetext="<?= htmlspecialchars($progressValue, ENT_QUOTES) ?>"><div class="loyalty-progress-fill" style="width:<?= max(0,$pct) ?>%"></div></div>
-                    <?php if ($next): ?><div class="pv-ach-next">Следующий: <strong><?= htmlspecialchars($next['level_name']) ?></strong></div><?php endif; ?>
-                    <div class="pv-ach-levels" <?= $current ? '' : 'hidden' ?> >
-                        <?php foreach($lc['levels'] as $levelIndex=>$lv):
-                            if (!$current || $lv !== $current) continue;
-                            $reached=true; $isNext=false; $state='is-reached';
-                            $awardArt=$levelIndex===0 ? 'bronze' : ($levelIndex===1 ? 'silver' : 'chest');
-                        ?><div class="pv-ach-level <?= $state ?>" aria-label="<?= $reached ? 'Достигнут' : ($isNext ? 'Следующий' : 'Закрыт') ?>">
-                            <span class="pv-ach-art" data-art="<?= $awardArt ?>" aria-hidden="true"><i class="fa-solid fa-award"></i></span>
-                            <span class="pv-ach-level-state" aria-hidden="true"><i class="fa-solid <?= $reached ? 'fa-circle-check' : ($isNext ? 'fa-star' : 'fa-lock') ?>"></i></span>
-                            <span class="pv-ach-level-name"><?= htmlspecialchars($lv['level_name']) ?></span>
-                            <span class="pv-ach-level-target"><?= rtrim(rtrim(number_format((float)$lv['threshold'],3,'.',''),'0'),'.') ?> <?= htmlspecialchars($lv['unit_label'] ?? '') ?></span>
+                <div class="loyalty-progress-card pv-achievement" id="pv-achievement-<?= (int)$lc['id'] ?>" data-theme="<?= $theme ?>">
+                    <div class="pv-ach-main">
+                        <span class="pv-ach-art pv-ach-category-art" data-art="<?= $theme ?>" aria-hidden="true"></span>
+                        <div class="pv-ach-main-content">
+                            <div class="pv-ach-title"><strong><?= htmlspecialchars($lc['name']) ?></strong><small><?= $current ? 'Уровень: '.htmlspecialchars($current['level_name']) : 'Первый уровень впереди' ?></small></div>
+                            <div class="pv-ach-progress-heading"><span><?= $next ? 'Прогресс до уровня' : 'Максимальный уровень' ?></span><b><?= htmlspecialchars($progressValue) ?></b></div>
+                            <div class="loyalty-progress-track" role="progressbar" aria-label="Прогресс: <?= htmlspecialchars($lc['name'],ENT_QUOTES) ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= max(0,min(100,(int)round($pct))) ?>" aria-valuetext="<?= htmlspecialchars($progressValue,ENT_QUOTES) ?>"><div class="loyalty-progress-fill" style="width:<?= max(0,$pct) ?>%"></div></div>
+                            <?php if ($next): ?><div class="pv-ach-next">Следующий: <strong><?= htmlspecialchars($next['level_name']) ?></strong> · ещё <?= rtrim(rtrim(number_format(max(0,$target-$bought),3,'.',''),'0'),'.') ?> <?= htmlspecialchars($next['unit_label']??'') ?></div><?php endif; ?>
                         </div>
-                        <?php endforeach; ?>
+                        <div class="pv-ach-current <?= $rank===0?'is-locked':'' ?>">
+                            <span class="pv-ach-art" data-art="<?= $awardArt ?>" aria-hidden="true"></span>
+                            <small><?= $current ? 'Уровень '.(int)$rank : 'Уровень не открыт' ?></small>
+                        </div>
                     </div>
                     <?php $giftLevel = $next ?: (count($lc['levels']) ? end($lc['levels']) : null); $giftProductId=(int)($giftLevel['gift_product_joined_id']??0); $giftImage=''; if($giftProductId){foreach(['webp','jpg','jpeg','png'] as $ext){$img='images/image-'.$giftProductId.'.'.$ext;if(file_exists(__DIR__.'/'.$img)){$giftImage=$img;break;}}if($giftImage==='')$giftImage=get_no_photo_url($giftLevel['gift_category_name']??null);} ?>
                     <button type="button" class="loyalty-gift-btn" aria-label="Посмотреть подарок за уровень" title="Посмотреть подарок"><span class="pv-ach-art" data-art="chest" aria-hidden="true"><i class="fa-solid fa-gift"></i></span><span>Подарок за уровень</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
@@ -1024,6 +1012,33 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 </div>
                 <?php endforeach; ?>
                 </div>
+                <?php if ($loyalty_categories): ?>
+                <section class="pv-ach-picker" hidden aria-label="Категории достижений">
+                    <div class="loyalty-section-title">Все категории достижений</div>
+                    <div class="pv-ach-picker-grid">
+                    <?php foreach($loyalty_categories as $lc): $art=pv_tavern_art((string)$lc['name'],(int)$lc['id']); ?>
+                        <button type="button" class="pv-ach-choice" data-ach-target="pv-achievement-<?= (int)$lc['id'] ?>" aria-controls="pv-achievement-<?= (int)$lc['id'] ?>" aria-pressed="false">
+                            <span class="pv-ach-art" data-art="<?= $art ?>" aria-hidden="true"></span><span><?= htmlspecialchars($lc['name']) ?></span>
+                        </button>
+                    <?php endforeach; ?>
+                    </div>
+                </section>
+                <script>
+                (function(){
+                    var picker=document.querySelector('.pv-ach-picker'), cards=Array.from(document.querySelectorAll('.pv-achievements .pv-achievement'));
+                    if(!picker||!cards.length)return;
+                    var buttons=Array.from(picker.querySelectorAll('[data-ach-target]'));
+                    function select(id){
+                        cards.forEach(function(card){card.hidden=card.id!==id;});
+                        buttons.forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.achTarget===id));});
+                    }
+                    buttons.forEach(function(button){button.addEventListener('click',function(){select(button.dataset.achTarget);});});
+                    picker.hidden=false;
+                    var first=cards.find(function(card){return card.dataset.theme==='beer';})||cards[0];select(first.id);
+                    document.querySelector('.pv-achievements').classList.add('is-interactive');
+                })();
+                </script>
+                <?php endif; ?>
                 <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
                 <?php endif; ?>
                 <div class="loyalty-section-title">Мои промокоды</div>

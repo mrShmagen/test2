@@ -20,7 +20,7 @@ function shop_e($value):string{return htmlspecialchars((string)$value,ENT_QUOTES
 <title>Магазины — Пивляндия</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__.'/style.css') ?>">
-</head><body class="pv-shops-page">
+</head><body class="pv-shops-page pv-tavern">
 <?php include __DIR__.'/background_bubbles.php'; ?>
 <header class="site-header"><div class="container"><div class="header-inner">
 <a href="index.php" class="neon-logo"><span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span><div><span class="brand-name">ПИВЛЯНДИЯ</span><div style="font-size:.7rem;color:var(--gold-light)">СИМФЕРОПОЛЬ • 7 ТОЧЕК</div></div></a>
