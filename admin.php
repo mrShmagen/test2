@@ -377,6 +377,14 @@ if(isset($_POST['assign_loyalty_promo'])) {
     require_once __DIR__.'/loyalty_manual_promo.php';
     pv_manual_promo_admin_handle();
 }
+if(isset($_POST['save_purchase_progress'])){
+    $enabled=isset($_POST['purchase_progress_enabled'])?'1':'0';
+    if($enabled==='1' && !get_setting('purchase_progress_start','')){
+        save_setting('purchase_progress_start',(new DateTimeImmutable('now',new DateTimeZone('Europe/Simferopol')))->format('Y-m-d H:i:s'));
+    }
+    save_setting('purchase_progress_enabled',$enabled);
+    header('Location: admin.php?tab=loyalty');exit;
+}
 if(isset($_POST['add_loyalty_purchase'])){$uid=(int)($_POST['purchase_user_id']??0);$cid=(int)($_POST['purchase_category_id']??0);$qty=(float)($_POST['purchase_quantity']??0);$note=trim($_POST['purchase_note']??'');if($uid>0&&$cid>0&&$qty>0){$st=mysqli_prepare($db,"INSERT INTO loyalty_purchases(user_id,category_id,quantity,source,note) VALUES(?,?,?,'admin',?)");mysqli_stmt_bind_param($st,'iids',$uid,$cid,$qty,$note);mysqli_stmt_execute($st);$message='Объём покупки добавлен в прогресс.';}}
 
 // ==================== CRUD: ТОВАРЫ ====================
@@ -1167,6 +1175,16 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
             ?>
             <h3 style="margin-bottom:18px;">Программа лояльности</h3>
             <?php welcome_admin_view(); ?>
+            <div class="data-table-wrapper" style="padding:18px;margin-bottom:20px;">
+                <h4>Автоматический прогресс покупок</h4>
+                <form method="POST" action="?tab=loyalty"><?= pv_csrf_input() ?>
+                    <label><input type="checkbox" name="purchase_progress_enabled" value="1" <?= get_setting('purchase_progress_enabled','0')==='1'?'checked':'' ?>> Включить автоматическое накопление</label>
+                    <p>Начало начисления: <?= htmlspecialchars(get_setting('purchase_progress_start','') ?: 'При первом включении',ENT_QUOTES,'UTF-8') ?></p>
+                    <p>Учитываются покупки с даты первого включения. При отключении накопленный прогресс сохраняется.</p>
+                    <button class="btn btn-primary" name="save_purchase_progress" value="1">Сохранить</button>
+                </form>
+            </div>
+            
             <div class="data-table-wrapper" style="padding:18px;margin-bottom:20px;">
                 <h4>Дисконтные карты</h4>
                 <form method="POST" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;"><?= pv_csrf_input() ?>
