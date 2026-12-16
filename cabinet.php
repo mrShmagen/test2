@@ -868,7 +868,7 @@ body .pv-achievement .loyalty-gift-modal:not(.open){display:none!important}
 body .pv-achievement .loyalty-gift-modal.open{display:flex!important}
 
 body .pv-achievement button.loyalty-gift-btn.pv-ach-chest{mix-blend-mode:normal!important}
-body .pv-achievement button.pv-ach-chest .pv-ach-art[data-art="chest"]{background-image:url('achievement-chest.png')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;mix-blend-mode:normal!important}
+body .pv-achievement button.pv-ach-chest .pv-ach-art[data-art="chest"]{background-image:url('achievement-chest.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;mix-blend-mode:normal!important}
 </style>
 </head>
 <body class="pv-tavern" data-cabinet="<?= htmlspecialchars($active_tab) ?>">
