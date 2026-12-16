@@ -843,8 +843,8 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         body .pv-achievement .pv-ach-chest{flex:none;width:auto;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
         body .pv-achievement .pv-ach-chest .pv-ach-art{width:76px;height:76px}
         @media(max-width:480px){body .pv-achievement .pv-ach-medals .pv-ach-art{width:32px;height:32px;margin-left:-8px}body .pv-achievement .pv-ach-chest .pv-ach-art{width:58px;height:58px}body .pv-achievement .pv-ach-topline{flex-wrap:wrap}}
-        body .pv-achievement .pv-ach-name-row{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap}
-        body .pv-achievement .pv-ach-chest{align-self:center;justify-self:center;display:flex;align-items:center;justify-content:center}
+        body .pv-achievement .pv-ach-name-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px} body .pv-achievement .pv-ach-name-row strong{grid-column:1} body .pv-achievement .pv-ach-name-row .pv-ach-medals{grid-column:2;justify-content:center;padding-left:9px} @media(max-width:480px){body .pv-achievement .pv-ach-name-row{grid-template-columns:minmax(0,1fr) auto;gap:4px}}
+        body .pv-achievement .pv-ach-chest{align-self:center;justify-self:center;display:flex;align-items:center;justify-content:center;transform:translateY(8px)!important}
         body .pv-achievement .pv-ach-chest .pv-ach-art{margin:0;display:block}
         body .pv-achievements{grid-template-columns:minmax(0,1fr)!important}
         body .pv-achievement .pv-ach-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
