@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/cabinet_access.php';
 /** Internal currency, separate from loyalty points and discount cards. */
 function pv_gold_balance($db, int $userId): ?string
 {
@@ -31,6 +32,7 @@ function pv_gold_balance($db, int $userId): ?string
 
 function pv_gold_badge($db, bool $cabinet = false): void
 {
+    if (!pv_site_feature_enabled($db, 'cabinet_economy_enabled')) return;
     $userId = (int)($_SESSION['user']['id'] ?? 0);
     $balance = pv_gold_balance($db, $userId);
     $label = $balance === null ? 'Золотые монеты: баланс временно недоступен' : 'Золотые монеты: ' . $balance;

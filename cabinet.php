@@ -126,7 +126,7 @@ if (!$user) { logout_user(); if($native_v3) pv_native_reply(401,['success'=>fals
 // Recipe purchases are web-only and handled before other cabinet actions or output.
 if (in_array($active_tab, ['gold','brewery'], true)) require_once __DIR__.'/brewery_market.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['buy_brewery_recipe'])) {
-    if ($native_v3 || $active_tab !== 'gold' || !pv_csrf_valid()) {
+    if (!pv_site_feature_enabled($db, 'cabinet_economy_enabled') || $native_v3 || $active_tab !== 'gold' || !pv_csrf_valid()) {
         http_response_code(403); exit('Обновите страницу.');
     }
     $recipeId = filter_var($_POST['recipe_id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>4294967295]]);

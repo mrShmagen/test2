@@ -711,7 +711,7 @@ if (isset($_POST['save_site_settings'])) {
         save_setting('hide_pwa_install', isset($_POST['hide_pwa_install']) ? '1' : '0');
         save_setting('cabinet_public_enabled', isset($_POST['cabinet_public_enabled']) ? '1' : '0');
         save_setting('cabinet_user_3_enabled', isset($_POST['cabinet_user_3_enabled']) ? '1' : '0');
-        foreach (['cabinet_progress_enabled','cabinet_drink_enabled','cabinet_lottery_enabled','cabinet_receipts_enabled','site_games_visible'] as $key) {
+        foreach (['cabinet_progress_enabled','cabinet_drink_enabled','cabinet_lottery_enabled','cabinet_receipts_enabled','cabinet_economy_enabled','site_games_visible'] as $key) {
             save_setting($key, isset($_POST[$key]) ? '1' : '0');
         }
         $message = 'Настройки сайта сохранены!';
@@ -1399,6 +1399,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                             'cabinet_drink_enabled' => ['Любимый напиток', get_setting('cabinet_drink_enabled', '1') === '1'],
                             'cabinet_lottery_enabled' => ['Розыгрыш', get_setting('cabinet_lottery_enabled', '1') === '1'],
                             'cabinet_receipts_enabled' => ['Мои баллы', get_setting('cabinet_receipts_enabled', '1') === '1'],
+                            'cabinet_economy_enabled' => ['Игровая экономика (золото, биржа, пивзавод, рецепты)', get_setting('cabinet_economy_enabled', '1') === '1'],
                             'site_games_visible' => ['Игры на главной странице', get_setting('site_games_visible', '0') === '1'],
                         ] as $key => [$label, $enabled]): ?>
                         <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border-color);">

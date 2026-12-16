@@ -20,7 +20,7 @@ function pv_cabinet_sections($db, bool $includeWebOnly = true): array {
         if (!pv_site_feature_enabled($db, $key)) unset($sections[$tab]);
     }
     // The existing native app does not yet have these web interfaces.
-    if (!$includeWebOnly) unset($sections['gold'], $sections['brewery']);
+    if (!$includeWebOnly || !pv_site_feature_enabled($db, 'cabinet_economy_enabled')) unset($sections['gold'], $sections['brewery']);
     return $sections;
 }
 function pv_cabinet_menu_links($db, string $class='', string $active=''): string {

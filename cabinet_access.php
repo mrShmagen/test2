@@ -30,6 +30,7 @@ function pv_site_feature_enabled($db, string $key): bool
         'cabinet_drink_enabled' => true,
         'cabinet_lottery_enabled' => true,
         'cabinet_receipts_enabled' => true,
+        'cabinet_economy_enabled' => true,
         'site_games_visible' => false,
     ];
     if (!array_key_exists($key, $defaults) || !$db) return false;
