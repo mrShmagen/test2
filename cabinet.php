@@ -964,7 +964,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <?php
                     $hasSelectedFavorite = !empty($favorite_drink['product_id']);
                     $favoriteDiscount = (float)($favorite_drink['discount_percent'] ?? 1);
-                    $favoriteDiscountFormatted = rtrim(rtrim(number_format($favoriteDiscount, 2, ',', ''), '0'), ',');
+                    $favoriteDiscountFormatted = number_format($favoriteDiscount, 0, ',', '');
                     $showInitialFavoriteDiscount = !$hasSelectedFavorite && $favoriteDiscount <= 1;
                     ?>
                     <?php if ($hasSelectedFavorite): ?>
@@ -976,11 +976,11 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <?php endif; ?>
                     <p style="color:var(--text-secondary);margin:8px 0;">
                         <?php if ($showInitialFavoriteDiscount): ?>
-                            <strong>Начальная скидка - 1%</strong>
+                            <strong>Начальная скидка - 1%.</strong>
                         <?php else: ?>
                             <strong>Ваша текущая скидка - <?= $favoriteDiscountFormatted ?>%.</strong>
-                            Повысить скидку можно, участвуя в акциях, выигрывая в розыгрышах или выполняя определённые условия покупок.
                         <?php endif; ?>
+                        Повысить скидку можно, участвуя в акциях, выигрывая в розыгрышах или выполняя определённые условия покупок.
                     </p>
                     <?php if ($favorite_drink_rewards): ?>
                         <div style="margin-top:12px;">
@@ -988,7 +988,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                             <?php foreach($favorite_drink_rewards as $reward): ?>
                                 <div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border-color);font-size:.85rem;">
                                     <span><?= htmlspecialchars($reward['reason']) ?></span>
-                                    <strong style="color:var(--gold-light);white-space:nowrap;">+<?= number_format((float)$reward['percent_added'],2,',',' ') ?>%</strong>
+                                    <strong style="color:var(--gold-light);white-space:nowrap;">+<?= number_format((float)$reward['percent_added'],0,',',' ') ?>%</strong>
                                 </div>
                             <?php endforeach; ?>
                         </div>
