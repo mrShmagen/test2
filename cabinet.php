@@ -788,6 +788,56 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         .loyalty-progress-card{position:relative;padding-bottom:48px}.loyalty-gift-btn{position:absolute;right:14px;bottom:12px;border:0;background:transparent;color:#22c55e;font-size:1.55rem;cursor:pointer;filter:drop-shadow(0 0 8px rgba(34,197,94,.48));animation:giftOccasionalSpin 6.5s ease-in-out infinite}.loyalty-gift-btn:hover{transform:scale(1.18);filter:drop-shadow(0 0 11px rgba(34,197,94,.75))}@keyframes giftOccasionalSpin{0%,82%,100%{transform:rotate(0deg) scale(1)}86%{transform:rotate(-18deg) scale(1.08)}90%{transform:rotate(380deg) scale(1.12)}94%{transform:rotate(360deg) scale(1)} }
         .loyalty-gift-info{display:none;position:absolute;right:52px;bottom:10px;max-width:min(70%,360px);padding:10px 13px;border-radius:10px;background:#242b39;border:1px solid rgba(251,191,36,.4);color:#fff;font-size:.82rem;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.35)}.loyalty-gift-info.open{display:block}.loyalty-promo-qr{cursor:zoom-in;border:0;outline:0}.loyalty-promo-card code,.loyalty-promo-card small{display:block;margin:8px 0}.loyalty-promo-card code{color:var(--gold-light);font-size:1rem}.loyalty-promo-card p{color:var(--text-secondary)}.loyalty-promo-card b{color:#6ee7b7}.loyalty-empty{color:var(--text-secondary);padding:14px}
         @media(max-width:600px){.loyalty-card{padding:16px}.loyalty-discount{font-size:2.1rem}.loyalty-qr,.loyalty-promo-qr{min-width:88px;min-height:88px}.loyalty-progress-meta{display:block}}
+
+        /* Purchase achievements only */
+        .pv-achievements{display:grid;gap:14px;margin-bottom:24px}
+        .pv-achievement.loyalty-progress-card{--ac:#ffd27a;--deep:#4b280c;--glow:#d88b22;min-width:0;margin:0;padding:16px;border:1px solid var(--glow);border-radius:16px;color:#fff4db;background:radial-gradient(ellipse at 0% 0%,var(--deep) 0%,transparent 66%),linear-gradient(145deg,#29251e,#121419 84%);box-shadow:inset 0 0 0 3px #ffffff08,0 6px 18px #0005}
+        .pv-achievement[data-theme="fish"]{--ac:#9be5ff;--deep:#153d55;--glow:#4296b8}
+        .pv-achievement[data-theme="snack"]{--ac:#f9c29b;--deep:#57301c;--glow:#c27949}
+        .pv-achievement[data-theme="drink"]{--ac:#a2e9bb;--deep:#184735;--glow:#479d70}
+        .pv-achievement[data-theme="food"]{--ac:#ffb6bd;--deep:#512333;--glow:#be6272}
+        .pv-achievement[data-theme="other"]{--ac:#dcc0ff;--deep:#3c285a;--glow:#9866c4}
+        .pv-ach-head{display:flex;align-items:center;gap:12px;min-width:0}
+        .pv-ach-art{flex:none;display:inline-grid;place-items:center;width:76px;height:76px;border-radius:20px;color:var(--ac);font-size:38px;filter:drop-shadow(0 3px 4px #0007)}
+        .pv-ach-art[data-art]{background-image:url('achievements-atlas.webp');background-size:300% 300%;background-repeat:no-repeat;mix-blend-mode:screen}
+        .pv-ach-art[data-art] i{opacity:0}
+        .pv-ach-art[data-art="beer"]{background-position:0 0}
+        .pv-ach-art[data-art="fish"]{background-position:50% 0}
+        .pv-ach-art[data-art="snack"]{background-position:100% 0}
+        .pv-ach-art[data-art="drink"]{background-position:0 50%}
+        .pv-ach-art[data-art="food"]{background-position:50% 50%}
+        .pv-ach-art[data-art="other"]{background-position:100% 50%}
+        .pv-ach-art[data-art="bronze"]{background-position:0 100%}
+        .pv-ach-art[data-art="silver"]{background-position:50% 100%}
+        .pv-ach-art[data-art="chest"]{background-position:100% 100%}
+        .pv-ach-title{min-width:0;flex:1}
+        .pv-ach-title strong{display:block;color:var(--ac);font-size:1.16rem;font-weight:800;line-height:1.22;overflow-wrap:anywhere}
+        .pv-ach-title small{display:block;margin-top:5px;font-size:.81rem;color:#e3ddcf;overflow-wrap:anywhere}
+        .pv-ach-progress-heading{display:flex;justify-content:space-between;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:.76rem;color:#e0d9cd;margin-top:12px}
+        .pv-ach-progress-heading b{color:var(--ac);font-size:.92rem;font-variant-numeric:tabular-nums}
+        .pv-achievement .loyalty-progress-track{height:17px;padding:3px;border:1px solid #ffffff25;background:#080b10;box-shadow:inset 0 2px 6px #000b;border-radius:12px;margin:6px 0 8px}
+        .pv-achievement .loyalty-progress-fill{position:relative;background:linear-gradient(90deg,var(--glow),var(--ac));box-shadow:0 0 10px var(--glow),inset 0 1px 2px #fff9;animation:pvAchFill .7s ease-out both}
+        .pv-achievement .loyalty-progress-fill::after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(110deg,transparent 30%,#fff7 48%,transparent 66%);background-size:230% 100%;animation:pvAchShine 4s ease-in-out infinite}
+        .pv-ach-next{font-size:.78rem;color:#e3ddcf;overflow-wrap:anywhere}
+        .pv-ach-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:7px;margin-top:14px}
+        .pv-ach-level{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:7px 3px 9px;border:1px solid #ffffff15;background:#0d101578;border-radius:11px;text-align:center;color:#c5c6ce}
+        .pv-ach-level .pv-ach-art{width:52px;height:52px;border-radius:10px;font-size:26px}
+        .pv-ach-level.is-locked .pv-ach-art{filter:grayscale(1) brightness(.65)}
+        .pv-ach-level.is-next{border-color:var(--glow);background:linear-gradient(150deg,var(--deep),#16191e);color:var(--ac)}
+        .pv-ach-level.is-reached{border-color:#54967166;color:#b1f0c3}
+        .pv-ach-level-name{font-size:.68rem;line-height:1.25;overflow-wrap:anywhere}
+        .pv-ach-level-target{font-weight:800;font-size:.78rem;line-height:1.3}
+        .pv-ach-level-state{position:absolute;top:5px;right:5px;font-size:11px}
+        .pv-achievement .loyalty-gift-btn{position:relative;inset:auto;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:5px 10px;border:1px solid #d5ab5966;border-radius:11px;color:#ffe0a2;background:linear-gradient(135deg,#3b2b17,#211a11);font-size:.86rem;font-weight:700;animation:none;filter:none}
+        .pv-achievement .loyalty-gift-btn:hover{transform:none;filter:none;border-color:#ffe0a2;background:#47351e}
+        .pv-achievement .loyalty-gift-btn:focus-visible{outline:2px solid #ffe0a2;outline-offset:3px}
+        .pv-achievement .loyalty-gift-btn .pv-ach-art{width:43px;height:43px;border-radius:9px;font-size:26px;animation:pvAchGift 3s ease-in-out infinite}
+        @keyframes pvAchFill{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
+        @keyframes pvAchShine{0%,30%{background-position:100% 0}70%,100%{background-position:-100% 0}}
+        @keyframes pvAchGift{0%,100%{filter:drop-shadow(0 0 3px #ffbd4250)}50%{filter:drop-shadow(0 0 9px #ffbd42aa)}}
+        @media(min-width:850px){.pv-achievements{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:390px){.pv-achievement.loyalty-progress-card{padding:12px}.pv-ach-head{gap:9px}.pv-ach-art{width:64px;height:64px}.pv-ach-levels{grid-template-columns:repeat(auto-fit,minmax(min(72px,100%),1fr))}}
+        @media(prefers-reduced-motion:reduce){.pv-achievement .loyalty-progress-fill,.pv-achievement .loyalty-progress-fill::after,.pv-achievement .loyalty-gift-btn .pv-ach-art{animation:none}}
     </style>
 </head>
 <body data-cabinet="<?= htmlspecialchars($active_tab) ?>">
@@ -928,23 +978,55 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php endif; ?>
                 </div>
                 <?php if ($progress_enabled): ?>
-                <div class="loyalty-section-title">Прогресс покупок по категориям</div>
+                <div class="loyalty-section-title">Мои достижения</div>
+                <div class="pv-achievements">
                 <?php foreach ($loyalty_categories as $lc):
                     $bought=(float)$lc['purchased']; $next=null; $current=null;
                     foreach($lc['levels'] as $lv){if($bought >= (float)$lv['threshold']) $current=$lv; elseif($next===null) $next=$lv;}
                     $target=$next ? (float)$next['threshold'] : (float)end($lc['levels'])['threshold'];
                     $pct=$target>0 ? min(100,$bought/$target*100) : 0;
+                    $theme='other'; $icon='fa-star';
+                    foreach ([
+                        'beer'=>['/пив|сидр|квас/iu','fa-beer-mug-empty'],
+                        'fish'=>['/рыб|морепродукт/iu','fa-fish'],
+                        'snack'=>['/снек|закус|чипс|орех|сухар/iu','fa-cookie-bite'],
+                        'food'=>['/мяс|колбас|сыр/iu','fa-cheese'],
+                        'drink'=>['/напит|лимонад|сок|вод[аы]/iu','fa-bottle-water']
+                    ] as $key=>$appearance) {
+                        if (preg_match($appearance[0], $lc['name'])) { $theme=$key; $icon=$appearance[1]; break; }
+                    }
+                    $progressValue=rtrim(rtrim(number_format($bought,3,'.',''),'0'),'.').' / '.rtrim(rtrim(number_format($target,3,'.',''),'0'),'.').' '.($next['unit_label'] ?? end($lc['levels'])['unit_label'] ?? '');
                 ?>
-                <div class="loyalty-progress-card">
-                    <div class="loyalty-progress-heading"><strong><?= htmlspecialchars($lc['name']) ?></strong><span><?= rtrim(rtrim(number_format($bought,3,'.',''),'0'),'.') ?> / <?= rtrim(rtrim(number_format($target,3,'.',''),'0'),'.') ?> <?= htmlspecialchars($next['unit_label'] ?? end($lc['levels'])['unit_label'] ?? '') ?></span></div>
-                    <div class="loyalty-progress-track"><div class="loyalty-progress-fill" style="width:<?= $pct ?>%"></div></div>
-                    <div class="loyalty-progress-meta"><span><?= $current ? 'Уровень: '.htmlspecialchars($current['level_name']) : 'Первый уровень впереди' ?></span><span><?= $next ? 'Следующий: '.htmlspecialchars($next['level_name']) : 'Максимальный уровень' ?></span></div>
-                    <div class="loyalty-level-chips"><?php foreach($lc['levels'] as $lv): ?><span class="<?= $bought >= (float)$lv['threshold'] ? 'reached' : '' ?>"><?= htmlspecialchars($lv['level_name']) ?> · <?= rtrim(rtrim(number_format((float)$lv['threshold'],3,'.',''),'0'),'.') ?> <?= htmlspecialchars($lv['unit_label'] ?? '') ?></span><?php endforeach; ?></div>
+                <div class="loyalty-progress-card pv-achievement" data-theme="<?= $theme ?>">
+                    <div class="pv-ach-head">
+                        <span class="pv-ach-art" data-art="<?= $theme ?>" aria-hidden="true"><i class="fa-solid <?= $icon ?>"></i></span>
+                        <div class="pv-ach-title"><strong><?= htmlspecialchars($lc['name']) ?></strong><small><?= $current ? 'Уровень: '.htmlspecialchars($current['level_name']) : 'Первый уровень впереди' ?></small></div>
+                    </div>
+                    <div class="pv-ach-progress-heading"><span><?= $next ? 'Прогресс до уровня' : 'Максимальный уровень' ?></span><b><?= htmlspecialchars($progressValue) ?></b></div>
+                    <div class="loyalty-progress-track" role="progressbar" aria-label="Прогресс: <?= htmlspecialchars($lc['name'], ENT_QUOTES) ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= max(0, min(100, (int)round($pct))) ?>" aria-valuetext="<?= htmlspecialchars($progressValue, ENT_QUOTES) ?>"><div class="loyalty-progress-fill" style="width:<?= max(0,$pct) ?>%"></div></div>
+                    <?php if ($next): ?><div class="pv-ach-next">Следующий: <strong><?= htmlspecialchars($next['level_name']) ?></strong></div><?php endif; ?>
+                    <div class="pv-ach-levels">
+                        <?php $nextMarked=false; foreach($lc['levels'] as $levelIndex=>$lv):
+                            $reached=$bought >= (float)$lv['threshold'];
+                            $isNext=!$reached && !$nextMarked;
+                            if ($isNext) $nextMarked=true;
+                            $state=$reached ? 'is-reached' : ($isNext ? 'is-next' : 'is-locked');
+                            $awardArt=$levelIndex===0 ? 'bronze' : ($levelIndex===1 ? 'silver' : 'chest');
+                        ?>
+                        <div class="pv-ach-level <?= $state ?>" aria-label="<?= $reached ? 'Достигнут' : ($isNext ? 'Следующий' : 'Закрыт') ?>">
+                            <span class="pv-ach-art" data-art="<?= $awardArt ?>" aria-hidden="true"><i class="fa-solid fa-award"></i></span>
+                            <span class="pv-ach-level-state" aria-hidden="true"><i class="fa-solid <?= $reached ? 'fa-circle-check' : ($isNext ? 'fa-star' : 'fa-lock') ?>"></i></span>
+                            <span class="pv-ach-level-name"><?= htmlspecialchars($lv['level_name']) ?></span>
+                            <span class="pv-ach-level-target"><?= rtrim(rtrim(number_format((float)$lv['threshold'],3,'.',''),'0'),'.') ?> <?= htmlspecialchars($lv['unit_label'] ?? '') ?></span>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
                     <?php $giftLevel = $next ?: (count($lc['levels']) ? end($lc['levels']) : null); $giftProductId=(int)($giftLevel['gift_product_joined_id']??0); $giftImage=''; if($giftProductId){foreach(['webp','jpg','jpeg','png'] as $ext){$img='images/image-'.$giftProductId.'.'.$ext;if(file_exists(__DIR__.'/'.$img)){$giftImage=$img;break;}}if($giftImage==='')$giftImage=get_no_photo_url($giftLevel['gift_category_name']??null);} ?>
-                    <button type="button" class="loyalty-gift-btn" aria-label="Посмотреть подарок за уровень" title="Посмотреть подарок"><i class="fa-solid fa-gift"></i></button>
+                    <button type="button" class="loyalty-gift-btn" aria-label="Посмотреть подарок за уровень" title="Посмотреть подарок"><span class="pv-ach-art" data-art="chest" aria-hidden="true"><i class="fa-solid fa-gift"></i></span><span>Подарок за уровень</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
                     <div class="loyalty-gift-modal" aria-hidden="true"><div class="loyalty-gift-modal-card"><button type="button" class="loyalty-gift-close" aria-label="Закрыть">×</button><?php if($giftProductId): ?><a class="loyalty-gift-product-link" href="product.php?id=<?= $giftProductId ?>" aria-label="Открыть страницу товара <?= htmlspecialchars($giftLevel['gift_product_name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($giftImage) ?>" alt="<?= htmlspecialchars($giftLevel['gift_product_name']) ?>"><strong><?= htmlspecialchars($giftLevel['gift_product_name']) ?></strong><span>Количество: <?= rtrim(rtrim(number_format((float)($giftLevel['gift_quantity']??1),3,'.',''),'0'),'.') ?></span><small><i class="fa-solid fa-arrow-up-right-from-square"></i> Перейти к товару</small></a><?php elseif(!empty($giftLevel['gift_template_name'])): ?><strong><?= htmlspecialchars($giftLevel['gift_template_name']) ?></strong><p>Количество: <?= rtrim(rtrim(number_format((float)$giftLevel['gift_quantity'],3,'.',''),'0'),'.') ?></p><?php else: ?><p>Подарок для этого уровня пока не назначен.</p><?php endif; ?></div></div>
                 </div>
                 <?php endforeach; ?>
+                </div>
                 <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
                 <?php endif; ?>
                 <div class="loyalty-section-title">Мои промокоды</div>
