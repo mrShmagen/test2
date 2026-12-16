@@ -114,6 +114,7 @@ if (isset($_POST['choose_favorite_drink']) && !$drink_enabled) {
     http_response_code(403); exit('Раздел временно недоступен.');
 }
 if (!is_string($active_tab)||!array_key_exists($active_tab,pv_cabinet_sections($db))) $active_tab = 'loyalty';
+if ($active_tab==='loyalty' && isset($_GET['prize_focus'])) $active_tab='promos';
 
 $stmt = mysqli_prepare($db, 'SELECT id, login, role, name, birth_date, created_at FROM users WHERE id = ?');
 mysqli_stmt_bind_param($stmt, 'i', $user_id);
@@ -1006,7 +1007,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
             </div>
 
             <div class="cabinet-panel <?= $active_tab === 'loyalty' ? 'active' : '' ?>">
-                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-chart-line" style="color:var(--gold-primary);"></i> <?= $progress_enabled ? 'Прогресс и промокоды' : 'Карта и промокоды' ?></h2></div>
+                <div class="cabinet-panel-header"><h2><i class="fa-solid fa-chart-line" style="color:var(--gold-primary);"></i> <?= $progress_enabled ? 'Карта и достижения' : 'Моя карта' ?></h2></div>
                 <div class="pv-cabinet-card-section" id="cabinet-card">
                     <div class="loyalty-section-title">Моя дисконтная карта</div>
                 <?php if ($loyalty_unavailable): ?>
@@ -1072,6 +1073,8 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                 </div>
                 <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
                 <?php endif; ?>
+                </div>
+            <div id="cabinet-promos-panel" class="cabinet-panel <?= $active_tab === 'promos' ? 'active' : '' ?>">
                 <div class="loyalty-section-title">Мои промокоды</div>
                 <?php if ($welcome_status==='unavailable'): ?><p class="loyalty-empty">Приветственный промокод пока недоступен. Он появится после пополнения запаса.</p>
                 <?php elseif (in_array($welcome_status,['error','card_conflict'],true)): ?><p class="loyalty-empty">Не удалось получить приветственный промокод. Обратитесь к администратору или попробуйте позднее.</p><?php endif; ?>
@@ -1619,7 +1622,9 @@ window.addEventListener('load',function(){
 const flight=<?= json_encode($rewardFlight,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
 if(!flight.ids.length){alert('Подарок пока недоступен. Попробуйте позже.');return}
 const chest=document.querySelector('#pv-achievement-'+flight.category+' .pv-ach-chest');
-for(const id of flight.ids){const card=document.getElementById('promo-'+id);if(!card)continue;const qr=card.querySelector('.loyalty-promo-qr');if(chest&&qr&&typeof QRCode!=='undefined'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=chest.getBoundingClientRect(),b=qr.getBoundingClientRect();const fly=document.createElement('div');Object.assign(fly.style,{position:'fixed',left:a.left+'px',top:a.top+'px',zIndex:11000,background:'white',padding:'5px',pointerEvents:'none'});document.body.appendChild(fly);new QRCode(fly,{text:qr.dataset.qr,width:80,height:80});const anim=fly.animate([{transform:'scale(.2)',opacity:0},{transform:'translate(0,-45px) scale(1)',opacity:1,offset:.3},{transform:'translate('+(b.left-a.left)+'px,'+(b.top-a.top)+'px) scale(1)',opacity:1}],{duration:1100,easing:'ease-in-out'});anim.onfinish=()=>{fly.remove();card.classList.add('pv-reward-flash');card.scrollIntoView({behavior:'smooth',block:'center'})}}else{card.classList.add('pv-reward-flash');card.scrollIntoView({block:'center'})}}
+const origin=chest&&chest.getBoundingClientRect();
+const panel=document.getElementById('cabinet-promos-panel');if(panel){document.querySelectorAll('.cabinet-panel.active').forEach(p=>p.classList.remove('active'));panel.classList.add('active');document.body.dataset.cabinet='promos';document.querySelectorAll('.cabinet-nav-item,.user-menu-item').forEach(a=>{if(a.href&&a.href.includes('cabinet.php?tab=')){const on=a.href.includes('tab=promos');a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}});history.replaceState(null,'','cabinet.php?tab=promos');}
+for(const id of flight.ids){const card=document.getElementById('promo-'+id);if(!card)continue;const qr=card.querySelector('.loyalty-promo-qr');if(chest&&qr&&typeof QRCode!=='undefined'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=origin,b=qr.getBoundingClientRect();const fly=document.createElement('div');Object.assign(fly.style,{position:'fixed',left:a.left+'px',top:a.top+'px',zIndex:11000,background:'white',padding:'5px',pointerEvents:'none'});document.body.appendChild(fly);new QRCode(fly,{text:qr.dataset.qr,width:80,height:80});const anim=fly.animate([{transform:'scale(.2)',opacity:0},{transform:'translate(0,-45px) scale(1)',opacity:1,offset:.3},{transform:'translate('+(b.left-a.left)+'px,'+(b.top-a.top)+'px) scale(1)',opacity:1}],{duration:1100,easing:'ease-in-out'});anim.onfinish=()=>{fly.remove();card.classList.add('is-prize-focus');card.scrollIntoView({behavior:'smooth',block:'center'})}}else{card.classList.add('is-prize-focus');card.scrollIntoView({block:'center'})}}
 });
 </script>
 <?php endif; ?>
