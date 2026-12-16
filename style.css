@@ -3326,3 +3326,8 @@ body.pv-tavern.pv-ny-season{background:radial-gradient(ellipse at 0% 0%,#2753354
  .pv-tavern .pv-ach-progress-heading{font-size:.7rem}
 }
 @media(prefers-reduced-motion:reduce){.pv-tavern .gradient-text,.pv-tavern .loyalty-progress-fill,.pv-tavern .loyalty-progress-fill::after{animation:none}}
+
+/* Center every catalog rail icon in the same fixed-width column. */
+body .pv-catalog-rail-panel .category-tab,body .pv-catalog-rail-panel .pv-catalog-rail-toggle{grid-template-columns:50px minmax(0,1fr);align-items:center;justify-items:start;gap:0;margin:0;padding:0;min-height:44px}
+body .pv-catalog-rail-panel button > i{grid-column:1;justify-self:center;align-self:center;margin:0!important;text-align:center}
+body .pv-catalog-rail-panel button > i.pv-ach-art{width:32px;height:32px;min-width:32px}
