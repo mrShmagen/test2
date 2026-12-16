@@ -10,7 +10,7 @@ function loyalty_progress_sync(PDO $site, PDO $exchange, int $uid): void {
         $settings=$site->query("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('purchase_progress_enabled','purchase_progress_start')")->fetchAll(PDO::FETCH_KEY_PAIR);
         $start=$settings['purchase_progress_start']??'';
         if (($settings['purchase_progress_enabled']??'0')!=='1' || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D',$start)) { $site->rollBack(); return; }
-        $q=$exchange->prepare('SELECT r.receipt_guid,r.is_return,r.lottery_items_json FROM loyalty_receipts r JOIN loyalty_cards_1c c ON c.card_guid COLLATE utf8mb4_unicode_ci=r.card_guid COLLATE utf8mb4_unicode_ci AND c.owner_guid COLLATE utf8mb4_unicode_ci=r.owner_guid COLLATE utf8mb4_unicode_ci WHERE c.user_id=? AND c.is_active=1 AND r.receipt_date>=? AND r.is_cancelled=0 AND r.lottery_items_json IS NOT NULL');
+        $q=$exchange->prepare('SELECT r.receipt_guid,r.is_return,r.lottery_items_json FROM loyalty_receipts r JOIN loyalty_cards_1c c ON c.card_guid COLLATE utf8mb4_unicode_ci=r.card_guid COLLATE utf8mb4_unicode_ci AND (c.owner_guid COLLATE utf8mb4_unicode_ci <=> r.owner_guid COLLATE utf8mb4_unicode_ci) WHERE c.user_id=? AND c.is_active=1 AND r.receipt_date>=? AND r.is_cancelled=0 AND r.lottery_items_json IS NOT NULL');
         $q->execute([$uid,$start]);
         $map=$site->query('SELECT p.sku,p.category_id FROM products p WHERE EXISTS (SELECT 1 FROM loyalty_levels l WHERE l.category_id=p.category_id AND l.is_active=1)')->fetchAll(PDO::FETCH_KEY_PAIR);
         $rows=[];
