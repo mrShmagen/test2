@@ -4,7 +4,8 @@ require_once __DIR__.'/cabinet_access.php';
 
 function pv_cabinet_sections($db): array {
     $sections = [
-        'loyalty'=>['Прогресс и промокоды','chart-line'],
+        'loyalty'=>['Карта и достижения','chart-line'],
+        'promos'=>['Мои промокоды','ticket'],
         'drink'=>['Любимый напиток','beer-mug-empty'],
         'lottery'=>['Розыгрыш','gift'],
         'receipts'=>['Мои баллы','coins'],
@@ -12,7 +13,7 @@ function pv_cabinet_sections($db): array {
         'profile'=>['Профиль','id-card'],
         'security'=>['Безопасность','key'],
     ];
-    if (!pv_site_feature_enabled($db, 'cabinet_progress_enabled')) $sections['loyalty'] = ['Карта и промокоды','credit-card'];
+    if (!pv_site_feature_enabled($db, 'cabinet_progress_enabled')) $sections['loyalty'] = ['Моя карта','credit-card'];
     foreach (['drink'=>'cabinet_drink_enabled','lottery'=>'cabinet_lottery_enabled','receipts'=>'cabinet_receipts_enabled'] as $tab=>$key) {
         if (!pv_site_feature_enabled($db, $key)) unset($sections[$tab]);
     }
