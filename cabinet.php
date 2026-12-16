@@ -4,6 +4,7 @@ pv_session_start();
 
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
+require_once __DIR__.'/gold_coins.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 
 function get_db_connection() {
@@ -926,6 +927,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                 </nav>
 
                 <div class="header-actions">
+                    <?php pv_gold_badge($db); ?>
                     <a href="tel:+79180642817" class="header-phone" aria-label="Телефон офиса" title="Телефон офиса">
                         <i class="fa-solid fa-phone-volume"></i>
                     </a>
@@ -972,6 +974,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
         </aside>
 
         <main class="cabinet-main">
+            <?php pv_gold_badge($db, true); ?>
             <?php if ($message): ?>
                 <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars($message) ?></div>
             <?php endif; ?>

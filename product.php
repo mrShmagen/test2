@@ -7,6 +7,7 @@ pv_session_start();
 
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
+require_once __DIR__.'/gold_coins.php';
 require_once __DIR__.'/stock_availability.php';
 
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -274,6 +275,7 @@ if (isset($_SESSION['user'])) {
                     </div>
                 </a>
                 <div class="header-actions">
+                    <?php pv_gold_badge(get_db_connection()); ?>
                     <?php if (($_SESSION['user']['role']??'')==='admin'): ?><a href="admin.php" class="btn btn-outline btn-sm"><i class="fa-solid fa-user-shield"></i> Админка</a><?php endif; ?>
                     <a class="pv-mobile-phone" href="tel:+79180642817" aria-label="Позвонить"><i class="fa-solid fa-phone-volume"></i></a>
                     <a href="catalog.php" class="btn btn-secondary btn-sm">

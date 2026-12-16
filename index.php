@@ -42,6 +42,7 @@ pv_session_start();
 
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
+require_once __DIR__.'/gold_coins.php';
 require_once __DIR__.'/stock_availability.php';
 
 $is_catalog_page = ($renderCatalogPage ?? false) === true;
@@ -188,6 +189,7 @@ function get_current_user_data() {
     if ($user === null) return null;
     unset($user['cabinet_password_verified'], $user['native_password_verified']);
     $user['cabinet_allowed'] = pv_cabinet_allowed(get_db_connection(), $_SESSION['user']);
+    $user['gold_coins'] = pv_gold_balance(get_db_connection(), (int)$user['id']);
     return $user;
 }
 
@@ -689,6 +691,15 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     window.pmLogout = pmLogout;
 
     window.pmRenderUserMenu = function(user){
+        var gold = document.querySelector('.header-actions .pv-gold-balance');
+        if (gold) {
+            gold.hidden = !user;
+            var balance = user && typeof user.gold_coins === 'string' && /^\d+$/.test(user.gold_coins) ? user.gold_coins : null;
+            gold.querySelector('.pv-gold-value').textContent = balance === null ? '-' : balance;
+            var label = 'Золотые монеты: ' + (balance === null ? 'баланс временно недоступен' : balance);
+            gold.title = label;
+            gold.setAttribute('aria-label', label);
+        }
         var oldWrap = document.querySelector('.header-actions .user-menu-wrap');
         var btn = document.getElementById('auth-btn');
         if (!user) {
@@ -800,6 +811,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 </nav>
 
                 <div class="header-actions">
+                    <?php pv_gold_badge(get_db_connection()); ?>
                     <a href="tel:+79180642817" class="header-phone" aria-label="Телефон офиса">
                         <i class="fa-solid fa-phone-volume"></i>
                         <span></span>
