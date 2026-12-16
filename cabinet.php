@@ -213,9 +213,19 @@ if ($active_tab === 'receipts' && !$loyalty_unavailable && $real_card && (int)$r
     }
 }
 require_once __DIR__.'/loyalty_progress.php';
+$rewardReady=[]; $rewardFlight=$_SESSION['reward_flight']??null; unset($_SESSION['reward_flight']);
+if ($_SERVER['REQUEST_METHOD']==='POST' && isset($_POST['claim_reward'])) {
+    if (!$progress_enabled || !is_string($_POST['loyalty_csrf']??null) || !hash_equals($_SESSION['loyalty_csrf'],$_POST['loyalty_csrf'])) {http_response_code(403);exit('Обновите страницу.');}
+    $cid=max(0,(int)$_POST['claim_reward']);
+    try { $codes=$cid ? loyalty_progress_sync(lottery_db(),loyalty1c_db(),$user_id,$cid) : [];
+        $_SESSION['reward_flight']=['category'=>$cid,'ids'=>array_map(fn($code)=>hash('sha256',$code),$codes)];
+    } catch(Throwable $e){error_log('Reward claim failed: '.get_class($e));$_SESSION['reward_flight']=['category'=>$cid,'ids'=>[]];}
+    header('Location: cabinet.php?tab=loyalty');exit;
+}
 if ($progress_enabled && $user_id > 0) {
     try {
         loyalty_progress_sync(lottery_db(), loyalty1c_db(), $user_id);
+        if (!$loyalty_unavailable && $real_card && (int)$real_card['is_active']===1 && lottery_db()->query("SELECT setting_value FROM settings WHERE setting_key='purchase_rewards_enabled'")->fetchColumn()==='1') $rewardReady=loyalty_rewards_ready(lottery_db(),$user_id);
     } catch (Throwable $e) {
         error_log('Purchase progress sync failed: '.get_class($e));
     }
@@ -869,6 +879,10 @@ body .pv-achievement .loyalty-gift-modal.open{display:flex!important}
 
 body .pv-achievement button.loyalty-gift-btn.pv-ach-chest{mix-blend-mode:normal!important}
 body .pv-achievement button.pv-ach-chest .pv-ach-art[data-art="chest"]{background-image:url('achievement-chest.webp')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;mix-blend-mode:normal!important}
+body .pv-achievement button.pv-ach-chest:not(.reward-ready) .pv-ach-art{animation:none!important;filter:none!important}
+body .pv-achievement button.pv-ach-chest.reward-ready .pv-ach-art{animation:pvChestAlive 1.8s ease-in-out infinite!important}
+.pv-reward-flash{animation:pvRewardFlash .65s alternate 8}
+@keyframes pvRewardFlash{to{box-shadow:0 0 25px #ffc44d;border-color:#ffc44d}}
 </style>
 </head>
 <body class="pv-tavern" data-cabinet="<?= htmlspecialchars($active_tab) ?>">
@@ -1030,7 +1044,7 @@ body .pv-achievement button.pv-ach-chest .pv-ach-art[data-art="chest"]{backgroun
                             <div class="pv-ach-progress-heading"><b><?= htmlspecialchars($progressValue) ?></b></div>
                             <div class="loyalty-progress-track" role="progressbar" aria-label="Прогресс: <?= htmlspecialchars($lc['name'],ENT_QUOTES) ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= max(0,min(100,(int)round($pct))) ?>" aria-valuetext="<?= htmlspecialchars($progressValue,ENT_QUOTES) ?>"><div class="loyalty-progress-fill" style="width:<?= max(0,$pct) ?>%"></div></div>
                         </div>
-                        <button type="button" class="loyalty-gift-btn pv-ach-chest" aria-label="Посмотреть подарок за уровень" title="Посмотреть подарок"><span class="pv-ach-art" data-art="chest" aria-hidden="true"><i class="fa-solid fa-gift"></i></span></button>
+                        <button type="button" data-category="<?= (int)$lc['id'] ?>" class="loyalty-gift-btn pv-ach-chest <?= in_array((int)$lc['id'],$rewardReady,true)?'reward-ready':'' ?>" aria-label="Посмотреть подарок за уровень" title="Посмотреть подарок"><span class="pv-ach-art" data-art="chest" aria-hidden="true"><i class="fa-solid fa-gift"></i></span></button>
                     </div>
                     <?php $giftLevel = $next ?: (count($lc['levels']) ? end($lc['levels']) : null); $giftProductId=(int)($giftLevel['gift_product_joined_id']??0); $giftImage=''; if($giftProductId){foreach(['webp','jpg','jpeg','png'] as $ext){$img='images/image-'.$giftProductId.'.'.$ext;if(file_exists(__DIR__.'/'.$img)){$giftImage=$img;break;}}if($giftImage==='')$giftImage=get_no_photo_url($giftLevel['gift_category_name']??null);} ?>
                     <div class="loyalty-gift-modal" aria-hidden="true"><div class="loyalty-gift-modal-card"><button type="button" class="loyalty-gift-close" aria-label="Закрыть">×</button><?php if($giftProductId): ?><a class="loyalty-gift-product-link" href="product.php?id=<?= $giftProductId ?>" aria-label="Открыть страницу товара <?= htmlspecialchars($giftLevel['gift_product_name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($giftImage) ?>" alt="<?= htmlspecialchars($giftLevel['gift_product_name']) ?>"><strong><?= htmlspecialchars($giftLevel['gift_product_name']) ?></strong><span>Количество: <?= rtrim(rtrim(number_format((float)($giftLevel['gift_quantity']??1),3,'.',''),'0'),'.') ?></span><small><i class="fa-solid fa-arrow-up-right-from-square"></i> Перейти к товару</small></a><?php elseif(!empty($giftLevel['gift_template_name'])): ?><strong><?= htmlspecialchars($giftLevel['gift_template_name']) ?></strong><p>Количество: <?= rtrim(rtrim(number_format((float)$giftLevel['gift_quantity'],3,'.',''),'0'),'.') ?></p><?php else: ?><p>Подарок для этого уровня пока не назначен.</p><?php endif; ?></div></div>
@@ -1505,7 +1519,7 @@ body .pv-achievement button.pv-ach-chest .pv-ach-art[data-art="chest"]{backgroun
 <script>
 document.addEventListener('DOMContentLoaded',function(){
  document.querySelectorAll('.favorite-product-picker').forEach(function(p){var hidden=p.querySelector('input[type=hidden]'),current=p.querySelector('.favorite-product-current'),label=current.querySelector('span'),image=current.querySelector('img');current.addEventListener('click',function(){p.classList.toggle('open')});p.querySelectorAll('.favorite-product-option').forEach(function(o){o.addEventListener('click',function(){hidden.value=o.dataset.id;label.textContent=o.dataset.name;image.src=o.querySelector('img').src;image.hidden=false;p.closest('form').querySelector('[name=choose_favorite_drink]').disabled=false;p.classList.remove('open')})});document.addEventListener('click',function(e){if(!p.contains(e.target))p.classList.remove('open')})});
- document.querySelectorAll('.loyalty-gift-btn').forEach(function(b){var modal=b.closest('.loyalty-progress-card').querySelector('.loyalty-gift-modal'),close=modal&&modal.querySelector('.loyalty-gift-close');b.addEventListener('click',function(){if(modal){modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden'}});if(close)close.addEventListener('click',function(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.style.overflow='' });if(modal)modal.addEventListener('click',function(e){if(e.target===modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.style.overflow=''}})});
+ document.querySelectorAll('.loyalty-gift-btn').forEach(function(b){var modal=b.closest('.loyalty-progress-card').querySelector('.loyalty-gift-modal'),close=modal&&modal.querySelector('.loyalty-gift-close');b.addEventListener('click',function(){if(b.classList.contains('reward-ready')){if(b.disabled)return;b.disabled=true;var f=document.createElement('form');f.method='POST';f.action='cabinet.php?tab=loyalty';for(var pair of [['claim_reward',b.dataset.category],['loyalty_csrf',<?= json_encode($_SESSION['loyalty_csrf']) ?>]]){var input=document.createElement('input');input.type='hidden';input.name=pair[0];input.value=pair[1];f.appendChild(input)}document.body.appendChild(f);f.submit();return}if(modal){modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden'}});if(close)close.addEventListener('click',function(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.style.overflow='' });if(modal)modal.addEventListener('click',function(e){if(e.target===modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');document.body.style.overflow=''}})});
  document.addEventListener('click',function(e){if(e.target.classList&&e.target.classList.contains('loyalty-gift-modal')){e.target.classList.remove('open');document.body.style.overflow=''}});
 });
 </script>
@@ -1579,5 +1593,15 @@ document.addEventListener('DOMContentLoaded',function(){
 @media(prefers-reduced-motion:reduce){.loyalty-gift-btn{animation:none}}
 </style>
 <?php include __DIR__.'/mobile_nav.php'; ?>
+<?php if($rewardFlight): ?>
+<script>
+window.addEventListener('load',function(){
+const flight=<?= json_encode($rewardFlight,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
+if(!flight.ids.length){alert('Подарок пока недоступен. Попробуйте позже.');return}
+const chest=document.querySelector('#pv-achievement-'+flight.category+' .pv-ach-chest');
+for(const id of flight.ids){const card=document.getElementById('promo-'+id);if(!card)continue;const qr=card.querySelector('.loyalty-promo-qr');if(chest&&qr&&typeof QRCode!=='undefined'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=chest.getBoundingClientRect(),b=qr.getBoundingClientRect();const fly=document.createElement('div');Object.assign(fly.style,{position:'fixed',left:a.left+'px',top:a.top+'px',zIndex:11000,background:'white',padding:'5px',pointerEvents:'none'});document.body.appendChild(fly);new QRCode(fly,{text:qr.dataset.qr,width:80,height:80});const anim=fly.animate([{transform:'scale(.2)',opacity:0},{transform:'translate(0,-45px) scale(1)',opacity:1,offset:.3},{transform:'translate('+(b.left-a.left)+'px,'+(b.top-a.top)+'px) scale(1)',opacity:1}],{duration:1100,easing:'ease-in-out'});anim.onfinish=()=>{fly.remove();card.classList.add('pv-reward-flash');card.scrollIntoView({behavior:'smooth',block:'center'})}}else{card.classList.add('pv-reward-flash');card.scrollIntoView({block:'center'})}}
+});
+</script>
+<?php endif; ?>
 </body>
 </html>
