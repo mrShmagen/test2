@@ -1,6 +1,6 @@
 <?php
 /** Called under the same user-row lock and transaction as automatic progress. */
-function loyalty_rewards_sync(PDO $site, int $uid, array $settings, bool $hasCard): void {
+function loyalty_rewards_sync(PDO $site, int $uid, array $settings, bool $hasCard, int $claimCategory=0): array {
     $enabled=($settings['purchase_rewards_enabled']??'0')==='1';
     $today=new DateTimeImmutable('today',new DateTimeZone('Europe/Simferopol'));
     $promo=lottery_promo_table();
@@ -29,15 +29,16 @@ function loyalty_rewards_sync(PDO $site, int $uid, array $settings, bool $hasCar
             $resolve->execute(['revoked',$claim['id']]);
         }
     }
-    if (!$enabled || !$hasCard) return;
+    if (!$enabled || !$hasCard || $claimCategory<=0) return [];
+    $issued=[];
     $days=max(1,min(365,(int)($settings['purchase_rewards_days']??30)));
     $from=$today->modify('+1 day');
     $until=$from->modify('+'.($days-1).' days');
     $q=$site->prepare("SELECT l.id,l.category_id,l.threshold,l.gift_template_guid FROM loyalty_levels l
-        WHERE l.is_active=1 AND l.gift_template_guid IS NOT NULL AND NOT EXISTS (
+        WHERE l.category_id=? AND l.is_active=1 AND l.gift_template_guid IS NOT NULL AND NOT EXISTS (
           SELECT 1 FROM loyalty_reward_claims c WHERE c.user_id=? AND c.level_id=l.id AND c.status IN ('issued','used','expired'))
         ORDER BY l.gift_template_guid,l.category_id,l.threshold,l.sort_order,l.id");
-    $q->execute([$uid]); $levels=$q->fetchAll(PDO::FETCH_ASSOC);
+    $q->execute([$claimCategory,$uid]); $levels=$q->fetchAll(PDO::FETCH_ASSOC);
     // Verify revocation privilege before issuing any new rewards.
     $site->exec("UPDATE $promo SET queue_at=queue_at WHERE 1=0");
     foreach ($levels as $level) {
@@ -53,7 +54,9 @@ function loyalty_rewards_sync(PDO $site, int $uid, array $settings, bool $hasCar
         if ($u->rowCount()!==1) throw new RuntimeException('Reward allocation conflict');
         $i=$site->prepare("INSERT INTO loyalty_reward_claims(user_id,level_id,category_id,threshold,promo_code) VALUES (?,?,?,?,?)");
         $i->execute([$uid,$level['id'],$level['category_id'],$level['threshold'],$p['code']]);
+        $issued[]=$p['code'];
     }
+    return $issued;
 }
 
 /** Real gift terms come from the assigned code, not the current level settings. */
@@ -99,4 +102,9 @@ function loyalty_gift_products(PDO $site,array $rows,int $uid): array {
     }
     unset($row);
     return $rows;
+}
+
+function loyalty_rewards_ready(PDO $site,int $uid): array {
+    $q=$site->prepare("SELECT DISTINCT l.category_id FROM loyalty_levels l JOIN categories c ON c.id=l.category_id WHERE COALESCE(c.is_visible,1)=1 AND l.is_active=1 AND l.gift_template_guid IS NOT NULL AND l.threshold<=ROUND(COALESCE((SELECT SUM(quantity) FROM loyalty_purchases WHERE user_id=? AND category_id=l.category_id),0),3) AND NOT EXISTS (SELECT 1 FROM loyalty_reward_claims r WHERE r.user_id=? AND r.level_id=l.id AND r.status IN ('issued','used','expired'))");
+    $q->execute([$uid,$uid]); return array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));
 }
