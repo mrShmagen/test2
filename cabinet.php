@@ -861,6 +861,11 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         body .pv-achievement button.pv-ach-chest .pv-ach-art{background-color:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;mix-blend-mode:screen;animation:pvChestAlive 3.6s ease-in-out infinite!important;transform-origin:50% 80%}
         @keyframes pvChestAlive{0%,100%{transform:translateY(0) rotate(0);filter:drop-shadow(0 0 3px #ffbd4250)}45%{transform:translateY(-3px) rotate(-3deg);filter:drop-shadow(0 0 9px #ffbd4290)}65%{transform:translateY(0) rotate(3deg)}}
         @media(prefers-reduced-motion:reduce){body .pv-achievement button.pv-ach-chest .pv-ach-art{animation:none!important}}
+
+body .pv-achievement button.loyalty-gift-btn.pv-ach-chest{mix-blend-mode:screen!important;isolation:auto!important;background:none!important;border:none!important;box-shadow:none!important;outline:none!important;transform:none!important;overflow:visible!important}
+body .pv-achievement button.pv-ach-chest .pv-ach-art{mix-blend-mode:normal!important;background-color:transparent!important;box-shadow:none!important;border:none!important}
+body .pv-achievement .loyalty-gift-modal:not(.open){display:none!important}
+body .pv-achievement .loyalty-gift-modal.open{display:flex!important}
 </style>
 </head>
 <body class="pv-tavern" data-cabinet="<?= htmlspecialchars($active_tab) ?>">
