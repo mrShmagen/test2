@@ -224,11 +224,23 @@ $lcRes = $progress_enabled ? mysqli_query($db, "SELECT c.id,c.name,COALESCE(SUM(
 if ($lcRes) {
     while ($lc = mysqli_fetch_assoc($lcRes)) {
         $lc['levels'] = [];
-        $lq = mysqli_prepare($db, "SELECT ll.level_name,ll.threshold,ll.unit_label,ll.gift_product_id,ll.gift_quantity,p.name AS gift_product_name,p.id AS gift_product_joined_id,c.name AS gift_category_name FROM loyalty_levels ll LEFT JOIN products p ON p.id=ll.gift_product_id LEFT JOIN categories c ON c.id=p.category_id WHERE ll.category_id=? AND ll.is_active=1 ORDER BY ll.threshold,ll.sort_order,ll.id");
+        $lq = mysqli_prepare($db, "SELECT ll.level_name,ll.threshold,ll.unit_label,ll.gift_template_guid FROM loyalty_levels ll WHERE ll.category_id=? AND ll.is_active=1 ORDER BY ll.threshold,ll.sort_order,ll.id");
         mysqli_stmt_bind_param($lq, 'i', $lc['id']);
         mysqli_stmt_execute($lq);
         $lr = mysqli_stmt_get_result($lq);
-        while ($lv = mysqli_fetch_assoc($lr)) $lc['levels'][] = $lv;
+        while ($lv = mysqli_fetch_assoc($lr)) {
+            if (!empty($lv['gift_template_guid'])) {
+                try {
+                    $p=lottery_db();
+                    $t=lottery_template($p,$lv['gift_template_guid']);
+                    if ($t && (int)$t['is_active'] && (int)$t['active_version']>0) {
+                        $gift=lottery_one($p,"SELECT pc.gift_quantity,pc.promo_type,pr.id AS gift_product_joined_id,pr.name AS gift_product_name,cat.name AS gift_category_name FROM ".lottery_promo_table()." pc LEFT JOIN products pr ON pc.promo_type='gift' AND pr.sku=pc.product_sku LEFT JOIN categories cat ON cat.id=pr.category_id WHERE pc.template_guid=? AND pc.template_version=? AND pc.promo_type IN ('gift','gift_group') ORDER BY pc.id LIMIT 1",[$lv['gift_template_guid'],(int)$t['active_version']]);
+                        if ($gift) { $lv=array_merge($lv,$gift); $lv['gift_template_name']=$t['name']; }
+                    }
+                } catch (Throwable $e) { error_log('Level gift lookup failed: '.get_class($e)); }
+            }
+            $lc['levels'][] = $lv;
+        }
         if ($lc['levels']) $loyalty_categories[] = $lc;
     }
 }
@@ -930,7 +942,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <div class="loyalty-level-chips"><?php foreach($lc['levels'] as $lv): ?><span class="<?= $bought >= (float)$lv['threshold'] ? 'reached' : '' ?>"><?= htmlspecialchars($lv['level_name']) ?> · <?= rtrim(rtrim(number_format((float)$lv['threshold'],3,'.',''),'0'),'.') ?> <?= htmlspecialchars($lv['unit_label'] ?? '') ?></span><?php endforeach; ?></div>
                     <?php $giftLevel = $next ?: (count($lc['levels']) ? end($lc['levels']) : null); $giftProductId=(int)($giftLevel['gift_product_joined_id']??0); $giftImage=''; if($giftProductId){foreach(['webp','jpg','jpeg','png'] as $ext){$img='images/image-'.$giftProductId.'.'.$ext;if(file_exists(__DIR__.'/'.$img)){$giftImage=$img;break;}}if($giftImage==='')$giftImage=get_no_photo_url($giftLevel['gift_category_name']??null);} ?>
                     <button type="button" class="loyalty-gift-btn" aria-label="Посмотреть подарок за уровень" title="Посмотреть подарок"><i class="fa-solid fa-gift"></i></button>
-                    <div class="loyalty-gift-modal" aria-hidden="true"><div class="loyalty-gift-modal-card"><button type="button" class="loyalty-gift-close" aria-label="Закрыть">×</button><?php if($giftProductId): ?><a class="loyalty-gift-product-link" href="product.php?id=<?= $giftProductId ?>" aria-label="Открыть страницу товара <?= htmlspecialchars($giftLevel['gift_product_name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($giftImage) ?>" alt="<?= htmlspecialchars($giftLevel['gift_product_name']) ?>"><strong><?= htmlspecialchars($giftLevel['gift_product_name']) ?></strong><span>Количество: <?= rtrim(rtrim(number_format((float)($giftLevel['gift_quantity']??1),3,'.',''),'0'),'.') ?></span><small><i class="fa-solid fa-arrow-up-right-from-square"></i> Перейти к товару</small></a><?php else: ?><p>Подарок для этого уровня пока не назначен.</p><?php endif; ?></div></div>
+                    <div class="loyalty-gift-modal" aria-hidden="true"><div class="loyalty-gift-modal-card"><button type="button" class="loyalty-gift-close" aria-label="Закрыть">×</button><?php if($giftProductId): ?><a class="loyalty-gift-product-link" href="product.php?id=<?= $giftProductId ?>" aria-label="Открыть страницу товара <?= htmlspecialchars($giftLevel['gift_product_name'],ENT_QUOTES) ?>"><img src="<?= htmlspecialchars($giftImage) ?>" alt="<?= htmlspecialchars($giftLevel['gift_product_name']) ?>"><strong><?= htmlspecialchars($giftLevel['gift_product_name']) ?></strong><span>Количество: <?= rtrim(rtrim(number_format((float)($giftLevel['gift_quantity']??1),3,'.',''),'0'),'.') ?></span><small><i class="fa-solid fa-arrow-up-right-from-square"></i> Перейти к товару</small></a><?php elseif(!empty($giftLevel['gift_template_name'])): ?><strong><?= htmlspecialchars($giftLevel['gift_template_name']) ?></strong><p>Количество: <?= rtrim(rtrim(number_format((float)$giftLevel['gift_quantity'],3,'.',''),'0'),'.') ?></p><?php else: ?><p>Подарок для этого уровня пока не назначен.</p><?php endif; ?></div></div>
                 </div>
                 <?php endforeach; ?>
                 <?php if (!$loyalty_categories): ?><p class="loyalty-empty">Уровни покупок пока не настроены администратором.</p><?php endif; ?>
