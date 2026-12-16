@@ -467,7 +467,7 @@ function showResult(r,changed){
    qr.removeAttribute('title');
   }catch(e){qr.replaceChildren();qr.textContent='QR-код доступен в личном кабинете.';}
   const note=document.createElement('p');note.textContent='Промокод ожидает активации.';target.append(note);
-  prizeDestination='cabinet.php?tab=loyalty'+(/^[a-f0-9]{64}$/.test(r.promo_focus||'')?'&prize_focus='+r.promo_focus:'');
+  prizeDestination='cabinet.php?tab=promos'+(/^[a-f0-9]{64}$/.test(r.promo_focus||'')?'&prize_focus='+r.promo_focus:'');
   winClose.textContent='Добавить QR в личный кабинет';
  }else if(r.won){winClose.textContent='Закрыть';}
  if(r.won){
