@@ -152,28 +152,14 @@
 
             const summary = stock[card.dataset.productId];
             const count = Number(summary?.cnt) || 0;
-            const lowCount = Math.max(0, Math.min(count, Number(summary?.low_cnt) || 0));
-            const inCount = count - lowCount;
             const label = document.createElement('button');
             label.type = 'button';
             label.setAttribute('aria-haspopup', 'dialog');
             label.className = 'pv-stock-label stock-badge';
             label.classList.toggle('stock-empty', count <= 0);
+            label.classList.toggle('is-available', count > 0);
             label.innerHTML = '<span class="sb-label"><i class="fa-solid fa-store" aria-hidden="true"></i> Наличие:</span><strong></strong>';
-            label.classList.toggle('stock-low-only', lowCount > 0 && inCount === 0);
-            label.classList.toggle('is-available', inCount > 0);
-            const mainStatus = label.querySelector('strong');
-            mainStatus.textContent = inCount > 0 ? shopCountText(inCount)
-                : lowCount > 0 ? 'Заканчивается ' + shopCountText(lowCount) : 'Нет в наличии';
-            if (lowCount > 0) {
-                if (inCount > 0) {
-                    const lowStatus = document.createElement('strong');
-                    lowStatus.className = 'stock-low';
-                    lowStatus.textContent = 'Заканчивается ' + shopCountText(lowCount);
-                    label.appendChild(lowStatus);
-                }
-                label.appendChild(makeLowStockNote());
-            }
+            label.querySelector('strong').textContent = count > 0 ? shopCountText(count) : 'Нет в наличии';
             const title = body.querySelector('.product-title, .product-page-title, .related-card-title, .favorite-card-title');
             label.addEventListener('click', event => {
                 event.preventDefault();
