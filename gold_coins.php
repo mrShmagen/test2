@@ -35,10 +35,10 @@ function pv_gold_badge($db, bool $cabinet = false): void
     $balance = pv_gold_balance($db, $userId);
     $label = $balance === null ? 'Золотые монеты: баланс временно недоступен' : 'Золотые монеты: ' . $balance;
     ?>
-    <div class="pv-gold-balance<?= $cabinet ? ' pv-gold-cabinet' : '' ?>"<?= $userId <= 0 ? ' hidden' : '' ?> title="<?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>">
+    <<?= $cabinet ? 'div' : 'a' ?><?= $cabinet ? '' : ' href="cabinet.php?tab=gold" style="text-decoration:none"' ?> class="pv-gold-balance<?= $cabinet ? ' pv-gold-cabinet' : '' ?>"<?= $userId <= 0 ? ' hidden' : '' ?> title="<?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>">
         <i class="fa-solid fa-coins" aria-hidden="true"></i>
         <?php if ($cabinet): ?><span class="pv-gold-label">Золотые монеты</span><?php endif; ?>
         <strong class="pv-gold-value"><?= htmlspecialchars($balance ?? '-', ENT_QUOTES, 'UTF-8') ?></strong>
-    </div>
+    </<?= $cabinet ? 'div' : 'a' ?>>
     <?php
 }
