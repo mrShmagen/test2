@@ -975,7 +975,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 <h1 class="section-title">Каталог товаров</h1>
                 <?php else: ?>
                 <span class="section-tag"><i class="fa-solid fa-beer-mug-empty"></i> Свежий розлив</span>
-                <h2 class="section-title">Каталог сортов</h2>
+                <h2 class="section-title"><a href="catalog.php" style="color:inherit;text-decoration:none">Каталог сортов</a></h2>
                 <p class="section-subtitle">Выберите интересующую категорию для фильтрации нашего ассортимента</p>
                 <?php endif; ?>
             </div>
