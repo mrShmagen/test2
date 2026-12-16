@@ -1771,5 +1771,13 @@ body[data-hide-pwa="1"] .add-to-home { display: none !important; }
 </script>
 <script src="stock-widget.js?v=<?= @filemtime('stock-widget.js') ?: time() ?>"></script>
 <?php include __DIR__.'/mobile_nav.php'; ?>
+<script>
+(function(){
+const rail=document.querySelector('.pv-catalog-rail'),toggle=document.getElementById('catalog-rail-toggle');if(!rail||!toggle)return;
+let last=window.scrollY,travel=0;
+window.addEventListener('scroll',function(){const y=window.scrollY;travel+=Math.abs(y-last);last=y;if(!rail.classList.contains('is-expanded')){travel=0;return}if(travel>=12){travel=0;toggle.click()}},{passive:true});
+toggle.addEventListener('click',function(){last=window.scrollY;travel=0});
+})();
+</script>
 </body>
 </html>
