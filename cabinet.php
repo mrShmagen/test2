@@ -986,7 +986,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     foreach($lc['levels'] as $lv){if($bought >= (float)$lv['threshold']) $current=$lv; elseif($next===null) $next=$lv;}
                     $target=$next ? (float)$next['threshold'] : (float)end($lc['levels'])['threshold'];
                     $pct=$target>0 ? min(100,$bought/$target*100) : 0;
-                    $theme=pv_tavern_art((string)$lc['name'],(int)$lc['id']);
+                    $theme=pv_tavern_art((string)$lc['name']);
                     $rank=0;
                     foreach ($lc['levels'] as $lv) { if($bought >= (float)$lv['threshold']) ++$rank; }
                     $awardArt=['bronze','bronze-star','silver','gold','emerald','amethyst','crown'][max(0,min(6,$rank-1))];
@@ -1016,7 +1016,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <section class="pv-ach-picker" hidden aria-label="Категории достижений">
                     <div class="loyalty-section-title">Все категории достижений</div>
                     <div class="pv-ach-picker-grid">
-                    <?php foreach($loyalty_categories as $lc): $art=pv_tavern_art((string)$lc['name'],(int)$lc['id']); ?>
+                    <?php foreach($loyalty_categories as $lc): $art=pv_tavern_art((string)$lc['name']); ?>
                         <button type="button" class="pv-ach-choice" data-ach-target="pv-achievement-<?= (int)$lc['id'] ?>" aria-controls="pv-achievement-<?= (int)$lc['id'] ?>" aria-pressed="false">
                             <span class="pv-ach-art" data-art="<?= $art ?>" aria-hidden="true"></span><span><?= htmlspecialchars($lc['name']) ?></span>
                         </button>
