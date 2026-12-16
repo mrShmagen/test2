@@ -63,7 +63,7 @@ function loyalty_welcome_allocate(int $uid,string $templateName,int $days): stri
         $templates=$q->fetchAll(PDO::FETCH_ASSOC);
         if (count($templates)!==1 || (int)$templates[0]['active_version']<1 || (int)$templates[0]['is_active']!==1) {$p->commit();return 'unavailable';}
         $t=$templates[0];
-        $q=$p->prepare("SELECT p.code FROM promo_codes p WHERE p.template_guid=? AND p.template_version=? AND ".loyalty_welcome_stock_predicate()." ORDER BY p.code LIMIT 1 FOR UPDATE");
+        $q=$p->prepare("SELECT p.code FROM promo_codes p WHERE p.template_guid=? AND p.template_version=? AND ".loyalty_welcome_stock_predicate()." ORDER BY p.queue_at ASC, p.id ASC LIMIT 1 FOR UPDATE");
         $q->execute([$t['template_guid'],(int)$t['active_version']]);$code=$q->fetchColumn();
         if (!is_string($code)||!preg_match('/\A[A-Z0-9]{10}\z/',$code)) {$p->commit();return 'unavailable';}
         $now=new DateTimeImmutable('now',new DateTimeZone('Europe/Simferopol'));
