@@ -82,7 +82,7 @@ function lottery_pool_candidate(PDO $p): array {
     $t=lottery_template($p,$cfg['guid'],true);
     if (!$t||!(int)$t['is_active']||(int)$t['active_version']<1) throw new RuntimeException('Призы временно недоступны. Попытки сохранены.');
     lottery_pool_write_check($p);
-    $r=lottery_one($p,'SELECT pc.code,pc.template_guid,pc.template_version FROM '.lottery_promo_table().' pc WHERE '.lottery_pool_where().' ORDER BY pc.code LIMIT 1 FOR UPDATE',[$cfg['guid'],(int)$t['active_version']]);
+    $r=lottery_one($p,'SELECT pc.code,pc.template_guid,pc.template_version FROM '.lottery_promo_table().' pc WHERE '.lottery_pool_where().' ORDER BY pc.queue_at ASC, pc.id ASC LIMIT 1 FOR UPDATE',[$cfg['guid'],(int)$t['active_version']]);
     if (!$r || !preg_match('/^[A-Z0-9]{10}$/D',(string)$r['code'])) throw new RuntimeException('Призы временно недоступны. Попытки сохранены.');
     $r['days']=$cfg['days'];
     return $r;
