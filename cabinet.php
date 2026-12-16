@@ -211,6 +211,14 @@ if ($active_tab === 'receipts' && !$loyalty_unavailable && $real_card && (int)$r
         error_log('Receipt history unavailable: '.get_class($e).' '.$e->getMessage());
     }
 }
+if ($progress_enabled && $user_id > 0) {
+    try {
+        require_once __DIR__.'/loyalty_progress.php';
+        loyalty_progress_sync(lottery_db(), loyalty1c_db(), $user_id);
+    } catch (Throwable $e) {
+        error_log('Purchase progress sync failed: '.get_class($e));
+    }
+}
 $loyalty_categories = [];
 $lcRes = $progress_enabled ? mysqli_query($db, "SELECT c.id,c.name,COALESCE(SUM(lp.quantity),0) purchased FROM categories c LEFT JOIN loyalty_purchases lp ON lp.category_id=c.id AND lp.user_id=" . (int)$user_id . " WHERE COALESCE(c.is_visible,1)=1 GROUP BY c.id,c.name ORDER BY c.sort_order,c.id") : false;
 if ($lcRes) {
