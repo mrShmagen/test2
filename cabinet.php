@@ -895,6 +895,10 @@ body .pv-achievement .loyalty-gift-modal-card{position:relative;border-radius:26
 body .pv-achievement .loyalty-gift-modal-card::after{content:"";position:absolute;bottom:-7px;left:calc(50% - 6px);width:12px;height:12px;transform:rotate(45deg);background:#302014;border-right:1px solid #e3b76b;border-bottom:1px solid #e3b76b}
 body .pv-achievement .loyalty-gift-modal-card strong{font-size:.72rem;line-height:1.2}
 body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
+.pv-favorite-guide{margin-top:18px;padding:14px 16px;border:1px solid #d5ab5966;border-radius:14px;background:linear-gradient(135deg,#d5ab5915,transparent);font-size:.86rem;line-height:1.55;color:var(--text-secondary)}
+.pv-favorite-guide>strong{display:block;color:var(--gold-light);font-size:.92rem}
+.pv-favorite-guide h3{margin:14px 0 6px;font-size:.95rem;color:var(--gold-light)}
+.pv-favorite-guide p{margin:6px 0}.pv-favorite-guide b{color:var(--text-primary)}
 </style>
 </head>
 <body class="pv-tavern" data-cabinet="<?= htmlspecialchars($active_tab) ?>">
@@ -1158,6 +1162,13 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                     <?php else: ?>
                         <p class="loyalty-empty">Сорта для выбора пока не найдены. Для выбора категория товара должна содержать слово «Разлив».</p>
                     <?php endif; ?>
+                    <div class="pv-favorite-guide">
+                        <strong><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Важно! Любимый напиток можно изменить только через месяц после выбора.</strong>
+                        <h3>Как увеличить скидку?</h3>
+                        <p>Участвуйте в акциях и розыгрышах, выполняйте условия покупок и получайте дополнительные проценты скидки на любимый напиток.</p>
+                        <p><b>Постоянные проценты</b> - сохраняются без ограничения срока действия.</p>
+                        <p><b>Временные проценты</b> - действуют один месяц. Их можно регулярно восстанавливать, повторно выполняя условия соответствующих акций.</p>
+                    </div>
                 </div>
 
             </div>
