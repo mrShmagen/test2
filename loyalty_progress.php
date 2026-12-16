@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/loyalty_rewards.php';
 /** Reconcile one user's automatic progress; manual entries are untouched. */
 function loyalty_progress_sync(PDO $site, PDO $exchange, int $uid): void {
     if ($uid <= 0) return;
@@ -7,12 +8,15 @@ function loyalty_progress_sync(PDO $site, PDO $exchange, int $uid): void {
         $q=$site->prepare('SELECT id FROM users WHERE id=? FOR UPDATE');
         $q->execute([$uid]);
         if (!$q->fetchColumn()) { $site->rollBack(); return; }
-        $settings=$site->query("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('purchase_progress_enabled','purchase_progress_start')")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $settings=$site->query("SELECT setting_key,setting_value FROM settings WHERE setting_key IN ('purchase_progress_enabled','purchase_progress_start','purchase_rewards_enabled','purchase_rewards_days')")->fetchAll(PDO::FETCH_KEY_PAIR);
         $start=$settings['purchase_progress_start']??'';
         if (($settings['purchase_progress_enabled']??'0')!=='1' || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D',$start)) { $site->rollBack(); return; }
+        $card=$exchange->prepare('SELECT 1 FROM loyalty_cards_1c WHERE user_id=? AND is_active=1 LIMIT 1');
+        $card->execute([$uid]); $hasCard=(bool)$card->fetchColumn();
         $q=$exchange->prepare('SELECT r.receipt_guid,r.is_return,r.lottery_items_json FROM loyalty_receipts r JOIN loyalty_cards_1c c ON c.card_guid COLLATE utf8mb4_unicode_ci=r.card_guid COLLATE utf8mb4_unicode_ci AND (c.owner_guid COLLATE utf8mb4_unicode_ci <=> r.owner_guid COLLATE utf8mb4_unicode_ci) WHERE c.user_id=? AND c.is_active=1 AND r.receipt_date>=? AND r.is_cancelled=0 AND r.lottery_items_json IS NOT NULL');
         $q->execute([$uid,$start]);
-        $map=$site->query('SELECT p.sku,p.category_id FROM products p WHERE EXISTS (SELECT 1 FROM loyalty_levels l WHERE l.category_id=p.category_id AND l.is_active=1)')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $mapQ=$site->prepare("SELECT p.sku,p.category_id FROM products p WHERE EXISTS (SELECT 1 FROM loyalty_levels l WHERE l.category_id=p.category_id AND l.is_active=1) OR EXISTS (SELECT 1 FROM loyalty_reward_claims c WHERE c.user_id=? AND c.category_id=p.category_id AND c.status='issued')");
+        $mapQ->execute([$uid]); $map=$mapQ->fetchAll(PDO::FETCH_KEY_PAIR);
         $rows=[];
         while ($r=$q->fetch(PDO::FETCH_ASSOC)) {
             $items=json_decode($r['lottery_items_json'],true,512,JSON_THROW_ON_ERROR);
@@ -28,6 +32,7 @@ function loyalty_progress_sync(PDO $site, PDO $exchange, int $uid): void {
         $d=$site->prepare("DELETE FROM loyalty_purchases WHERE user_id=? AND source='receipt_auto'"); $d->execute([$uid]);
         $i=$site->prepare("INSERT INTO loyalty_purchases (user_id,category_id,quantity,source,reference) VALUES (?,?,?,'receipt_auto',?)");
         foreach ($rows as $row) $i->execute($row);
+        loyalty_rewards_sync($site,$uid,$settings,$hasCard);
         $site->commit();
     } catch (Throwable $e) { if ($site->inTransaction()) $site->rollBack(); throw $e; }
 }

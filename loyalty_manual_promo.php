@@ -33,7 +33,7 @@ function pv_manual_promo_issue(PDO $p,array $input,int $adminId): array {
         // Refuse to allocate if the tables cannot participate in one transaction.
         $engines=$p->query("SELECT TABLE_NAME,ENGINE FROM information_schema.TABLES WHERE (TABLE_SCHEMA=DATABASE() AND TABLE_NAME='loyalty_promocodes') OR (TABLE_SCHEMA='u1677858_1c' AND TABLE_NAME='promo_codes')")->fetchAll(PDO::FETCH_KEY_PAIR);
         if(strtoupper((string)($engines['loyalty_promocodes']??''))!=='INNODB'||strtoupper((string)($engines['promo_codes']??''))!=='INNODB') throw new RuntimeException('Выдача недоступна: обе таблицы должны поддерживать транзакции InnoDB.');
-        $r=lottery_one($p,'SELECT pc.code,pc.promo_type FROM '.lottery_promo_table().' pc WHERE '.pv_manual_promo_free().' AND pc.template_guid=? AND pc.template_version=? ORDER BY pc.code LIMIT 1 FOR UPDATE',[$guid,$version]);
+        $r=lottery_one($p,'SELECT pc.code,pc.promo_type FROM '.lottery_promo_table().' pc WHERE '.pv_manual_promo_free().' AND pc.template_guid=? AND pc.template_version=? ORDER BY pc.queue_at,pc.id LIMIT 1 FOR UPDATE',[$guid,$version]);
         if(!$r||!preg_match('/\A[A-Z0-9]{10}\z/',(string)$r['code'])) throw new InvalidArgumentException('Свободных промокодов по этой акции нет. Пополните запас в 1С.');
         $q=$p->prepare('UPDATE '.lottery_promo_table()." SET user_id=?,valid_from=?,valid_until=? WHERE code=? AND template_guid=? AND template_version=? AND status='active' AND site_managed=1 AND user_id IS NULL AND reservation_id IS NULL AND valid_from IS NULL AND valid_until IS NULL");
         $q->execute([$uid,$from,$until,$r['code'],$guid,$version]);
@@ -90,3 +90,4 @@ function pv_manual_promo_admin_handle(): void {
     }
     header('Location: admin.php?tab=loyalty#manual-promo');exit;
 }
+

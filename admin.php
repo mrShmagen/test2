@@ -384,9 +384,20 @@ function pv_reward_template_input(): ?string {
     throw new InvalidArgumentException('Недоступный шаблон подарка.');
 }
 if(isset($_POST['save_reward_settings'])){
-    save_setting('purchase_rewards_enabled',isset($_POST['purchase_rewards_enabled'])?'1':'0');
-    save_setting('purchase_rewards_days',(string)max(1,min(365,(int)($_POST['purchase_rewards_days']??30))));
-    header('Location: admin.php?tab=loyalty');exit;
+    try {
+        $enable=isset($_POST['purchase_rewards_enabled']);
+        if ($enable) {
+            lottery_pool_write_check(lottery_db());
+            lottery_db()->exec('UPDATE '.lottery_promo_table().' SET queue_at=queue_at WHERE 1=0');
+            lottery_db()->query('SELECT id FROM loyalty_reward_claims LIMIT 0');
+        }
+        save_setting('purchase_rewards_days',(string)max(1,min(365,(int)($_POST['purchase_rewards_days']??30))));
+        save_setting('purchase_rewards_enabled',$enable?'1':'0');
+        header('Location: admin.php?tab=loyalty');exit;
+    } catch (Throwable $e) {
+        $error='Не удалось включить выдачу подарков: проверьте миграцию и право UPDATE(queue_at) в базе 1С.';
+        error_log('Reward enable check failed: '.get_class($e));
+    }
 }
 if(isset($_POST['save_loyalty_level'])){$cid=(int)($_POST['level_category_id']??0);$name=trim($_POST['level_name']??'');$threshold=max(0.001,(float)($_POST['level_threshold']??0));$unit=trim($_POST['level_unit']??'л');$sort=(int)($_POST['level_sort']??0);$giftProduct=(int)($_POST['level_gift_product_id']??0);$giftQty=max(0.001,(float)($_POST['level_gift_quantity']??1));if($cid>0&&$name!==''){$st=mysqli_prepare($db,"INSERT INTO loyalty_levels(category_id,level_name,threshold,unit_label,sort_order,gift_product_id,gift_quantity,gift_template_guid) VALUES(?,?,?,?,?,?,?,?)");$giftTemplate=pv_reward_template_input();mysqli_stmt_bind_param($st,'isdsiids',$cid,$name,$threshold,$unit,$sort,$giftProduct,$giftQty,$giftTemplate);mysqli_stmt_execute($st);$message='Уровень добавлен.';}}
 if(isset($_POST['update_loyalty_level'])){$id=(int)($_POST['level_id']??0);$cid=(int)($_POST['level_category_id']??0);$name=trim($_POST['level_name']??'');$threshold=max(0.001,(float)($_POST['level_threshold']??0));$unit=trim($_POST['level_unit']??'л');$sort=(int)($_POST['level_sort']??0);$giftProduct=(int)($_POST['level_gift_product_id']??0);$giftQty=max(0.001,(float)($_POST['level_gift_quantity']??1));if($id>0&&$cid>0&&$name!==''){$st=mysqli_prepare($db,"UPDATE loyalty_levels SET category_id=?,level_name=?,threshold=?,unit_label=?,sort_order=?,gift_product_id=?,gift_quantity=?,gift_template_guid=? WHERE id=?");$giftTemplate=pv_reward_template_input();mysqli_stmt_bind_param($st,'isdsiidsi',$cid,$name,$threshold,$unit,$sort,$giftProduct,$giftQty,$giftTemplate,$id);mysqli_stmt_execute($st);$message='Уровень обновлён.';}}
@@ -1202,7 +1213,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                     <p>Учитываются покупки с даты первого включения. При отключении накопленный прогресс сохраняется.</p>
                     <button class="btn btn-primary" name="save_purchase_progress" value="1">Сохранить</button>
                 </form>
-                <form method="POST" style="margin-top:16px"><?= pv_csrf_input() ?><label><input type="checkbox" name="purchase_rewards_enabled" value="1" <?= get_setting('purchase_rewards_enabled','0')==='1'?'checked':'' ?>> Автоматическая выдача подарков</label><div class="form-group"><label class="form-label">Срок действия подарка, дней</label><input class="form-control" type="number" name="purchase_rewards_days" min="1" max="365" value="<?= (int)get_setting('purchase_rewards_days','30') ?>"></div><button class="btn btn-primary" name="save_reward_settings" value="1">Сохранить настройки подарков</button><p>Выдача начнётся после установки обработчика подарков.</p></form>
+                <form method="POST" style="margin-top:16px"><?= pv_csrf_input() ?><label><input type="checkbox" name="purchase_rewards_enabled" value="1" <?= get_setting('purchase_rewards_enabled','0')==='1'?'checked':'' ?>> Автоматическая выдача подарков</label><div class="form-group"><label class="form-label">Срок действия подарка, дней</label><input class="form-control" type="number" name="purchase_rewards_days" min="1" max="365" value="<?= (int)get_setting('purchase_rewards_days','30') ?>"></div><button class="btn btn-primary" name="save_reward_settings" value="1">Сохранить настройки подарков</button><p>Подарок действует с завтрашнего дня. Неиспользованный подарок отзывается, если возврат снизил накопления ниже порога.</p></form>
             </div>
             
             <div class="data-table-wrapper" style="padding:18px;margin-bottom:20px;">

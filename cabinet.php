@@ -211,9 +211,9 @@ if ($active_tab === 'receipts' && !$loyalty_unavailable && $real_card && (int)$r
         error_log('Receipt history unavailable: '.get_class($e).' '.$e->getMessage());
     }
 }
+require_once __DIR__.'/loyalty_progress.php';
 if ($progress_enabled && $user_id > 0) {
     try {
-        require_once __DIR__.'/loyalty_progress.php';
         loyalty_progress_sync(lottery_db(), loyalty1c_db(), $user_id);
     } catch (Throwable $e) {
         error_log('Purchase progress sync failed: '.get_class($e));
@@ -242,6 +242,7 @@ $pr = mysqli_stmt_get_result($pq);
 while ($promo = mysqli_fetch_assoc($pr)) $loyalty_promos[] = $promo;
 require_once __DIR__.'/loyalty_manual_promo.php';
 $loyalty_promos=pv_manual_promo_sync($loyalty_promos,$user_id);
+try {$loyalty_promos=array_merge(loyalty_rewards_promos(lottery_db(),$user_id),$loyalty_promos);}catch(Throwable $e){error_log('Reward history unavailable: '.get_class($e));}
 try {$loyalty_promos=array_merge(lottery_promos($user_id),$loyalty_promos);}catch(Throwable $e){error_log('Lottery prizes unavailable: '.get_class($e));}
 if (!$loyalty_unavailable && $real_card && (int)$real_card['is_active']===1) {
     try {
@@ -259,6 +260,8 @@ if (!$loyalty_unavailable && $real_card && (int)$real_card['is_active']===1) {
         error_log('Welcome promo history failed; uid='.(int)$user_id.'; type='.get_class($e).'; code='.$e->getCode());
     }
 }
+
+try {$loyalty_promos=loyalty_gift_products(lottery_db(),$loyalty_promos,$user_id);}catch(Throwable $e){error_log('Gift product lookup failed: '.get_class($e));}
 
 // Calendar month retention, with month-end clamping (31 January -> last
 // day of February), in the same timezone as the lottery and store dates.
@@ -755,7 +758,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         .loyalty-progress-heading span{color:var(--gold-light);font-weight:700}.loyalty-progress-track{height:10px;background:rgba(255,255,255,.1);border-radius:20px;overflow:hidden;margin:10px 0}
         .loyalty-progress-fill{height:100%;background:linear-gradient(90deg,#b45309,#fbbf24);border-radius:20px}.loyalty-progress-meta{font-size:.78rem;color:var(--text-secondary);flex-wrap:wrap}
         .loyalty-level-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.loyalty-level-chips span{font-size:.72rem;padding:5px 8px;border-radius:20px;background:rgba(255,255,255,.06);color:var(--text-secondary)}.loyalty-level-chips .reached{color:#6ee7b7;background:rgba(16,185,129,.13)}
-        .loyalty-promo-card{display:flex;justify-content:space-between;align-items:center;gap:15px;scroll-margin-block:110px}
+        .loyalty-promo-product{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none}.loyalty-promo-product img{width:48px;height:48px;object-fit:cover;border-radius:8px;flex-shrink:0}.loyalty-promo-product strong{overflow-wrap:anywhere}.loyalty-promo-card{display:flex;justify-content:space-between;align-items:center;gap:15px;scroll-margin-block:110px}
         .loyalty-promo-archive{margin-top:24px;padding-top:4px;border-top:1px solid var(--border-color)}
         .loyalty-promo-archive .loyalty-section-title{color:var(--text-secondary)}
         .loyalty-promo-archived{padding:12px 16px;color:var(--text-secondary);background:transparent}
@@ -937,7 +940,11 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                 <?php elseif (in_array($welcome_status,['error','card_conflict'],true)): ?><p class="loyalty-empty">Не удалось получить приветственный промокод. Обратитесь к администратору или попробуйте позднее.</p><?php endif; ?>
                 <?php if ($loyalty_active_promos): foreach($loyalty_active_promos as $promo): ?>
                 <div class="loyalty-promo-card" id="promo-<?= hash('sha256',(string)$promo['code']) ?>">
-                    <div><strong><?= htmlspecialchars($promo['title']) ?></strong><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($promo['display_status']) ?></small></div>
+                    <div><?php if (!empty($promo['product_id'])):
+                        $giftId=(int)$promo['product_id']; $giftImg='';
+                        foreach(['webp','jpg','jpeg','png'] as $ext){$candidate='images/image-'.$giftId.'.'.$ext;if(is_file(__DIR__.'/'.$candidate)){$giftImg=$candidate;break;}}
+                        if(!$giftImg)$giftImg=get_no_photo_url($promo['product_category']??null);
+                        ?><a class="loyalty-promo-product" href="product.php?id=<?= $giftId ?>"><img src="<?= htmlspecialchars($giftImg,ENT_QUOTES) ?>" alt=""><strong><?= htmlspecialchars($promo['product_name']??$promo['title']) ?></strong></a><?php else: ?><strong><?= htmlspecialchars($promo['title']) ?></strong><?php endif; ?><p><?= htmlspecialchars($promo['description'] ?? '') ?></p><b><?= htmlspecialchars($promo['reward_value'] ?: $promo['reward_type']) ?></b><small>С: <?= $promo['starts_at'] ? date('d.m.Y',strtotime($promo['starts_at'])) : 'сразу' ?></small><small>До: <?= $promo['expires_at'] ? date('d.m.Y',strtotime($promo['expires_at'])) : 'без ограничения' ?></small><small><?= htmlspecialchars($promo['display_status']) ?></small></div>
                     <?php if ($promo['show_qr']): ?><button type="button" class="loyalty-promo-qr" data-qr="<?= htmlspecialchars($promo['code'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код промокода"></button><?php endif; ?>
                 </div>
                 <?php endforeach; else: ?><p class="loyalty-empty">Действующих промокодов пока нет.</p><?php endif; ?>
