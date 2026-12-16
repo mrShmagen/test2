@@ -114,7 +114,7 @@ if (isset($_POST['lottery_play']) && !$lottery_enabled) {
 if (isset($_POST['choose_favorite_drink']) && !$drink_enabled) {
     http_response_code(403); exit('Раздел временно недоступен.');
 }
-if (!is_string($active_tab)||!array_key_exists($active_tab,pv_cabinet_sections($db))) $active_tab = 'loyalty';
+if (!is_string($active_tab)||!array_key_exists($active_tab,pv_cabinet_sections($db, !$native_v3))) $active_tab = 'loyalty';
 if ($active_tab==='loyalty' && isset($_GET['prize_focus'])) $active_tab='promos';
 
 $stmt = mysqli_prepare($db, 'SELECT id, login, role, name, birth_date, created_at FROM users WHERE id = ?');
@@ -974,13 +974,15 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
         </aside>
 
         <main class="cabinet-main">
-            <?php pv_gold_badge($db, true); ?>
+            <?php if ($active_tab !== 'gold') pv_gold_badge($db, true); ?>
             <?php if ($message): ?>
                 <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars($message) ?></div>
             <?php endif; ?>
             <?php if ($error): ?>
                 <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <?= htmlspecialchars($error) ?></div>
             <?php endif; ?>
+
+            <?php if (in_array($active_tab, ['gold','brewery'], true)) require __DIR__.'/cabinet_economy_view.php'; ?>
 
             <div class="cabinet-panel <?= $active_tab === 'profile' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header">
