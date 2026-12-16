@@ -838,11 +838,14 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
         @keyframes pvAchGift{0%,100%{filter:drop-shadow(0 0 3px #ffbd4250)}50%{filter:drop-shadow(0 0 9px #ffbd42aa)}}
 
 
-        body .pv-achievement .pv-ach-medals{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;min-width:0;padding-left:8px}
+        body .pv-achievement .pv-ach-medals{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;min-width:0;padding-left:8px}
         body .pv-achievement .pv-ach-medals .pv-ach-art{width:44px;height:44px;margin-left:-9px;position:relative}
         body .pv-achievement .pv-ach-chest{flex:none;width:auto;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
         body .pv-achievement .pv-ach-chest .pv-ach-art{width:76px;height:76px}
         @media(max-width:480px){body .pv-achievement .pv-ach-medals .pv-ach-art{width:32px;height:32px;margin-left:-8px}body .pv-achievement .pv-ach-chest .pv-ach-art{width:58px;height:58px}body .pv-achievement .pv-ach-topline{flex-wrap:wrap}}
+        body .pv-achievement .pv-ach-name-row{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap}
+        body .pv-achievement .pv-ach-chest{align-self:center;justify-self:center;display:flex;align-items:center;justify-content:center}
+        body .pv-achievement .pv-ach-chest .pv-ach-art{margin:0;display:block}
         body .pv-achievements{grid-template-columns:minmax(0,1fr)!important}
         body .pv-achievement .pv-ach-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
         body .pv-achievement .pv-ach-topline .loyalty-gift-btn{width:auto;flex:0 1 auto;margin:0;padding:3px 6px;gap:4px;font-size:.72rem;line-height:1.15;text-align:center}
@@ -1010,7 +1013,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
                     <div class="pv-ach-main">
                         <span class="pv-ach-art pv-ach-category-art" data-art="<?= $theme ?>" aria-hidden="true"></span>
                         <div class="pv-ach-main-content">
-                            <div class="pv-ach-topline"><div class="pv-ach-title"><strong><?= htmlspecialchars($lc['name']) ?></strong><small><?= $current ? 'Уровень: '.htmlspecialchars($current['level_name']) : 'Первый уровень впереди' ?></small></div><div class="pv-ach-medals" aria-label="Полученные медали"><?php for($mi=0;$mi<$rank;$mi++): ?><span class="pv-ach-art" data-art="<?= ['bronze','bronze-star','silver','gold','emerald','amethyst','crown'][min(6,$mi)] ?>" title="Уровень <?= $mi+1 ?>"></span><?php endfor; ?></div></div>
+                            <div class="pv-ach-topline"><div class="pv-ach-title"><div class="pv-ach-name-row"><strong><?= htmlspecialchars($lc['name']) ?></strong><div class="pv-ach-medals" aria-label="Полученные медали"><?php for($mi=0;$mi<$rank;$mi++): ?><span class="pv-ach-art" data-art="<?= ['bronze','bronze-star','silver','gold','emerald','amethyst','crown'][min(6,$mi)] ?>" title="Уровень <?= $mi+1 ?>"></span><?php endfor; ?></div></div><small><?= $current ? 'Уровень: '.htmlspecialchars($current['level_name']) : 'Первый уровень впереди' ?></small></div></div>
                             <div class="pv-ach-progress-heading"><b><?= htmlspecialchars($progressValue) ?></b></div>
                             <div class="loyalty-progress-track" role="progressbar" aria-label="Прогресс: <?= htmlspecialchars($lc['name'],ENT_QUOTES) ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= max(0,min(100,(int)round($pct))) ?>" aria-valuetext="<?= htmlspecialchars($progressValue,ENT_QUOTES) ?>"><div class="loyalty-progress-fill" style="width:<?= max(0,$pct) ?>%"></div></div>
                         </div>
