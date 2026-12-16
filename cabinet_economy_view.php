@@ -113,6 +113,26 @@ $economyEscape = static function ($value): string {
             <button type="button" class="btn btn-outline btn-sm" disabled>Открыть склад</button>
         </div>
     </div>
+    <?php
+    $breweryRecipes = [];
+    $breweryReady = false;
+    try {
+        $recipeResult = mysqli_query($db, "SELECT name, rarity, required_skill FROM brewery_recipes WHERE enabled=1 ORDER BY id");
+        if ($recipeResult) {
+            $breweryReady = true;
+            while ($recipeRow = mysqli_fetch_assoc($recipeResult)) $breweryRecipes[] = $recipeRow;
+            mysqli_free_result($recipeResult);
+        }
+    } catch (Throwable $e) { error_log('Pivland: brewery recipes unavailable'); }
+    ?>
+    <?php if ($breweryReady): ?>
+        <div class="pv-economy-card"><h3>Каталог рецептов</h3>
+        <div class="pv-economy-grid">
+        <?php foreach ($breweryRecipes as $recipe): ?>
+            <div class="pv-economy-tile"><i class="fa-solid fa-scroll" aria-hidden="true"></i><strong><?= $economyEscape($recipe['name']) ?></strong><span><?= $economyEscape(['common'=>'Обычный','rare'=>'Редкий','unique'=>'Уникальный','legendary'=>'Легендарный'][$recipe['rarity']] ?? $recipe['rarity']) ?> · Навык <?= (int)$recipe['required_skill'] ?></span></div>
+        <?php endforeach; ?>
+        </div></div>
+    <?php endif; ?>
     <p class="pv-economy-note">Все игровые механики пивзавода находятся в разработке. Реальные покупки и бонусы не изменяются.</p>
 <?php endif; ?>
 </section>
