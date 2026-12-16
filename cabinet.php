@@ -1009,10 +1009,10 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
 
         <main class="cabinet-main">
             <?php if ($active_tab !== 'gold') pv_gold_badge($db, true); ?>
-            <?php if ($message): ?>
+            <?php if ($message && $active_tab !== 'gold'): ?>
                 <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars($message) ?></div>
             <?php endif; ?>
-            <?php if ($error): ?>
+            <?php if ($error && $active_tab !== 'gold'): ?>
                 <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> <?= htmlspecialchars($error) ?></div>
             <?php endif; ?>
 
@@ -1677,6 +1677,23 @@ const origin=chest&&chest.getBoundingClientRect();
 const panel=document.getElementById('cabinet-promos-panel');if(panel){document.querySelectorAll('.cabinet-panel.active').forEach(p=>p.classList.remove('active'));panel.classList.add('active');document.body.dataset.cabinet='promos';document.querySelectorAll('.cabinet-nav-item,.user-menu-item').forEach(a=>{if(a.href&&a.href.includes('cabinet.php?tab=')){const on=a.href.includes('tab=promos');a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}});history.replaceState(null,'','cabinet.php?tab=promos');}
 for(const id of flight.ids){const card=document.getElementById('promo-'+id);if(!card)continue;const qr=card.querySelector('.loyalty-promo-qr');if(chest&&qr&&typeof QRCode!=='undefined'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const a=origin,b=qr.getBoundingClientRect();const fly=document.createElement('div');Object.assign(fly.style,{position:'fixed',left:a.left+'px',top:a.top+'px',zIndex:11000,background:'white',padding:'5px',pointerEvents:'none'});document.body.appendChild(fly);new QRCode(fly,{text:qr.dataset.qr,width:80,height:80});const anim=fly.animate([{transform:'scale(.2)',opacity:0},{transform:'translate(0,-45px) scale(1)',opacity:1,offset:.3},{transform:'translate('+(b.left-a.left)+'px,'+(b.top-a.top)+'px) scale(1)',opacity:1}],{duration:1100,easing:'ease-in-out'});anim.onfinish=()=>{fly.remove();card.classList.add('is-prize-focus');card.scrollIntoView({behavior:'smooth',block:'center'})}}else{card.classList.add('is-prize-focus');card.scrollIntoView({block:'center'})}}
 });
+</script>
+<?php endif; ?>
+<?php if ($active_tab === 'gold' && ($error || $message)): ?>
+<style>
+.pv-market-notice{position:fixed;inset:auto 20px 24px auto;z-index:12000;width:min(380px,calc(100vw - 32px));box-sizing:border-box;display:flex;align-items:flex-start;gap:12px;padding:16px;border:1px solid #a47737;border-radius:16px;background:#282016;color:#f5e7cc;box-shadow:0 12px 40px #0008;animation:pvNoticeIn .25s ease-out}
+.pv-market-notice.is-error{border-color:#a34e49}.pv-market-notice>i{font-size:23px;color:#75d69a;margin-top:3px}.pv-market-notice.is-error>i{color:#ff8980}.pv-market-notice-copy{flex:1;min-width:0}.pv-market-notice-copy strong{display:block;margin-bottom:5px;font-size:15px}.pv-market-notice-copy p{margin:0;font-size:13px;line-height:1.5}.pv-market-notice button{background:none;border:0;color:inherit;cursor:pointer;font-size:20px;padding:0 4px;line-height:1}.pv-market-notice button:focus-visible{outline:2px solid #e8bb67}
+@keyframes pvNoticeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:768px){.pv-market-notice{inset:auto 16px calc(88px + env(safe-area-inset-bottom,0px)) 16px;width:auto}}
+@media(prefers-reduced-motion:reduce){.pv-market-notice{animation:none}}
+</style>
+<div id="pv-market-notice" class="pv-market-notice <?= $error ? 'is-error' : '' ?>" role="<?= $error ? 'alert' : 'status' ?>">
+<i aria-hidden="true" class="fa-solid <?= $error ? 'fa-circle-exclamation' : 'fa-circle-check' ?>"></i>
+<div class="pv-market-notice-copy"><strong><?= $error ? 'Покупка не выполнена' : 'Покупка' ?></strong><p><?= htmlspecialchars($error ?: $message, ENT_QUOTES, 'UTF-8') ?></p></div>
+<button type="button" aria-label="Закрыть уведомление" id="pv-market-notice-close">&times;</button>
+</div>
+<script>
+(function(){const n=document.getElementById('pv-market-notice');const close=document.getElementById('pv-market-notice-close');if(!n||!close)return;let timer;const hide=()=>{clearTimeout(timer);n.remove()};const start=()=>{clearTimeout(timer);timer=setTimeout(hide,6500)};close.addEventListener('click',hide);n.addEventListener('mouseenter',()=>clearTimeout(timer));n.addEventListener('mouseleave',start);n.addEventListener('focusin',()=>clearTimeout(timer));n.addEventListener('focusout',start);start()})();
 </script>
 <?php endif; ?>
 </body>
