@@ -100,7 +100,8 @@ if (isset($_GET['feed'])) {
     } catch(Throwable $e) {error_log('Display features: '.$e->getMessage());http_response_code(503);echo '{"error":"unavailable"}';}
     exit;
 }
-if (session_status()===PHP_SESSION_NONE) session_start();
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 if (($_SESSION['user']['role']??null)!=='admin') {header('Location: admin.php');exit;}
 if (empty($_SESSION['df_csrf'])) $_SESSION['df_csrf']=bin2hex(random_bytes(32));
 $csrf=$_SESSION['df_csrf'];$error='';
