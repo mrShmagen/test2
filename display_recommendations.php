@@ -78,7 +78,8 @@ function dr_feed(string $shop):array{
 }
 if(defined('DR_LIBRARY_ONLY'))return;
 header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
-if(session_status()===PHP_SESSION_NONE)session_start();
+require_once __DIR__.'/pv_security.php';
+pv_session_start();
 if(($_SESSION['user']['role']??null)!=='admin'){header('Location: admin.php');exit;}
 if(empty($_SESSION['dr_csrf']))$_SESSION['dr_csrf']=bin2hex(random_bytes(32));
 $error='';$shops=[];$products=[];$cats=[];$data=['shops'=>[],'rules'=>[]];$ready=false;
