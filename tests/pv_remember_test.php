@@ -1,0 +1,62 @@
+<?php
+// Only run against the disposable MySQL service in CI.
+require_once __DIR__.'/../pv_security.php';
+mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
+$db=new mysqli('127.0.0.1','brewery_test','brewery_test_password','brewery_test',3306);
+$db->set_charset('utf8mb4');
+function check(bool $ok,string $label): void {if (!$ok) throw new RuntimeException($label);}
+$db->query("CREATE TABLE users (id INT UNSIGNED PRIMARY KEY, login VARCHAR(100), password_hash VARCHAR(255), role VARCHAR(16)) ENGINE=InnoDB");
+$hash=password_hash('old-password',PASSWORD_DEFAULT);
+$newHash=password_hash('new-password',PASSWORD_DEFAULT);
+$adminHash=password_hash('admin-password',PASSWORD_DEFAULT);
+$s=$db->prepare("INSERT INTO users VALUES (1,'customer',?,'user'),(2,'admin',?,'admin')");
+$s->bind_param('ss',$hash,$adminHash);$s->execute();$s->close();
+pv_remember_install($db);
+$db->query(file_get_contents(__DIR__.'/../pv_remember_install.sql'));
+check(pv_remember_create($db,2,$adminHash)===null,'admin must not get persistent token');
+check(pv_remember_create($db,1,$newHash)===null,'unverified password must not get token');
+$_SERVER['HTTPS']='on';
+$_SERVER['DOCUMENT_ROOT']=dirname(__DIR__);
+pv_session_start($db);
+$user=['id'=>1,'login'=>'customer','name'=>'customer','role'=>'user','cabinet_password_verified'=>true];
+pv_login_session($user,$db,$hash);
+$token=pv_remember_cookie_token();
+check(is_string($token)&&strlen($token)===64,'persistent cookie issued');
+$digest=hash('sha256',$token);
+check($_SESSION['pv_remember_hash']===$digest,'session bound to token hash');
+check(pv_remember_lookup($db,$digest)!==null,'stored digest recognized');
+check(pv_remember_lookup($db,$token)===null,'raw token not stored');
+$original=session_id();
+// Simulate PHP session garbage collection without deleting the persistent cookie.
+session_destroy();session_id('');unset($_COOKIE[session_name()]);$_SESSION=[];
+pv_session_start($db);
+check(session_id()!==$original,'session ID regenerated');
+check(($_SESSION['user']['id']??null)===1,'customer session restored');
+check(($_SESSION['user']['role']??null)==='user','restoration never grants administrator');
+$soon=time()+7200;
+$s=$db->prepare('UPDATE pv_remember_tokens SET expires_at=? WHERE token_hash=?');
+$s->bind_param('is',$soon,$digest);$s->execute();$s->close();
+pv_remember_bootstrap($db);
+check((int)pv_remember_lookup($db,$digest)['expires_at']>=time()+PV_REMEMBER_TTL-10,'sliding expiry extended');
+$other=pv_remember_create($db,1,$hash);
+check(is_string($other),'second device token');
+$s=$db->prepare('UPDATE users SET password_hash=? WHERE id=1');$s->bind_param('s',$newHash);$s->execute();$s->close();
+check(pv_remember_lookup($db,$digest)===null,'old password automatically invalidates cookie');
+pv_remember_password_changed($db,1,$newHash);
+check(pv_remember_lookup($db,hash('sha256',$other))===null,'other device revoked');
+$fresh=pv_remember_cookie_token();
+check(is_string($fresh)&&$fresh!==$token,'new current-device token issued');
+check((int)$db->query('SELECT COUNT(*) n FROM pv_remember_tokens')->fetch_assoc()['n']===1,'old tokens removed');
+pv_logout($db);
+check(pv_remember_cookie_token()===null,'logout clears cookie');
+check(pv_remember_lookup($db,hash('sha256',$fresh))===null,'logout revokes server token');
+check(empty($_SESSION['user']),'logout clears PHP session');
+// Revocation after role promotion and expiration.
+$token=pv_remember_create($db,1,$newHash);$digest=hash('sha256',$token);
+$db->query("UPDATE users SET role='admin' WHERE id=1");
+check(pv_remember_lookup($db,$digest)===null,'promoted account cannot restore administrator session');
+$db->query("UPDATE users SET role='user' WHERE id=1");
+$db->query('UPDATE pv_remember_tokens SET expires_at=1');
+check(pv_remember_lookup($db,$digest)===null,'expired cookie rejected');
+$db->query('DROP TABLE pv_remember_tokens');$db->query('DROP TABLE users');
+echo "PASS: persistent login, expiry, logout, password changes, administrator isolation\n";

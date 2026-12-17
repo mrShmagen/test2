@@ -1,5 +1,6 @@
 <?php
 // Shared security bootstrap; credentials are not stored here.
+require_once __DIR__.'/pv_remember.php';
 function pv_security_headers(): void {
     ini_set('display_errors','0');
     ini_set('log_errors','1');
@@ -10,7 +11,7 @@ function pv_security_headers(): void {
 function pv_https(): bool {
     return (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS'])!=='off') || (int)($_SERVER['SERVER_PORT']??0)===443;
 }
-function pv_session_start(): void {
+function pv_session_start(?mysqli $rememberDb=null): void {
     pv_security_headers();
     header('Cache-Control: private, no-store');
     if (session_status()===PHP_SESSION_NONE) {
@@ -26,12 +27,21 @@ function pv_session_start(): void {
         if (!session_start()) {http_response_code(503);exit('Сервис временно недоступен.');}
     }
     if (!empty($_SESSION['user']) && empty($_SESSION['pv_auth_v2'])) unset($_SESSION['user']);
+    pv_remember_bootstrap($rememberDb);
 }
-function pv_login_session(array $user): void {
+function pv_login_session(array $user, ?mysqli $db=null, ?string $verifiedHash=null): void {
+    try {pv_remember_clear_device($db);}
+    catch (Throwable $e) {error_log('Pivland: previous login revocation failed');http_response_code(503);exit('Сервис временно недоступен.');}
     if (!session_regenerate_id(true)) {http_response_code(503);exit('Сервис временно недоступен.');}
     $_SESSION=['user'=>$user,'pv_auth_v2'=>true];
+    if ($db!==null&&$verifiedHash!==null) {
+        try {pv_remember_attach($db,$user,$verifiedHash);}
+        catch (Throwable $e) {error_log('Pivland: persistent login unavailable; check token table migration');}
+    }
 }
-function pv_logout(): void {
+function pv_logout(?mysqli $rememberDb=null): void {
+    try {pv_remember_clear_device($rememberDb);}
+    catch (Throwable $e) {error_log('Pivland: logout revocation failed');http_response_code(503);exit('Сервис временно недоступен.');}
     $_SESSION=[];
     if (session_status()===PHP_SESSION_ACTIVE) {
         $p=session_get_cookie_params();
@@ -146,7 +156,8 @@ function pv_registration_phone($input): ?string {
 function pv_valid_login_input($login,$password): bool {
     return is_string($login)&&is_string($password)&&trim($login)!==''&&strlen($login)<=200&&$password!==''&&strlen($password)<=1024;
 }
-function pv_auth_account($db,$login,$password,bool $adminOnly=false): ?array {
+function pv_auth_account($db,$login,$password,bool $adminOnly=false, ?string &$verifiedHash=null): ?array {
+    $verifiedHash=null;
     if (!pv_valid_login_input($login,$password)) return null;
     $login=trim($login);
     $stmt=mysqli_prepare($db,'SELECT id,login,password_hash,role FROM users WHERE login=?');
@@ -157,5 +168,6 @@ function pv_auth_account($db,$login,$password,bool $adminOnly=false): ?array {
     $hash=$r['password_hash']??'$2y$10$123456789012345678901uQ5vOG0cDPr5uS7cxJfOlTOs3.xW5z6y';
     $valid=password_verify($password,(string)$hash);
     if (!$r||!$valid||($adminOnly&&$r['role']!=='admin')) return null;
+    $verifiedHash=(string)$r['password_hash'];
     return ['id'=>(int)$r['id'],'login'=>$r['login'],'name'=>$r['login'],'role'=>$r['role'],'cabinet_password_verified'=>true];
 }

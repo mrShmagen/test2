@@ -498,8 +498,10 @@ if (isset($_POST['update_credentials'])) {
             $sql = 'UPDATE users SET ' . implode(', ', $fields) . ' WHERE id = ?';
             $stmt = mysqli_prepare($db, $sql);
             mysqli_stmt_bind_param($stmt, $types, ...$params);
-            mysqli_stmt_execute($stmt);
-            $message = 'Пароль обновлён';
+            if (mysqli_stmt_execute($stmt)) {
+                pv_remember_password_changed($db,$user_id,(string)$params[0]);
+                $message = 'Пароль обновлён';
+            } else {$error='Не удалось обновить пароль';}
         } else {
             $message = 'Изменений нет';
         }

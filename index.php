@@ -195,10 +195,11 @@ function get_current_user_data() {
 
 function authenticate_user($login,$password) {
     if (!pv_login_limit()) return ['success'=>false,'message'=>'Слишком много попыток. Повторите через 5 минут.'];
-    $user=pv_auth_account(get_db_connection(),$login,$password);
-    if (!$user && ($normalized=pv_registration_phone($login)) !== null && substr($normalized,1)!==$login) $user=pv_auth_account(get_db_connection(),substr($normalized,1),$password);
+    $db=get_db_connection();$verifiedHash=null;
+    $user=pv_auth_account($db,$login,$password,false,$verifiedHash);
+    if (!$user && ($normalized=pv_registration_phone($login)) !== null && substr($normalized,1)!==$login) $user=pv_auth_account($db,substr($normalized,1),$password,false,$verifiedHash);
     if (!$user) return ['success'=>false,'message'=>'Неверный телефон или пароль'];
-    pv_login_session($user);
+    pv_login_session($user,$db,$verifiedHash);
     return ['success'=>true,'role'=>$user['role'],'user'=>get_current_user_data()];
 }
 
@@ -437,7 +438,7 @@ function handle_api_requests() {
             }
             $session=['id'=>(int)$account['id'],'login'=>$account['login'],'name'=>$account['login'],'role'=>$account['role'],'native_password_verified'=>true,'cabinet_password_verified'=>true];
             if(!pv_cabinet_allowed($db,$session))send_json_response(['success'=>false,'message'=>'Личный кабинет отключён администратором.'],403);
-            pv_login_session($session);
+            pv_login_session($session,$db,(string)$account['password_hash']);
             unset($_SESSION['native_auth_attempts'],$_SESSION['native_v3_csrf'],$_SESSION['lottery_csrf'],$_SESSION['loyalty_csrf'],$_SESSION['profile_csrf']);
             send_json_response(['success'=>true,'user'=>get_current_user_data()]);
             break;
@@ -532,7 +533,7 @@ function handle_api_requests() {
             mysqli_stmt_bind_param($stmt, "sss", $login, $hash, $phone);
             if (mysqli_stmt_execute($stmt)) {
                 pv_registration_consume($input['registration_token']);
-                pv_login_session(['id'=>(int)mysqli_insert_id($db),'login'=>$login,'role'=>'user','name'=>$login,'cabinet_password_verified'=>true]);
+                pv_login_session(['id'=>(int)mysqli_insert_id($db),'login'=>$login,'role'=>'user','name'=>$login,'cabinet_password_verified'=>true],$db,$hash);
                 send_json_response([
                     'success' => true,
                     'user'    => get_current_user_data(),

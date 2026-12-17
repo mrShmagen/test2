@@ -608,9 +608,12 @@ if (isset($_POST['save_user'])) {
                 $stmt = mysqli_prepare($db, "UPDATE users SET login = ?, role = ? WHERE id = ?");
                 mysqli_stmt_bind_param($stmt, "ssi", $login, $role, $id);
             }
-            mysqli_stmt_execute($stmt);
-            if ($id === $self_id) $_SESSION['user']['login'] = $login;
-            $message = "Пользователь «{$login}» обновлён!";
+            if (mysqli_stmt_execute($stmt)) {
+                try {pv_remember_revoke_user($db,$id);}
+                catch (Throwable $e) {error_log('Pivland: admin token revocation failed');$error='Не удалось отозвать сохранённые входы';}
+                if ($id === $self_id) $_SESSION['user']['login'] = $login;
+                if (!$error) $message = "Пользователь «{$login}» обновлён!";
+            } else {$error='Не удалось обновить пользователя';}
         } else {
             if ($password === '') {
                 $error = 'Пароль обязателен для нового пользователя';
@@ -633,8 +636,11 @@ if (isset($_POST['delete_user'])) {
     } else {
         $stmt = mysqli_prepare($db, "DELETE FROM users WHERE id = ?");
         mysqli_stmt_bind_param($stmt, "i", $id);
-        mysqli_stmt_execute($stmt);
-        $message = "Пользователь удалён!";
+        if (mysqli_stmt_execute($stmt)) {
+            try {pv_remember_revoke_user($db,$id);}
+            catch (Throwable $e) {error_log('Pivland: deleted user token cleanup failed');}
+            $message = "Пользователь удалён!";
+        } else {$error='Не удалось удалить пользователя';}
     }
 }
 
@@ -683,11 +689,15 @@ if (isset($_POST['change_credentials'])) {
         $sql = "UPDATE users SET " . implode(', ', $updates) . " WHERE id = ?";
         $stmt = mysqli_prepare($db, $sql);
         mysqli_stmt_bind_param($stmt, $types, ...$params);
-        mysqli_stmt_execute($stmt);
-
-        $_SESSION['user']['login'] = $final_login;
-        $_SESSION['user']['name']  = $final_login;
-        $message = 'Учётные данные обновлены! Используйте новый логин при следующем входе.';
+        if (mysqli_stmt_execute($stmt)) {
+            if ($new_pass!=='') {
+                try {pv_remember_revoke_user($db,$current_id);}
+                catch (Throwable $e) {error_log('Pivland: admin token cleanup failed');}
+            }
+            $_SESSION['user']['login'] = $final_login;
+            $_SESSION['user']['name']  = $final_login;
+            $message = 'Учётные данные обновлены! Используйте новый логин при следующем входе.';
+        } else {$error='Не удалось обновить учётные данные';}
     }
 }
 

@@ -53,6 +53,9 @@ jobs:
       - name: Test recipe purchases on MySQL 5.7
         run: php tests/brewery_market_test.php
 
+      - name: Test persistent customer authentication on MySQL 5.7
+        run: php tests/pv_remember_test.php
+
       - name: FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:
