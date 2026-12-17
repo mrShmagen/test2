@@ -5,12 +5,13 @@ const DF_MODULES = [
     'recommendations'=>['Рекомендуемые товары','Подбор сопутствующих товаров к текущему чеку.'],
     'thresholds'=>['Акции и пороги покупки','Информация о выполнении условий действующих акций.'],
     'purchase_info'=>['Информация во время покупки','Карточки о личном кабинете и программе лояльности.'],
-    'wheel'=>['Беспроигрышная рулетка','Отдельная игра перед оплатой. Правила и выдача призов будут реализованы отдельно.']
+    'wheel'=>['Беспроигрышная рулетка','Розыгрыш скидки перед оплатой. Настройки действуют на РМК и дисплей покупателя.']
 ];
 function df_h($v): string {return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 function df_path(): string {return __DIR__.'/display_storage/features-v1.json';}
 function df_defaults(): array {
     $out=[]; foreach(DF_MODULES as $k=>$label) $out[$k]=['enabled'=>false,'shops'=>array_keys(DF_SHOPS),'start'=>null,'end'=>null,'priority'=>100];
+    $out['wheel']['threshold']=700;
     return $out;
 }
 function df_read(): array {
@@ -26,7 +27,8 @@ function df_read(): array {
             || !is_int($x['priority']??null) || $x['priority']<0 || $x['priority']>1000
             || !array_key_exists('start',$x) || !array_key_exists('end',$x) || ($x['start']!==null&&!is_int($x['start'])) || ($x['end']!==null&&!is_int($x['end']))
             || ($x['start']!==null&&$x['end']!==null&&$x['start'] >= $x['end'])) throw new RuntimeException('Неверные сохранённые настройки модуля.');
-        $out[$key]=array_intersect_key($x,$v);
+        if ($key==='wheel' && array_key_exists('threshold',$x) && (!is_int($x['threshold']) || $x['threshold']<1 || $x['threshold']>1000000)) throw new RuntimeException('Неверный порог рулетки.');
+        $out[$key]=array_intersect_key($x,$v)+$v;
     }
     return $out;
 }
@@ -55,6 +57,11 @@ function df_parse($form): array {
         $start=df_date($x['start']??'');$end=df_date($x['end']??'');
         if ($start!==null&&$end!==null&&$start >= $end) throw new RuntimeException('Окончание должно быть позже начала.');
         $data[$key]=['enabled'=>$enabled,'shops'=>$shops,'start'=>$start,'end'=>$end,'priority'=>$priority];
+        if ($key==='wheel') {
+            $threshold=filter_var($x['threshold']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>1000000]]);
+            if ($threshold===false) throw new RuntimeException('Порог рулетки от 1 до 1000000 рублей.');
+            $data[$key]['threshold']=$threshold;
+        }
     }
     return $data;
 }
@@ -82,6 +89,7 @@ if (isset($_GET['feed'])) {
     try {
         $data=df_read();$out=[];
         foreach($data as $key=>$x) $out[$key]=['enabled'=>$x['enabled']&&in_array($shop,$x['shops'],true),'start'=>$x['start'],'end'=>$x['end'],'priority'=>$x['priority']];
+        $out['wheel']['threshold']=$data['wheel']['threshold'];
         $recommendations=['rules'=>[],'mapped'=>false];
         $rec=$out['recommendations'];$now=time();
         if($rec['enabled']&&($rec['start']===null||$rec['start']<=$now)&&($rec['end']===null||$rec['end']>$now)){
@@ -116,13 +124,13 @@ try {
 </style></head><body><main>
 <a href="admin.php">← Панель управления</a><h1>Экраны покупателей</h1>
 <nav class="tabs"><a href="display_admin.php">Реклама в ожидании</a><span aria-current="page">Функции во время покупки</span><a href="display_recommendations.php">Рекомендуемые товары</a></nav>
-<p class="note">Этап 1.2 — рекомендации товаров доступны для тестового дисплея. Настройте правила и сопоставление магазинов во вкладке «Рекомендуемые товары». Остальные новые модули пока не реализованы. Существующая реклама работает отдельно.</p>
+<p class="note">Рулетка включается для выбранных магазинов. Укажите минимальную сумму допустимых товаров после действующих скидок, без табака. Настройки получает обновлённый дисплей покупателя. Реклама работает отдельно.</p>
 <?php if($error!==''):?><p class="err"><?=df_h($error)?></p><?php elseif(isset($_GET['saved'])):?><p class="ok">Настройки сохранены.</p><?php endif;?>
 <form method="post"><input type="hidden" name="csrf" value="<?=df_h($csrf)?>"><input type="hidden" name="revision" value="<?=df_h(df_revision($data))?>">
 <div class="cards">
 <?php foreach(DF_MODULES as $key=>$label):$x=$data[$key];$name='feature['.$key.']';?>
 <section class="card"><div class="head"><h2><?=df_h($label[0])?></h2><label class="switch"><input type="checkbox" name="<?=df_h($name)?>[enabled]" value="1" <?=$x['enabled']?'checked':''?>> Включено</label></div><p class="sub"><?=df_h($label[1])?></p>
 <fieldset><legend>Магазины</legend><div class="stores"><?php foreach(DF_SHOPS as $id=>$shop):?><label><input type="checkbox" name="<?=df_h($name)?>[shops][]" value="<?=df_h($id)?>" <?=in_array($id,$x['shops'],true)?'checked':''?>> <?=df_h($shop)?></label><?php endforeach;?></div></fieldset>
-<div class="fields"><label>Начало (МСК)<input type="datetime-local" name="<?=df_h($name)?>[start]" value="<?=df_h(df_date_input($x['start']))?>"></label><label>Окончание (МСК)<input type="datetime-local" name="<?=df_h($name)?>[end]" value="<?=df_h(df_date_input($x['end']))?>"></label><label>Приоритет (0–1000)<input type="number" min="0" max="1000" required name="<?=df_h($name)?>[priority]" value="<?=df_h($x['priority'])?>"></label></div></section>
+<div class="fields"><?php if($key==='wheel'):?><label>Порог рулетки, ₽<input type="number" min="1" max="1000000" step="1" required name="<?=df_h($name)?>[threshold]" value="<?=df_h($x['threshold'])?>"></label><?php endif;?><label>Начало (МСК)<input type="datetime-local" name="<?=df_h($name)?>[start]" value="<?=df_h(df_date_input($x['start']))?>"></label><label>Окончание (МСК)<input type="datetime-local" name="<?=df_h($name)?>[end]" value="<?=df_h(df_date_input($x['end']))?>"></label><label>Приоритет (0–1000)<input type="number" min="0" max="1000" required name="<?=df_h($name)?>[priority]" value="<?=df_h($x['priority'])?>"></label></div></section>
 <?php endforeach;?>
 </div><div class="savebar"><span class="sub" style="margin:0">Пустые даты — без ограничения. Чем больше приоритет, тем выше приоритет показа.</span><button <?=$canSave?'':'disabled'?>>Сохранить настройки</button></div></form></main></body></html>
