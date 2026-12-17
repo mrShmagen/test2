@@ -3219,49 +3219,7 @@ body.pv-ny-season {
 }
 
 
-/* PIVLAND TAVERN 2026: storefront theme, intentionally isolated from admin and APIs. */
-body.pv-tavern {
- --bg-main:#140e0b;--bg-surface:#20170f;--bg-card:#241b15;--bg-card-hover:#352419;
- --border-color:#735331;--border-highlight:#d9a74f;--gold-primary:#dfad53;--gold-light:#ffe0a0;--gold-dark:#97601e;
- --text-primary:#fff4e3;--text-secondary:#d3c4b2;--text-muted:#b4a18c;--amber-glow:rgba(227,164,54,.36);
- background:radial-gradient(ellipse at 82% 0%,#62351455,transparent 58%),radial-gradient(ellipse at 12% 40%,#66371940,transparent 58%),repeating-linear-gradient(90deg,#ffffff02 0px,#ffffff02 1px,transparent 2px,transparent 44px),linear-gradient(150deg,#26180e,#100d0b 60%,#261910);
- color:var(--text-primary);
-}
-body.pv-tavern.pv-ny-season{background:radial-gradient(ellipse at 0% 0%,#27533542,transparent 35%),radial-gradient(ellipse at 95% 0%,#7b362a35,transparent 42%),linear-gradient(145deg,#2c1c12,#130e0b 65%,#26180e)}
-.pv-tavern .bg-bubbles{opacity:.16}
-.pv-tavern .site-header{background:linear-gradient(110deg,#21140d,#120f0c 48%,#261a11);border-bottom:1px solid #ae7f3b;box-shadow:0 3px 20px #0008,inset 0 -1px 0 #e7bd6e35}
-.pv-tavern .neon-logo .logo-icon{display:inline-block;width:52px;height:52px;flex-shrink:0;background:url('tavern-icons-v2.webp') 66.6667% 66.6667%/400% 400%;mix-blend-mode:screen;animation:none;filter:none}
-.pv-tavern .neon-logo .logo-icon i{opacity:0}
-.pv-tavern .neon-logo .brand-name,.pv-tavern .neon-logo h1{font-family:'Playfair Display',Georgia,serif;color:#ffdd97;letter-spacing:1.2px;text-shadow:0 2px 0 #6c3815,0 0 12px #e6a14b55;animation:none}
-.pv-tavern .nav-link,.pv-tavern .footer-links a{color:#e2d3bb}
-.pv-tavern .nav-link:is(:hover,.active),.pv-tavern .cabinet-nav-item.active{color:#ffdc87;background:linear-gradient(135deg,#64431c,#382410);border-color:#d5a248;box-shadow:inset 0 0 0 1px #ffdf9228,0 0 12px #d6952930}
-.pv-tavern .header-phone,.pv-tavern .cart-btn,.pv-tavern .btn-outline,.pv-tavern .btn-secondary{border-color:#866032;background:linear-gradient(145deg,#302217,#1c1510);color:#f9ddb0}
-.pv-tavern .btn-primary{background:linear-gradient(180deg,#fbd783,#c79038 70%,#9a5919);color:#2b1706;border:1px solid #ffe4a3;box-shadow:inset 0 1px 0 #fff8,0 3px 9px #0007}
-.pv-tavern .btn-primary:hover{background:linear-gradient(180deg,#ffe8b1,#d9a650);color:#2b1706}
-.pv-tavern .btn:focus-visible,.pv-tavern button:focus-visible,.pv-tavern a:focus-visible{outline:2px solid #ffe4a0;outline-offset:3px}
-.pv-tavern .hero-section{background:linear-gradient(90deg,#1d140eea 10%,#1d140ebd 52%,#1d140e95),url('tavern-casks.webp') center right/cover no-repeat;border-bottom:1px solid #9a71384d}
-.pv-tavern .hero-card-glow{border-color:#b78945;box-shadow:inset 0 0 0 2px #f1c47424,0 14px 40px #0008,0 0 16px #db9f3650}
-.pv-tavern .hero-content h1,.pv-tavern .section-title,.pv-tavern .product-page-title,.pv-tavern .pv-shops-heading h1{font-family:'Playfair Display',Georgia,serif;color:#ffe8b5;text-shadow:0 2px 3px #0008}
-.pv-tavern .hero-badge-item,.pv-tavern .neon-badge,.pv-tavern .section-tag{border-color:#9c733e;color:#ffe2a9;background-color:#3e2818}
-.pv-tavern :is(.product-card,.combo-card,.related-card,.favorite-card,.shop-item,.product-page-image,.product-page-info,.hero-card-floating,.pv-catalog-rail-panel,.stock-modal-box,.modal-box,.cart-drawer,.pv-card-dialog,.user-menu-dropdown,.cabinet-sidebar,.cabinet-main,.loyalty-promo-card,.loyalty-progress-card:not(.pv-achievement),.loyalty-gift-modal-card,.favorite-product-current,.favorite-product-menu,.datepick-popup){
- border-color:#89643b;background-color:#241b15;box-shadow:inset 0 0 0 1px #f5bb6b0d,0 5px 15px #0004
-}
-.pv-tavern :is(.product-card,.combo-card,.related-card,.favorite-card,.shop-item,.cabinet-sidebar,.cabinet-main,.product-page-info,.loyalty-promo-card,.loyalty-progress-card:not(.pv-achievement)){background-image:linear-gradient(148deg,#34241988,#15100dcc)}
-.pv-tavern :is(.product-card,.combo-card,.related-card,.favorite-card):hover{border-color:#e8bc69;box-shadow:0 0 15px #e6ad3d35,0 8px 20px #0008}
-.pv-tavern .product-image-box,.pv-tavern .product-page-image,.pv-tavern .favorite-card-img{background-color:#17130f}
-.pv-tavern .product-content,.pv-tavern .favorite-card-body{background-image:linear-gradient(135deg,#3b291a55,transparent)}
-.pv-tavern .product-title,.pv-tavern .product-page-title,.pv-tavern .favorite-card-title,.pv-tavern .shop-item-title{color:#ffedc9}
-.pv-tavern .category-tab,.pv-tavern .filter-select,.pv-tavern .pv-catalog-search,.pv-tavern .form-control{border-color:#805d35;background-color:#1d1712;color:#fff4e3}
-.pv-tavern .category-tab:is(.active,:hover){border-color:#efbb59;background-color:#51341b;color:#ffe3a3;box-shadow:0 0 9px #dba14235}
-.pv-tavern .category-tab .pv-ach-art{width:32px;height:32px;min-width:32px;border-radius:4px;vertical-align:middle}
-.pv-tavern .pv-catalog-rail-panel button .pv-ach-art{width:32px;height:32px;flex-shrink:0}
-.pv-tavern :is(.site-footer,.pv-mobile-nav){background:linear-gradient(165deg,#2b1c12,#140e0b);border-color:#9d7544;box-shadow:0 -4px 16px #0004}
-.pv-tavern.pv-ny-season :is(.product-card,.combo-card,.related-card){background-color:#1f2017;background-image:linear-gradient(130deg,#263a2555,#281911)}
-.pv-tavern.pv-ny-season .site-footer{background:linear-gradient(145deg,#242718,#1c120d)}
-.pv-tavern .pv-cabinet-card-section{border:1px solid #8b663c;border-radius:18px;padding:14px 18px;margin-bottom:20px;background:linear-gradient(90deg,#18120ff5 0%,#1d1511e8 43%,#20150b28 100%),url('tavern-casks.webp') center right/auto 100% no-repeat}
-.pv-tavern .pv-cabinet-card-section .loyalty-section-title{margin:0 0 10px}
-.pv-tavern .loyalty-card{margin:0;max-width:620px;border-color:#e6b153;background:linear-gradient(128deg,#152f51,#111824 59%,#75420c);box-shadow:0 0 13px #e9a43c45,inset 0 0 0 1px #e9b65b55}
-.pv-tavern .loyalty-section-title{color:#ffeac4}
+/* Purchase achievements and game artwork only; storefront retains its original theme. */
 .pv-tavern .pv-achievements{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px;margin-bottom:14px}
 .pv-tavern .pv-achievements.is-interactive{display:block}
 .pv-tavern .pv-achievement[hidden],.pv-tavern .pv-ach-picker[hidden]{display:none}
@@ -3314,8 +3272,6 @@ body.pv-tavern.pv-ny-season{background:radial-gradient(ellipse at 0% 0%,#2753354
 .pv-tavern .pv-ach-choice .pv-ach-art{width:76px;height:76px;border-radius:6px}
 .pv-tavern .pv-ach-choice[aria-pressed="true"],.pv-tavern .pv-ach-choice:hover{border-color:#ffcd63;box-shadow:0 0 10px #f7a93380,inset 0 0 9px #e4a94135;background-color:#3e2916}
 @media(max-width:600px){
- .pv-tavern .neon-logo .logo-icon{width:36px;height:36px}
- .pv-tavern .pv-cabinet-card-section{padding:10px;background-size:auto 100%}
  .pv-tavern .pv-achievement.loyalty-progress-card{padding:12px}
  .pv-tavern .pv-ach-main{grid-template-columns:66px minmax(0,1fr) 56px;gap:7px}
  .pv-tavern .pv-ach-current .pv-ach-art{width:54px;height:54px}
@@ -3325,12 +3281,11 @@ body.pv-tavern.pv-ny-season{background:radial-gradient(ellipse at 0% 0%,#2753354
  .pv-tavern .pv-ach-choice .pv-ach-art{width:60px;height:60px}
  .pv-tavern .pv-ach-progress-heading{font-size:.7rem}
 }
-@media(prefers-reduced-motion:reduce){.pv-tavern .gradient-text,.pv-tavern .loyalty-progress-fill,.pv-tavern .loyalty-progress-fill::after{animation:none}}
+@media(prefers-reduced-motion:reduce){.pv-tavern .loyalty-progress-fill,.pv-tavern .loyalty-progress-fill::after{animation:none}}
 
 /* Center every catalog rail icon in the same fixed-width column. */
 body .pv-catalog-rail-panel .category-tab,body .pv-catalog-rail-panel .pv-catalog-rail-toggle{grid-template-columns:50px minmax(0,1fr);align-items:center;justify-items:start;gap:0;margin:0;padding:0;min-height:44px}
 body .pv-catalog-rail-panel button > i{grid-column:1;justify-self:center;align-self:center;margin:0!important;text-align:center}
-body .pv-catalog-rail-panel button > i.pv-ach-art{width:32px;height:32px;min-width:32px}
 
 /* Animated catalog drawer */
 .pv-catalog-rail-panel{transition:width .34s cubic-bezier(.22,.85,.25,1),box-shadow .3s ease}
