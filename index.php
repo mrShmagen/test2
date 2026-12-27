@@ -351,6 +351,9 @@ function handle_api_requests() {
     if (in_array($action,['auth','register','registration_start','native_auth','logout','order'],true) && $_SERVER['REQUEST_METHOD']!=='POST') send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
 
     switch ($action) {
+        case 'gold_cipher':
+            require __DIR__.'/gold_cipher_api.php';
+            break;
 
         /* ---------- Данные ---------- */
         case 'categories':
@@ -976,6 +979,8 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             </div>
         </div>
     </section>
+
+    <?php if (pv_site_feature_enabled(get_db_connection(), 'cabinet_economy_enabled')) require __DIR__.'/gold_cipher_view.php'; ?>
 
     <!-- =========================================================
          15. HTML: каталог сортов
@@ -1624,7 +1629,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     state.user = data.user;
                     closeModal('auth-modal');
                     if (data.user.cabinet_allowed) {
-                        location.href = 'cabinet.php?tab=loyalty';
+                        location.href = window.pvCipherLogin ? 'index.php#pv-cipher' : 'cabinet.php?tab=loyalty';
                         return;
                     }
                     if (typeof updateUserUI === 'function') updateUserUI();

@@ -1,0 +1,30 @@
+.pv-cipher-shell{padding-top:12px;padding-bottom:24px}
+.pv-cipher-shell[hidden],.pv-cipher-card [hidden]{display:none!important}
+.pv-cipher-card{position:relative;display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:14px;padding:20px;max-width:820px;margin:auto;border:1px solid #aa783e;border-radius:20px;background:radial-gradient(ellipse at 95% 0%,#51331f 0%,transparent 55%),linear-gradient(125deg,#2c1d17,#191517);color:#fff2da;box-shadow:0 10px 24px #0003}
+.pv-cipher-crest{display:grid;place-items:center;width:58px;height:58px;border:1px solid #c99856;border-radius:18px;background:linear-gradient(135deg,#81512a,#39261e);color:#ffda8b;font-size:26px}
+.pv-cipher-intro h2{margin:0 0 4px;color:#ffe7b7;font-size:clamp(1.05rem,3vw,1.45rem);line-height:1.2}
+.pv-cipher-card p{margin:4px 0;color:#e5cdb2;font-size:.86rem;line-height:1.45}
+.pv-cipher-prize{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 7px;min-width:72px;color:#ffce73;font-size:1.3rem}
+.pv-cipher-prize small{flex:0 0 100%;text-align:center;font-size:.72rem;color:#e5cdb2}
+.pv-cipher-card button{font:inherit;cursor:pointer}
+.pv-cipher-action{grid-column:1/-1;width:100%;padding:12px 14px;border:1px solid #e8ac55;border-radius:12px;background:linear-gradient(135deg,#ffdf94,#d99a43);font-weight:800!important;color:#302013}
+.pv-cipher-card button:disabled{cursor:default;opacity:.5}
+.pv-cipher-play{grid-column:1/-1;min-width:0;max-width:470px;width:100%;margin:auto;border-top:1px solid #795035;padding-top:16px}
+.pv-cipher-top,.pv-cipher-controls{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pv-cipher-top span{color:#ffd17d;font-weight:800;font-variant-numeric:tabular-nums}
+.pv-cipher-progress{height:5px;margin:12px 0;border-radius:4px;background:#60442f;overflow:hidden}
+.pv-cipher-progress div{height:100%;background:#ffcf77;transition:width .2s linear}
+.pv-cipher-target{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:15px 0}
+.pv-cipher-target span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid #d5a666;background:#402b22;color:#ffe1a0;font-weight:800}
+.pv-cipher-target .matched{background:#386451;border-color:#95d8a6;color:#eaf8df}
+.pv-cipher-target .wrong{background:#753834;border-color:#f0a49a;color:#fff}
+.pv-cipher-grid{display:grid;gap:6px;grid-template-columns:repeat(var(--cipher-size,5),minmax(0,1fr));margin:0 auto 15px}
+.pv-cipher-grid button{aspect-ratio:1;border:1px solid #b17c42;border-radius:12px;color:#ffe2ab;background:linear-gradient(155deg,#68482d,#39271f);font-size:clamp(.95rem,4vw,1.45rem);font-weight:800;min-width:0;position:relative}
+.pv-cipher-grid button:disabled{opacity:.42}
+.pv-cipher-grid button.selected{opacity:1;background:#33634e;border-color:#b3dfa4;color:#fff;box-shadow:0 0 0 1px #8acb97}
+.pv-cipher-grid button.selected::after{content:attr(data-step);position:absolute;top:3px;right:5px;font-size:.6rem;color:#d4ecd0}
+.pv-cipher-card button:focus-visible{outline:2px solid #fff2c7;outline-offset:3px}
+.pv-cipher-controls>button:first-child{padding:10px;border:1px solid #936841;border-radius:10px;background:transparent;color:#ffe2ab;flex:0 0 auto;font-size:.8rem}
+.pv-cipher-controls .pv-cipher-action{width:auto;flex:1}
+.pv-cipher-card[data-state=won]{border-color:#9cbe77;background:linear-gradient(125deg,#263a28,#23221b)}
+@media(max-width:480px){.pv-cipher-card{padding:12px;gap:9px;grid-template-columns:40px minmax(0,1fr) auto}.pv-cipher-crest{width:40px;height:40px;font-size:19px;border-radius:12px}.pv-cipher-prize{min-width:55px;font-size:1.05rem}.pv-cipher-grid{gap:4px}.pv-cipher-grid button{border-radius:8px}.pv-cipher-controls{gap:6px}}

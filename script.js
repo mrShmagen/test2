@@ -173,7 +173,7 @@ async function handleAuthSubmit(e) {
             state.user = data.user;
             closeModal('auth-modal');
             if (data.user.cabinet_allowed) {
-                location.href = 'cabinet.php?tab=loyalty';
+                location.href = window.pvCipherLogin ? 'index.php#pv-cipher' : 'cabinet.php?tab=loyalty';
                 return;
             }
             updateUserUI();

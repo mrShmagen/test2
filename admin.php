@@ -743,6 +743,7 @@ try {
 // ==================== ЗАГРУЗКА ДАННЫХ ДЛЯ РЕНДЕРА ====================
 $active_tab = $_GET['tab'] ?? 'products';
 if ($active_tab==='holidays') require __DIR__.'/seasonal_admin.php';
+if ($active_tab==='gold_cipher') require __DIR__.'/gold_cipher_admin.php';
 if ($active_tab==='loyalty') {
     require_once __DIR__.'/loyalty_welcome_admin.php';
     welcome_admin_handle();
@@ -886,6 +887,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 <li><a href="?tab=combos" class="admin-nav-item <?= $active_tab === 'combos' ? 'active' : '' ?>"><i class="fa-solid fa-fire"></i> Комбо-наборы</a></li>
                 <li><a href="?tab=shops" class="admin-nav-item <?= $active_tab === 'shops' ? 'active' : '' ?>"><i class="fa-solid fa-shop"></i> Магазины (7 точек)</a></li>
                 <li><a href="?tab=loyalty" class="admin-nav-item <?= $active_tab === 'loyalty' ? 'active' : '' ?>"><i class="fa-solid fa-award"></i> Программа лояльности</a></li>
+                <li><a href="?tab=gold_cipher" class="admin-nav-item <?= $active_tab === 'gold_cipher' ? 'active' : '' ?>"><i class="fa-solid fa-key"></i> Золотой шифр</a></li>
                 <li><a href="?tab=lottery" class="admin-nav-item <?= $active_tab === 'lottery' ? 'active' : '' ?>"><i class="fa-solid fa-gift"></i> Розыгрыш</a></li>
                 <li><a href="display_features.php" class="admin-nav-item"><i class="fa-solid fa-desktop"></i> Экраны покупателей</a></li>
                 <li><a href="tycoon/economy.php" class="admin-nav-item"><i class="fa-solid fa-gamepad"></i> Империя пивоваров</a></li>
@@ -946,6 +948,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 <?php endforeach; ?>
             <?php endif; ?>
             <?php if ($active_tab === 'holidays') require __DIR__.'/seasonal_admin_view.php'; ?>
+            <?php if ($active_tab === 'gold_cipher') require __DIR__.'/gold_cipher_admin_view.php'; ?>
              <?php if ($active_tab === 'lottery') require __DIR__.'/lottery_admin_view.php'; ?>
             <?php if ($active_tab === 'products'): ?>
                 <div class="admin-section-actions" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">

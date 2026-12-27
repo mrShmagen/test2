@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS user_gold_coins (
+    user_id INT NOT NULL PRIMARY KEY,
+    balance BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS gold_cipher_days (
+    user_id INT NOT NULL, game_day DATE NOT NULL, attempts INT UNSIGNED NOT NULL DEFAULT 0,
+    state ENUM('idle','active','failed','won') NOT NULL DEFAULT 'idle',
+    round_id CHAR(32) NOT NULL DEFAULT '', puzzle TEXT, expires_at BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    reward INT UNSIGNED NOT NULL DEFAULT 0, awarded INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id,game_day), KEY cipher_day (game_day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

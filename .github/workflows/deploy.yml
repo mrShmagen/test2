@@ -56,6 +56,9 @@ jobs:
       - name: Test persistent customer authentication on MySQL 5.7
         run: php tests/pv_remember_test.php
 
+      - name: Test daily Golden Cipher on MySQL 5.7
+        run: php tests/gold_cipher_test.php
+
       - name: FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:
