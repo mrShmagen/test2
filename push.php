@@ -100,3 +100,19 @@ function pv_push_event(PDO $p,int $uid,string $event,string $reference,string $t
         VALUES (?,?,'one',?,?,UTC_TIMESTAMP(),?,UTC_TIMESTAMP())",
         [$title,$body,(string)$uid,$link,hash('sha256',$event.':'.$uid.':'.$reference)]);
 }
+
+/** Customer inbox: preserve historical read_at rows for admin statistics. */
+function pv_push_inbox_page(PDO $p,int $uid,?int $before=null,int $page=1): array {
+    $args=[$uid];
+    $cursor='';
+    if($before!==null){$cursor=' AND i.campaign_id<?';$args[]=$before;}
+    $offset=$before===null?(max(1,min(1000,$page))-1)*30:0;
+    $rows=pv_push_q($p,"SELECT c.id,c.title,c.body,c.link,c.scheduled_at,i.read_at
+        FROM pv_push_inbox i JOIN pv_push_campaigns c ON c.id=i.campaign_id
+        WHERE i.user_id=? AND c.state='ready' AND (i.read_at IS NULL OR i.read_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY))".$cursor."
+        ORDER BY i.campaign_id DESC LIMIT 31 OFFSET ".$offset,$args)->fetchAll(PDO::FETCH_ASSOC);
+    $more=count($rows)>30;$rows=array_slice($rows,0,30);
+    foreach($rows as &$row)$row['id']=(string)$row['id'];
+    unset($row);
+    return ['items'=>$rows,'more'=>$more,'nextCursor'=>$more&&$rows?(string)$rows[count($rows)-1]['id']:null];
+}

@@ -68,5 +68,29 @@ expect(!$failed&&strpos($output,'test.missing-column')!==false&&strpos($output,'
 $p->exec('UPDATE pv_push_config SET enabled=0');
 pv_push_event($p,1,'gold','new','title','body','');
 expect((int)$p->query('SELECT COUNT(*) FROM pv_push_campaigns')->fetchColumn()===2,'kill switch');
+ // Inbox retention and keyset pagination: no network or destructive production cleanup.
+$insertInbox=static function(string $title,?string $readAt,int $uid=1,string $state='ready')use($p):string{
+    pv_push_q($p,"INSERT INTO pv_push_campaigns(title,body,target,state,scheduled_at,created_at) VALUES (?,?,'one',?,DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY),UTC_TIMESTAMP())",[$title,'test',$state]);
+    $id=$p->lastInsertId();
+    pv_push_q($p,'INSERT INTO pv_push_inbox(campaign_id,user_id,read_at) VALUES (?,?,?)',[$id,$uid,$readAt]);
+    return $id;
+};
+$oldRead=$insertInbox('expired',gmdate('Y-m-d H:i:s',time()-86400-60));
+$recentRead=$insertInbox('recent',gmdate('Y-m-d H:i:s',time()-86300));
+$unreadOld=$insertInbox('old unread',null);
+$cancelled=$insertInbox('cancelled',null,1,'cancelled');
+$other=$insertInbox('other account',null,2);
+for($i=0;$i<35;$i++)$insertInbox('page '.$i,null);
+$historyCount=(int)$p->query('SELECT COUNT(*) FROM pv_push_inbox')->fetchColumn();
+$first=pv_push_inbox_page($p,1);
+expect(count($first['items'])===30&&$first['more']&&$first['nextCursor'],'first page cursor');
+$second=pv_push_inbox_page($p,1,(int)$first['nextCursor']);
+$ids=array_column(array_merge($first['items'],$second['items']),'id');
+expect(count($ids)===count(array_unique($ids))&&!$second['more'],'cursor has no duplicates and reaches end');
+expect(in_array($recentRead,$ids,true)&&in_array($unreadOld,$ids,true),'recent read and old unread retained');
+expect(!in_array($oldRead,$ids,true)&&!in_array($cancelled,$ids,true)&&!in_array($other,$ids,true),'expired, cancelled and other account hidden');
+expect((int)$p->query('SELECT COUNT(*) FROM pv_push_inbox')->fetchColumn()===$historyCount,'retention preserves statistics rows');
+expect((bool)pv_push_q($p,'SELECT read_at FROM pv_push_inbox WHERE campaign_id=? AND user_id=1',[$oldRead])->fetchColumn(),'expired read timestamp preserved');
+
 foreach(['pv_push_delivery','pv_push_inbox','pv_push_campaigns','pv_push_devices','pv_push_config'] as $table)$p->exec("DROP TABLE $table");
 echo "Web Push tests passed, zero network sends\n";
