@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/../push_queue.php';
+require_once __DIR__.'/../push_worker_diagnostics.php';
 function expect($value,string $message):void{if(!$value)throw new RuntimeException($message);}
 foreach(['https://fcm.googleapis.com/fcm/send/abc','https://updates.push.services.mozilla.com/wpush/v2/a','https://web.push.apple.com/Qabc'] as $url)expect(pv_push_endpoint($url),'valid endpoint');
 foreach(['http://fcm.googleapis.com/send','https://localhost/a','https://fcm.googleapis.com.evil.example/a','https://fcm.googleapis.com@127.0.0.1/a','https://fcm.googleapis.com:443/a','https://fcm.googleapis.com/a#b','https://web.push.apple.com\\@evil/a'] as $url)expect(!pv_push_endpoint($url),'reject endpoint');
@@ -43,6 +44,27 @@ $p->exec("INSERT INTO loyalty_receipts VALUES(1,'c1','o1',DATE_ADD(UTC_TIMESTAMP
 expect(array_map('intval',pv_push_audience($p,'shop','Shop A'))===[1],'shop audience ownership');
 expect(array_map('intval',pv_push_audience($p,'active','30'))===[1],'recent customers');
 expect(array_map('intval',pv_push_audience($p,'inactive','30'))===[2],'inactive customers');
+// Execute the actual worker SQL, not just queue expansion (no network calls).
+$jobs=$p->query(pv_push_worker_jobs_sql())->fetchAll(PDO::FETCH_ASSOC);
+expect(count($jobs)===4,'worker pending SELECT on MySQL 5.7');
+foreach($jobs as $job) {
+    $device=pv_push_q($p,pv_push_worker_current_sql(),[$job['campaign_id'],$job['device_id']])->fetch(PDO::FETCH_ASSOC);
+    expect($device&&$device['credential_ok']&&$device['campaign_state']==='ready','worker device ownership query');
+}
+$snapshot=static function()use($p): string {
+    $rows=[];
+    foreach(['pv_push_config','pv_push_campaigns','pv_push_inbox','pv_push_delivery','pv_push_devices'] as $table)
+        $rows[$table]=$p->query("SELECT * FROM $table")->fetchAll(PDO::FETCH_ASSOC);
+    return hash('sha256',serialize($rows));
+};
+$before=$snapshot();
+expect(pv_push_debug_site($p),'worker site SQL diagnostic');
+expect(pv_push_debug_exchange($p),'worker exchange SQL diagnostic');
+expect($before===$snapshot(),'diagnostic does not change any queue row or heartbeat');
+ob_start();
+$failed=pv_push_debug_sql($p,['test.missing-column'=>['SELECT pv_test_missing_column FROM pv_push_config']]);
+$output=ob_get_clean();
+expect(!$failed&&strpos($output,'test.missing-column')!==false&&strpos($output,'1054')!==false,'diagnostic SQL error includes stage and MySQL driver code');
 $p->exec('UPDATE pv_push_config SET enabled=0');
 pv_push_event($p,1,'gold','new','title','body','');
 expect((int)$p->query('SELECT COUNT(*) FROM pv_push_campaigns')->fetchColumn()===2,'kill switch');
