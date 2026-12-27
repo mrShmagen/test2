@@ -30,7 +30,7 @@ function pv_session_start(?mysqli $rememberDb=null): void {
     pv_remember_bootstrap($rememberDb);
 }
 function pv_login_session(array $user, ?mysqli $db=null, ?string $verifiedHash=null): void {
-    try {pv_remember_clear_device($db);}
+    try {require_once __DIR__.'/push.php';pv_push_revoke_browser();pv_remember_clear_device($db);}
     catch (Throwable $e) {error_log('Pivland: previous login revocation failed');http_response_code(503);exit('Сервис временно недоступен.');}
     if (!session_regenerate_id(true)) {http_response_code(503);exit('Сервис временно недоступен.');}
     $_SESSION=['user'=>$user,'pv_auth_v2'=>true];
@@ -40,7 +40,7 @@ function pv_login_session(array $user, ?mysqli $db=null, ?string $verifiedHash=n
     }
 }
 function pv_logout(?mysqli $rememberDb=null): void {
-    try {pv_remember_clear_device($rememberDb);}
+    try {require_once __DIR__.'/push.php';pv_push_revoke_browser();pv_remember_clear_device($rememberDb);}
     catch (Throwable $e) {error_log('Pivland: logout revocation failed');http_response_code(503);exit('Сервис временно недоступен.');}
     $_SESSION=[];
     if (session_status()===PHP_SESSION_ACTIVE) {
@@ -171,3 +171,4 @@ function pv_auth_account($db,$login,$password,bool $adminOnly=false, ?string &$v
     $verifiedHash=(string)$r['password_hash'];
     return ['id'=>(int)$r['id'],'login'=>$r['login'],'name'=>$r['login'],'role'=>$r['role'],'cabinet_password_verified'=>true];
 }
+

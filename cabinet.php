@@ -943,6 +943,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
 .pv-favorite-guide h3{margin:14px 0 6px;font-size:.95rem;color:var(--gold-light)}
 .pv-favorite-guide p{margin:6px 0}.pv-favorite-guide b{color:var(--text-primary)}
 </style>
+<?php require __DIR__.'/push-ui.php'; ?>
 </head>
 <body class="pv-tavern" data-cabinet="<?= htmlspecialchars($active_tab) ?>">
     <?php include __DIR__.'/background_bubbles.php'; ?>

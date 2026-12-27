@@ -42,7 +42,8 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: mysqli, pdo_mysql, mbstring
+          extensions: mysqli, pdo_mysql, mbstring, curl, openssl
+          tools: composer:v2
           coverage: none
 
       - name: PHP and JavaScript syntax before deployment
@@ -63,6 +64,14 @@ jobs:
         run: |
           php tests/referral_test.php
           php tests/referral_db_test.php
+
+      - name: Install Web Push library
+        run: |
+          composer install --working-dir=push-deps --no-dev --prefer-dist --no-interaction --optimize-autoloader
+          composer audit --working-dir=push-deps --no-interaction
+
+      - name: Test Web Push queue and migration on MySQL 5.7 (no network delivery)
+        run: php tests/push_test.php
 
       - name: FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
@@ -94,4 +103,5 @@ jobs:
             **/*.sql
             **/*.txt
             **/*.md
+
 

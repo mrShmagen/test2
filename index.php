@@ -351,6 +351,9 @@ function handle_api_requests() {
     if (in_array($action,['auth','register','registration_start','native_auth','logout','order'],true) && $_SERVER['REQUEST_METHOD']!=='POST') send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
 
     switch ($action) {
+        case 'webpush':
+            require __DIR__.'/push_api.php';
+            break;
         case 'gold_cipher':
             require __DIR__.'/gold_cipher_api.php';
             break;
@@ -692,6 +695,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
     <link rel="stylesheet" href="style.css?v=<?= @filemtime('style.css') ?: time() ?>">
+<?php require __DIR__.'/push-ui.php'; ?>
 </head>
 <body class="pv-tavern" data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>" data-hide-pwa="<?= $hide_pwa_install ? '1' : '0' ?>">
 <script>

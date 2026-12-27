@@ -24,6 +24,10 @@ try {
         if (!is_array($input) || !is_string($input['action']??null)) send_json_response(['success'=>false,'message'=>'Некорректный запрос.'],400);
         pv_cipher_migrate($db);
         $state=pv_cipher_play($db,$uid,$config,$input['action'],$input);
+        if (($state['state']??'')==='won') try {
+            require_once __DIR__.'/push.php';
+            pv_push_event(pv_push_db(),$uid,'gold',(string)pv_cipher_window($config,time())['day'],'Золотой шифр разгадан','Награда за испытание зачислена.','cabinet.php?tab=gold');
+        } catch(Throwable $e) {error_log('Web Push gold event: '.get_class($e));}
     } else send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
     if ($state['state']==='login' && $uid>0) $state['state']='blocked';
     $state['csrf']=pv_csrf();
@@ -37,3 +41,4 @@ try {
     error_log('Pivland gold cipher: '.get_class($e));
     send_json_response(['success'=>false,'message'=>'Испытание временно недоступно.'],503);
 }
+
