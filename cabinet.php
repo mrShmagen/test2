@@ -159,6 +159,12 @@ if (!$native_v3 && $active_tab === 'gold' && isset($_SESSION['brewery_market_fla
 }
 require_once __DIR__.'/loyalty_1c.php';
 require_once __DIR__.'/lottery.php';
+if (isset($_POST['referral_join'])) {
+    if ($native_v3 || $active_tab!=='team' || !pv_csrf_valid() || ($_SESSION['user']['role']??'')!=='user') {http_response_code(403);exit('Программа недоступна.');}
+    try {require_once __DIR__.'/referral.php';pv_ref_join(pv_ref_db(),$user_id);header('Location: cabinet.php?tab=team',true,303);exit;}
+    catch(Throwable $e){error_log('Referral enrollment failed: '.get_class($e));$error='Не удалось вступить в программу. Попробуйте позже.';}
+}
+
 if ($active_tab==='lottery' && isset($_POST['lottery_play'])) {
     header('Content-Type: application/json; charset=utf-8');
     try {
@@ -1019,6 +1025,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
             <?php endif; ?>
 
             <?php if (in_array($active_tab, ['gold','brewery'], true)) require __DIR__.'/cabinet_economy_view.php'; ?>
+            <?php if ($active_tab==='team') require __DIR__.'/referral_view.php'; ?>
 
             <div class="cabinet-panel <?= $active_tab === 'profile' ? 'active' : '' ?>">
                 <div class="cabinet-panel-header">

@@ -9,6 +9,7 @@ function pv_cabinet_sections($db, bool $includeWebOnly = true): array {
         'drink'=>['Любимый напиток','beer-mug-empty'],
         'lottery'=>['Розыгрыш','gift'],
         'receipts'=>['Мои баллы','coins'],
+        'team'=>['Моя команда','users'],
         'gold'=>['Золото и биржа','scale-balanced'],
         'brewery'=>['Пивзавод','industry'],
         'favorites'=>['Избранное','heart'],
@@ -20,6 +21,7 @@ function pv_cabinet_sections($db, bool $includeWebOnly = true): array {
         if (!pv_site_feature_enabled($db, $key)) unset($sections[$tab]);
     }
     // The existing native app does not yet have these web interfaces.
+    if (!$includeWebOnly || !pv_site_feature_enabled($db, 'cabinet_referrals_enabled')) unset($sections['team']);
     if (!$includeWebOnly || !pv_site_feature_enabled($db, 'cabinet_economy_enabled')) unset($sections['gold'], $sections['brewery']);
     return $sections;
 }

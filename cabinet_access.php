@@ -31,6 +31,7 @@ function pv_site_feature_enabled($db, string $key): bool
         'cabinet_lottery_enabled' => true,
         'cabinet_receipts_enabled' => true,
         'cabinet_economy_enabled' => true,
+        'cabinet_referrals_enabled' => false,
         'site_games_visible' => false,
     ];
     if (!array_key_exists($key, $defaults) || !$db) return false;

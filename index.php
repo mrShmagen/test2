@@ -534,16 +534,32 @@ function handle_api_requests() {
             $stmt = mysqli_prepare($db, "INSERT INTO users (login, password_hash, role, registration_phone) VALUES (?, ?, 'user', ?)");
             if (!$stmt) send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);
             mysqli_stmt_bind_param($stmt, "sss", $login, $hash, $phone);
+            // The new user and immutable referral edge either both commit or neither does.
+            if (!$db->begin_transaction()) send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);
             if (mysqli_stmt_execute($stmt)) {
+                $newUid=(int)mysqli_insert_id($db);$referred=false;
+                try {
+                    if (!empty($_SESSION['pv_ref_invite'])) {
+                        require_once __DIR__.'/referral.php';
+                        $referred=pv_ref_register($db,$newUid);
+                    }
+                    if (!$db->commit()) throw new RuntimeException('Registration commit failed');
+                } catch (Throwable $e) {
+                    $db->rollback();
+                    error_log('Referral registration failed: '.get_class($e));
+                    send_json_response(['success'=>false,'message'=>'Не удалось завершить регистрацию. Повторите попытку.'],503);
+                }
                 pv_registration_consume($input['registration_token']);
-                pv_login_session(['id'=>(int)mysqli_insert_id($db),'login'=>$login,'role'=>'user','name'=>$login,'cabinet_password_verified'=>true],$db,$hash);
+                pv_login_session(['id'=>$newUid,'login'=>$login,'role'=>'user','name'=>$login,'cabinet_password_verified'=>true],$db,$hash);
                 send_json_response([
                     'success' => true,
                     'user'    => get_current_user_data(),
-                    'message' => 'Регистрация успешна'
+                    'message' => 'Регистрация успешна',
+                    'referred' => $referred
                 ]);
             } else {
-                if (mysqli_stmt_errno($stmt)===1062) send_json_response(['success'=>false,'message'=>'Этот логин или номер телефона уже используется.'],409);
+                $registrationErrno=mysqli_stmt_errno($stmt);$db->rollback();
+                if ($registrationErrno===1062) send_json_response(['success'=>false,'message'=>'Этот логин или номер телефона уже используется.'],409);
                 send_json_response(['success' => false, 'message' => 'Ошибка при создании пользователя'], 500);
             }
             break;
@@ -598,6 +614,13 @@ if (isset($_GET['api']) || isset($_GET['action'])) {
 /* =========================================================
    10. ЗАГРУЗКА ДАННЫХ ДЛЯ ВИТРИНЫ
    ========================================================= */
+$pvReferralLanding=false;
+if (isset($_GET['ref']) && !is_logged_in()) {
+    try {
+        require_once __DIR__.'/referral.php';
+        $pvReferralLanding=pv_ref_capture(get_db_connection(),$_GET['ref']);
+    } catch (Throwable $e) {error_log('Referral landing unavailable: '.get_class($e));}
+}
 require_once __DIR__ . '/attributes.php';
 
 $categories = get_categories(!is_admin());
@@ -1629,7 +1652,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     state.user = data.user;
                     closeModal('auth-modal');
                     if (data.user.cabinet_allowed) {
-                        location.href = window.pvCipherLogin ? 'index.php#pv-cipher' : 'cabinet.php?tab=loyalty';
+                        location.href = window.pvCipherLogin ? 'index.php#pv-cipher' : (data.referred ? 'cabinet.php?tab=team' : 'cabinet.php?tab=loyalty');
                         return;
                     }
                     if (typeof updateUserUI === 'function') updateUserUI();
@@ -1750,6 +1773,9 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         <i class="fa-solid fa-arrow-up"></i>
     </button>
 	<script src="script.js?v=<?= @filemtime('script.js') ?: time() ?>"></script>
+    <?php if ($pvReferralLanding): ?>
+    <script>document.addEventListener('DOMContentLoaded',function(){openModal('auth-modal');showAuthTab('register');});</script>
+    <?php endif; ?>
     <script src="pwa-init.js?v=<?= @filemtime('pwa-init.js') ?: time() ?>"></script>
 <style>
 body[data-hide-pwa="1"] .pwa-install,
