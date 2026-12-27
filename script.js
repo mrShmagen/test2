@@ -1041,7 +1041,6 @@ function setupYandexMapInstance() {
             balloonContentBody: `
                 <p style="margin: 0 0 5px 0;"><strong>Адрес:</strong> ${shop.address}</p>
                 <p style="margin: 0 0 5px 0;"><strong>Время:</strong> ${shop.working_hours}</p>
-                <p style="margin: 0 0 5px 0;"><strong>Телефон:</strong> <a href="tel:${escapeHtml(String(shop.phone || '').replace(/[^0-9+]/g, ''))}" data-phone-shop="${escapeHtml(shop.name)}" data-phone-number="${escapeHtml(shop.phone)}" data-phone-address="${escapeHtml(shop.address)}" data-phone-hours="${escapeHtml(shop.working_hours)}" style="color: #d97706;">${escapeHtml(shop.phone)}</a></p>
                 <p style="color: var(--text-secondary); margin: 0 0 12px 0;">Наличие разливных напитков уточняйте в магазине.</p>
 
                 <!-- Кнопка навигатора -->
@@ -1069,7 +1068,7 @@ function renderMapFallback() {
         <div style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #151821; color: var(--text-secondary); text-align: center; padding: 20px;">
             <i class="fa-solid fa-map-location-dot" style="font-size: 3rem; color: var(--gold-primary); margin-bottom: 16px;"></i>
             <h3>7 магазинов «Пивляндия» в Симферополе</h3>
-            <p>Все адреса, телефоны и графики работы указаны в списке слева.</p>
+            <p>Все адреса и графики работы указаны в списке магазинов.</p>
         </div>
     `;
 }

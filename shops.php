@@ -36,7 +36,7 @@ function shop_e($value):string{return htmlspecialchars((string)$value,ENT_QUOTES
 <article class="shop-item pv-shop-row">
 <div class="pv-shop-info"><h2 class="shop-item-title"><i class="fa-solid fa-location-dot"></i> <?= shop_e($s['name']) ?></h2>
 <div class="shop-item-address"><?= shop_e($s['address']) ?></div>
-<div class="shop-item-meta"><span><i class="fa-regular fa-clock"></i> <?= shop_e($s['working_hours']) ?></span><?php if($phone): ?><a href="tel:<?= shop_e($phone) ?>" data-phone-shop="<?= shop_e($s['name']) ?>" data-phone-number="<?= shop_e($s['phone']) ?>" data-phone-address="<?= shop_e($s['address']) ?>" data-phone-hours="<?= shop_e($s['working_hours']) ?>"><?= shop_e($s['phone']) ?></a><?php endif; ?></div></div>
+<div class="shop-item-meta"><span><i class="fa-regular fa-clock"></i> <?= shop_e($s['working_hours']) ?></span></div></div>
 <div class="pv-shop-actions"><?php if($phone): ?><a href="tel:<?= shop_e($phone) ?>" data-phone-shop="<?= shop_e($s['name']) ?>" data-phone-number="<?= shop_e($s['phone']) ?>" data-phone-address="<?= shop_e($s['address']) ?>" data-phone-hours="<?= shop_e($s['working_hours']) ?>" aria-label="Позвонить"><i class="fa-solid fa-phone"></i></a><?php endif; ?><a href="https://yandex.ru/maps/?text=<?= rawurlencode('Симферополь, '.$s['address']) ?>" target="_blank" rel="noopener noreferrer" aria-label="Открыть на карте"><i class="fa-solid fa-location-arrow"></i></a></div>
 </article>
 <?php endforeach; ?>
@@ -45,7 +45,7 @@ function shop_e($value):string{return htmlspecialchars((string)$value,ENT_QUOTES
 </main>
 <script>
 (function(){
-var points=<?= json_encode(array_values(array_map(function($s){return ['name'=>$s['name'],'address'=>$s['address'],'hours'=>$s['working_hours'],'phone'=>$s['phone'],'lat'=>$s['lat']??null,'lng'=>$s['lng']??null];},$shops)),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+var points=<?= json_encode(array_values(array_map(function($s){return ['name'=>$s['name'],'address'=>$s['address'],'hours'=>$s['working_hours'],'lat'=>$s['lat']??null,'lng'=>$s['lng']??null];},$shops)),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?>;
 var button=document.getElementById('pv-map-toggle'),list=document.getElementById('pv-shop-list'),panel=document.getElementById('pv-shop-map'),message=document.getElementById('pv-map-message'),map=null,loading=null,shown=false,busy=false;
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function fit(){if(map&&!panel.hidden){map.container.fitToViewport();}}
@@ -57,7 +57,7 @@ function init(){
  function ready(){ymaps.ready(function(){try{
  map=new ymaps.Map('pv-map-canvas',{center:[44.952117,34.102417],zoom:10,controls:['zoomControl','geolocationControl']});
  points.forEach(function(p){if(p.lat===null||p.lng===null||p.lat===''||p.lng==='')return;var lat=Number(p.lat),lng=Number(p.lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
- map.geoObjects.add(new ymaps.Placemark([lat,lng],{balloonContentHeader:esc(p.name),balloonContentBody:esc(p.address)+'<br>'+esc(p.hours)+'<br>'+esc(p.phone)+'<br><a target="_blank" rel="noopener noreferrer" href="https://yandex.ru/maps/?rtext=~'+lat+','+lng+'&amp;rtt=auto">Построить маршрут</a>'},{preset:'islands#darkGreenDotIcon'}));
+ map.geoObjects.add(new ymaps.Placemark([lat,lng],{balloonContentHeader:esc(p.name),balloonContentBody:esc(p.address)+'<br>'+esc(p.hours)+'<br><a target="_blank" rel="noopener noreferrer" href="https://yandex.ru/maps/?rtext=~'+lat+','+lng+'&amp;rtt=auto">Построить маршрут</a>'},{preset:'islands#darkGreenDotIcon'}));
  });
  size();var bounds=map.geoObjects.getBounds();if(bounds)map.setBounds(bounds,{checkZoomRange:true,zoomMargin:35});message.hidden=true;resolve();
  }catch(e){reject(e);}});}

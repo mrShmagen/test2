@@ -1285,9 +1285,6 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                             <div class="shop-item-address"><?= htmlspecialchars($s['address']) ?></div>
                             <div class="shop-item-meta">
                                 <span><i class="fa-regular fa-clock"></i> <?= htmlspecialchars($s['working_hours']) ?></span>
-                                <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', $s['phone'] ?? ''), ENT_QUOTES) ?>"
-                                    data-phone-shop="<?= htmlspecialchars($s['name'], ENT_QUOTES) ?>" data-phone-number="<?= htmlspecialchars($s['phone'] ?? '', ENT_QUOTES) ?>"
-                                    data-phone-address="<?= htmlspecialchars($s['address'], ENT_QUOTES) ?>" data-phone-hours="<?= htmlspecialchars($s['working_hours'], ENT_QUOTES) ?>"><i class="fa-solid fa-phone"></i> <?= htmlspecialchars($s['phone'] ?? '') ?></a>
                             </div>
                         </div>
                     <?php endforeach; ?>
