@@ -2895,7 +2895,7 @@ body > footer {
 .pv-mobile-nav,.pv-mobile-phone,.mobile-profile-links{display:none}
 @media(max-width:768px){
  body:has(.pv-mobile-nav){padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
- .site-header .header-inner>nav,.site-header .header-actions>*:not(.header-phone):not(.pv-mobile-phone):not(.pv-gold-balance),.mobile-menu-overlay{display:none!important}
+ .site-header .header-inner>nav,.site-header .header-actions>*:not(.header-phone):not(.pv-mobile-phone):not(.pv-gold-balance):not(.pv-push-bell),.mobile-menu-overlay{display:none!important}
  .site-header .header-inner{justify-content:space-between}
  .site-header .header-actions{display:flex!important;align-items:center}
  .site-header .header-phone,.site-header .pv-mobile-phone{display:flex!important;align-items:center;justify-content:center;min-width:40px;color:var(--gold-light,#fbbf24);text-decoration:none;font-size:1.3rem}

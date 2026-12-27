@@ -1,4 +1,4 @@
-.pv-push-bell{position:relative;background:transparent;color:inherit;border:0;padding:8px;cursor:pointer;font-size:1.2rem;line-height:1}
+.pv-push-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:40px;min-height:40px;background:var(--bg-surface,#253146);color:var(--gold-light,#fbbf24);border:1px solid var(--border-color,#495365);border-radius:10px;padding:8px;cursor:pointer;font-size:1.2rem;line-height:1}
 .pv-push-bell[hidden],.pv-push-badge[hidden]{display:none!important}
 .pv-push-badge{position:absolute;background:#dc2626;color:white;font:700 10px/16px sans-serif;min-width:16px;padding:0 3px;border-radius:20px;right:0;top:-2px}
 .pv-push-dialog{color:var(--text-primary,#fff);background:#192233;border:1px solid #495365;border-radius:18px;padding:18px;width:min(92vw,460px);max-height:80vh;overflow:auto;margin:auto;box-shadow:0 12px 40px #0008}
@@ -13,3 +13,21 @@
 .pv-push-item p{margin:6px 0;white-space:pre-wrap}
 .pv-push-item small,.pv-push-hint{color:#c4cede;font-size:.8rem}
 .pv-push-item a{color:#f9c767}
+
+.pv-push-dialog[open]{overscroll-behavior:contain}
+.pv-push-dialog button[data-sub]{background:#e8ad42;color:#1b2230;border-color:#e8ad42;font-weight:700}
+.pv-push-dialog button[data-sub]:disabled{opacity:.55}
+@media(max-width:768px){
+ .site-header .header-actions:has(.pv-push-bell:not([hidden])){gap:6px!important}
+ .site-header .header-actions>.pv-push-bell:not([hidden]){display:inline-flex!important;min-width:38px;min-height:40px;padding:6px}
+ .site-header .header-inner:has(.pv-push-bell:not([hidden])){gap:6px}
+ .site-header .header-inner:has(.pv-push-bell:not([hidden])) .neon-logo{min-width:0;gap:6px}
+}
+@media(max-width:390px){
+ .site-header .header-inner:has(.pv-push-bell:not([hidden])) .neon-logo .brand-name{font-size:.92rem;letter-spacing:.5px;white-space:nowrap}
+ .site-header .header-inner:has(.pv-push-bell:not([hidden])) .neon-logo .logo-icon{font-size:1.15rem}
+ .site-header .header-actions:has(.pv-push-bell:not([hidden])){gap:4px!important}
+ .site-header .header-actions:has(.pv-push-bell:not([hidden])) .header-phone{min-width:36px;padding:6px}
+ .site-header .header-actions>.pv-push-bell:not([hidden]){min-width:36px}
+ .site-header .header-actions:has(.pv-push-bell:not([hidden])) .pv-gold-balance{max-width:92px;padding:6px;font-size:.8rem}
+}

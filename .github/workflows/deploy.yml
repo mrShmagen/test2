@@ -54,6 +54,9 @@ jobs:
       - name: Test store route links and app fallback
         run: node --test tests/shop-route.test.js
 
+      - name: Test mobile push notification UI
+        run: node --test tests/push-ui.test.js
+
       - name: Test recipe purchases on MySQL 5.7
         run: php tests/brewery_market_test.php
 

@@ -843,6 +843,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 
                 <div class="header-actions">
                     <?php pv_gold_badge(get_db_connection()); ?>
+                    <?php pv_push_render_bell((int)($_SESSION['user']['id'] ?? 0)>0); ?>
                     <a href="tel:+79180642817" class="header-phone" aria-label="Телефон офиса">
                         <i class="fa-solid fa-phone-volume"></i>
                         <span></span>

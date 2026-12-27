@@ -971,6 +971,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
 
                 <div class="header-actions">
                     <?php pv_gold_badge($db); ?>
+                    <?php pv_push_render_bell((int)($_SESSION['user']['id'] ?? 0)>0); ?>
                     <a href="tel:+79180642817" class="header-phone" aria-label="Телефон офиса" title="Телефон офиса">
                         <i class="fa-solid fa-phone-volume"></i>
                     </a>
