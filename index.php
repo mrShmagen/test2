@@ -1773,6 +1773,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <button id="scroll-top-btn" class="scroll-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" title="Наверх">
         <i class="fa-solid fa-arrow-up"></i>
     </button>
+    <script src="shop-route.js?v=<?= filemtime(__DIR__.'/shop-route.js') ?>"></script>
 	<script src="script.js?v=<?= @filemtime('script.js') ?: time() ?>"></script>
     <?php if ($pvReferralLanding): ?>
     <script>document.addEventListener('DOMContentLoaded',function(){openModal('auth-modal');showAuthTab('register');});</script>

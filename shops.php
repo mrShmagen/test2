@@ -43,6 +43,7 @@ function shop_e($value):string{return htmlspecialchars((string)$value,ENT_QUOTES
 </div>
 <section id="pv-shop-map" class="pv-shop-map" hidden aria-label="Карта магазинов"><div id="pv-map-canvas"></div><p id="pv-map-message" role="status">Загрузка карты…</p></section>
 </main>
+<script src="shop-route.js?v=<?= filemtime(__DIR__.'/shop-route.js') ?>"></script>
 <script>
 (function(){
 var points=<?= json_encode(array_values(array_map(function($s){return ['name'=>$s['name'],'address'=>$s['address'],'hours'=>$s['working_hours'],'lat'=>$s['lat']??null,'lng'=>$s['lng']??null];},$shops)),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?>;
@@ -57,7 +58,7 @@ function init(){
  function ready(){ymaps.ready(function(){try{
  map=new ymaps.Map('pv-map-canvas',{center:[44.952117,34.102417],zoom:10,controls:['zoomControl','geolocationControl']});
  points.forEach(function(p){if(p.lat===null||p.lng===null||p.lat===''||p.lng==='')return;var lat=Number(p.lat),lng=Number(p.lng);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
- map.geoObjects.add(new ymaps.Placemark([lat,lng],{balloonContentHeader:esc(p.name),balloonContentBody:esc(p.address)+'<br>'+esc(p.hours)+'<br><a target="_blank" rel="noopener noreferrer" href="https://yandex.ru/maps/?rtext=~'+lat+','+lng+'&amp;rtt=auto">Построить маршрут</a>'},{preset:'islands#darkGreenDotIcon'}));
+ map.geoObjects.add(new ymaps.Placemark([lat,lng],{balloonContentHeader:esc(p.name),balloonContentBody:'<div class="pv-shop-balloon"><p><strong>Адрес:</strong> '+esc(p.address)+'</p><p><strong>Время:</strong> '+esc(p.hours)+'</p>'+window.PvShopRoute.markup(lat,lng)+'</div>'},{preset:'islands#darkGreenDotIcon',balloonPanelMaxHeightRatio:0.9}));
  });
  size();var bounds=map.geoObjects.getBounds();if(bounds)map.setBounds(bounds,{checkZoomRange:true,zoomMargin:35});message.hidden=true;resolve();
  }catch(e){reject(e);}});}

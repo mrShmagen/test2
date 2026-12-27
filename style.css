@@ -1126,12 +1126,51 @@ body > footer {
 
 .ymaps-2-1-79-balloon__content {
     background: transparent !important;
-    padding: 10px !important;
-    scrollbar-width: none;
 }
 
-.ymaps-2-1-79-balloon__content::-webkit-scrollbar {
-    display: none;
+/* Let Yandex calculate its own panel insets and scroll area. */
+.pv-shop-balloon {
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+}
+.pv-shop-balloon p {
+    margin: 0 0 5px;
+}
+.pv-shop-balloon-note {
+    color: var(--text-secondary);
+}
+.pv-shop-route {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 10px 6px;
+    border-radius: 8px;
+    background: #f59e0b;
+    color: #000 !important;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
+    text-decoration: none !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.pv-shop-route:hover, .pv-shop-route:focus-visible {
+    background: #fbbf24;
+}
+.pv-shop-route-fallback {
+    display: block;
+    text-align: center;
+    margin-top: 5px;
+    text-decoration: underline;
+    font-size: 12px;
+}
+@media (max-width: 1024px) {
+    .pv-shop-balloon-note { font-size: 12px; }
 }
 
 .ymaps-2-1-79-balloon__close-button {

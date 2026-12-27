@@ -1016,10 +1016,10 @@ function setupYandexMapInstance() {
     });
 
     state.shops.forEach(shop => {
-        const lat = parseFloat(shop.lat);
-        const lng = parseFloat(shop.lng);
-
-        if (isNaN(lat) || isNaN(lng)) return;
+        if (shop.lat == null || shop.lng == null || String(shop.lat).trim() === '' || String(shop.lng).trim() === '') return;
+        const lat = Number(shop.lat);
+        const lng = Number(shop.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
 
         // Кастомная метка
         const customIcon = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`
@@ -1037,23 +1037,22 @@ function setupYandexMapInstance() {
         `);
 
         const placemark = new ymaps.Placemark([lat, lng], {
-            balloonContentHeader: `<strong style="color: #d97706;">${shop.name}</strong>`,
+            balloonContentHeader: `<strong style="color: #d97706;">${escapeHtml(shop.name)}</strong>`,
             balloonContentBody: `
-                <p style="margin: 0 0 5px 0;"><strong>Адрес:</strong> ${shop.address}</p>
-                <p style="margin: 0 0 5px 0;"><strong>Время:</strong> ${shop.working_hours}</p>
-                <p style="color: var(--text-secondary); margin: 0 0 12px 0;">Наличие разливных напитков уточняйте в магазине.</p>
-
-                <!-- Кнопка навигатора -->
-                <a href="https://yandex.ru/maps/?rtext=~${lat},${lng}&rtt=auto" target="_blank" style="display: block; text-align: center; padding: 10px; background: #f59e0b; border-radius: 8px; font-weight: bold; color: #000; text-decoration: none; transition: 0.3s;" onmouseover="this.style.background='#fbbf24'" onmouseout="this.style.background='#f59e0b'">
-                    <i class="fa-solid fa-route"></i> Построить маршрут
-                </a>
+                <div class="pv-shop-balloon">
+                    <p><strong>Адрес:</strong> ${escapeHtml(shop.address)}</p>
+                    <p><strong>Время:</strong> ${escapeHtml(shop.working_hours)}</p>
+                    <p class="pv-shop-balloon-note">Наличие разливных напитков уточняйте в магазине.</p>
+                    ${window.PvShopRoute.markup(lat, lng)}
+                </div>
             `,
             hintContent: shop.name
         }, {
             iconLayout: 'default#image',
             iconImageHref: customIcon,
             iconImageSize: [28, 28],
-            iconImageOffset: [-14, -28]
+            iconImageOffset: [-14, -28],
+            balloonPanelMaxHeightRatio: 0.9
         });
 
         state.yandexMap.geoObjects.add(placemark);
