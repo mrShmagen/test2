@@ -1524,13 +1524,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     </div>
                 </div>
             </div>
-            <?php if ($registration_documents !== null): ?>
-            <div class="footer-links" style="display:flex;flex-wrap:wrap;gap:12px;padding:12px 0;">
-                <?php foreach ($registration_documents as $key => $doc): ?>
-                <button type="button" class="pv-doc-link" data-pv-document="<?= pv_consent_escape($key) ?>"><?= pv_consent_escape($doc['title']) ?></button>
-                <?php endforeach; ?>
-            </div>
-            <?php pv_consent_dialog($registration_documents); endif; ?>
+            <?php if ($registration_documents !== null) pv_consent_dialog($registration_documents); ?>
             <div class="footer-bottom">
                 &copy; <?= date('Y') ?> Сеть магазинов разливного пива «Пивляндия» (г. Симферополь). Все права защищены.
             </div>
