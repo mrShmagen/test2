@@ -276,6 +276,7 @@ if (isset($_SESSION['user'])) {
             .related-card-price { font-size: 1rem; }
         }
     </style>
+<?php require __DIR__.'/push-ui.php'; ?>
 </head>
 <body class="pv-tavern" data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>">
     <?php include __DIR__.'/background_bubbles.php'; ?>
@@ -307,19 +308,28 @@ if (isset($_SESSION['user'])) {
                         <div style="font-size: 0.7rem; color: var(--gold-light); letter-spacing: 1px;">СИМФЕРОПОЛЬ • 7 ТОЧЕК</div>
                     </div>
                 </a>
+                <nav>
+                    <ul class="nav-links">
+                        <li><a href="catalog.php" class="nav-link">Каталог сортов</a></li>
+                        <li><a href="shops.php" class="nav-link">Магазины на карте</a></li>
+                    </ul>
+                </nav>
                 <div class="header-actions">
                     <?php pv_gold_badge(get_db_connection()); ?>
-                    <?php if (($_SESSION['user']['role']??'')==='admin'): ?><a href="admin.php" class="btn btn-outline btn-sm"><i class="fa-solid fa-user-shield"></i> Админка</a><?php endif; ?>
-                    <a class="pv-mobile-phone" href="tel:+79180642817" aria-label="Позвонить"><i class="fa-solid fa-phone-volume"></i></a>
-                    <a href="catalog.php" class="btn btn-secondary btn-sm">
-                        <i class="fa-solid fa-arrow-left"></i> В каталог
-                    </a>
+                    <?php pv_push_render_bell((int)($_SESSION['user']['id'] ?? 0)>0); ?>
+                    <a href="tel:+79180642817" class="header-phone" aria-label="Телефон офиса"><i class="fa-solid fa-phone-volume"></i><span></span></a>
                     <?php if ($cart_enabled): ?>
                     <button class="cart-btn" onclick="toggleCartDrawer(true)">
                         <i class="fa-solid fa-basket-shopping" style="color: var(--gold-primary);"></i>
                         <span class="cart-count">0</span>
                     </button>
                     <?php endif; ?>
+                    <?php if ((int)($_SESSION['user']['id'] ?? 0)>0 && pv_cabinet_allowed($db, $_SESSION['user'])): ?>
+                    <a href="cabinet.php?tab=loyalty" class="btn btn-outline btn-sm" aria-label="Личный кабинет" title="Личный кабинет"><i class="fa-solid fa-user"></i></a>
+                    <?php else: ?>
+                    <a href="index.php?open_cabinet=login" class="btn btn-outline btn-sm"><i class="fa-solid fa-right-to-bracket"></i> <span class="auth-btn-text">Войти</span></a>
+                    <?php endif; ?>
+                    <?php if (($_SESSION['user']['role']??'')==='admin'): ?><a href="admin.php" class="btn btn-outline btn-sm"><i class="fa-solid fa-user-shield"></i> Админка</a><?php endif; ?>
                 </div>
             </div>
         </div>
