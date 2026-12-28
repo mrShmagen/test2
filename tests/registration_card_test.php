@@ -10,6 +10,7 @@ $site='pv_reg_site_'.$suffix;$loyalty='pv_reg_loyalty_'.$suffix;
 define('LOYALTY_DB_NAME',$loyalty);define('LOYALTY_DB_HOST','127.0.0.1');
 define('LOYALTY_DB_USER','root');define('LOYALTY_DB_PASS',$password);
 define('LOYALTY_LINK_PEPPER',str_repeat('t',40));
+define('DB_NAME',$site);define('DB_HOST','127.0.0.1');define('DB_USER','root');define('DB_PASS',$password);
 require_once __DIR__.'/../registration_card.php';
 require_once __DIR__.'/../registration_consents.php';
 require_once __DIR__.'/../loyalty_1c.php';
@@ -32,8 +33,13 @@ try {
     $l->exec("INSERT INTO loyalty_card_reserve VALUES(1,'ready',NULL),(2,'ready',NULL)");
     $q=$l->prepare("INSERT INTO loyalty_link_codes VALUES(?,?, '00000000-0000-0000-0000-000000000000',?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE),NULL)");
     $q->execute([1,pv_reg_code_hash('0123'),$shop]);$q->execute([2,pv_reg_code_hash('0234'),$unknown]);
-    $pending=['phone'=>'+79780000001','password_hash'=>password_hash('testpass123',PASSWORD_DEFAULT)];
+    $pending=['phone'=>'+79780000001','password_hash'=>password_hash('testpass123',PASSWORD_DEFAULT),'birth_date'=>'1990-05-20'];
     $docs=pv_consent_current();$accepted=['loyalty'=>true,'personal_data'=>true];$_SESSION=[];
+    $today=new DateTimeImmutable('2026-12-29',new DateTimeZone('Europe/Simferopol'));
+    checkReg(pv_reg_birth_date('2008-12-29',$today)==='2008-12-29','exact 18th birthday accepted');
+    foreach ([null,'','2008-12-30','2027-01-01','2000-02-30','2001-2-03','1899-12-31',[]] as $bad) rejectReg(fn()=>pv_reg_birth_date($bad,$today));
+    checkReg(pv_reg_birth_max(new DateTimeImmutable('2024-02-29'))==='2006-02-28','leap day boundary');
+    rejectReg(fn()=>pv_reg_complete($db,array_replace($pending,['birth_date'=>'2099-01-01']),'0123',$docs,$accepted));
     rejectReg(fn()=>pv_reg_complete($db,$pending,'9999',$docs,$accepted));
     rejectReg(fn()=>pv_reg_complete($db,$pending,'0234',$docs,$accepted));
     checkReg((int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0]===0,'wrong code and unknown shop create no user');
@@ -47,22 +53,70 @@ try {
     checkReg($uid>0 && (int)$l->query('SELECT user_id FROM loyalty_cards_1c WHERE id=1')->fetchColumn()===$uid,'valid four digit code activates card');
     $row=pv_reg_row($db,'SELECT registration_shop_id,favorite_shop_id FROM users WHERE id=?',[$uid]);
     checkReg((int)$row['registration_shop_id']===1 && (int)$row['favorite_shop_id']===1,'registration GUID sets both shops');
+    checkReg(pv_reg_row($db,'SELECT birth_date FROM users WHERE id=?',[$uid])['birth_date']==='1990-05-20','DOB persisted in site schema (exchange has no DOB column)');
     checkReg((int)$db->query('SELECT COUNT(*) FROM pv_registration_consents')->fetch_row()[0]===2,'two consents stored atomically');
-    rejectReg(fn()=>pv_reg_complete($db,['phone'=>'+79780000002','password_hash'=>$pending['password_hash']],'0123',$docs,$accepted));
+    rejectReg(fn()=>pv_reg_complete($db,['phone'=>'+79780000002','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20'],'0123',$docs,$accepted));
     pv_reg_write($db,'UPDATE users SET favorite_shop_id=2 WHERE id=?',[$uid]);
     $row=pv_reg_row($db,'SELECT registration_shop_id,favorite_shop_id FROM users WHERE id=?',[$uid]);
     checkReg((int)$row['registration_shop_id']===1 && (int)$row['favorite_shop_id']===2,'favorite change preserves registration shop');
     checkReg((int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0]===1,'code cannot be reused');
     $l->exec("UPDATE loyalty_link_codes SET shop_guid='$shop',expires_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND) WHERE card_id=2");
-    rejectReg(fn()=>pv_reg_complete($db,['phone'=>'+79780000002','password_hash'=>$pending['password_hash']],'0234',$docs,$accepted));
+    rejectReg(fn()=>pv_reg_complete($db,['phone'=>'+79780000002','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20'],'0234',$docs,$accepted));
     checkReg((int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0]===1,'expired code cannot create user');
     $owner='12345678-2222-4333-8444-555555555555';
     $l->exec("INSERT INTO loyalty_cards_1c VALUES(3,NULL,'$owner',1,'existing-card','+79781111111',NULL)");
     $q=$l->prepare("INSERT INTO loyalty_link_codes VALUES(3,?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE),NULL)");
     $q->execute([pv_reg_code_hash('0345'),$owner,$shop]);
-    $existing=pv_reg_complete($db,['phone'=>'+79780000003','password_hash'=>$pending['password_hash']],'0345',$docs,$accepted);
+    $existing=pv_reg_complete($db,['phone'=>'+79780000003','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20'],'0345',$docs,$accepted);
     checkReg((int)$l->query('SELECT user_id FROM loyalty_cards_1c WHERE id=3')->fetchColumn()===$existing['uid'],'existing card code links without phone binding');
 
+    // Card export fields and receipts, including several deliberately unsafe matches.
+    $l->exec("ALTER TABLE loyalty_cards_1c ADD card_guid CHAR(36), ADD card_number VARCHAR(50), ADD last_name VARCHAR(100), ADD first_name VARCHAR(100), ADD middle_name VARCHAR(100), ADD birth_date DATE, ADD cashback_percent DECIMAL(5,2), ADD bonus_balance DECIMAL(10,2), ADD updated_at DATETIME");
+    $cardGuid='11111111-1111-4111-8111-111111111111';$otherGuid='33333333-3333-4333-8333-333333333333';
+    require_once __DIR__.'/../lottery.php';
+    require_once __DIR__.'/../profile_requests.php';
+    [$from,$to]=lottery_receipt_bounds(lottery_today());
+    $yesterday=substr($from,0,10);
+    $l->exec("UPDATE loyalty_cards_1c SET card_guid='$cardGuid',linked_at='$yesterday 09:00:00',cashback_percent=1,bonus_balance=98.40 WHERE id=1");
+    $l->exec("UPDATE loyalty_cards_1c SET card_guid='$otherGuid',birth_date='1980-01-01' WHERE id=3");
+    $l->exec("CREATE TABLE loyalty_receipts(id INT PRIMARY KEY,card_guid CHAR(36),owner_guid CHAR(36),receipt_date DATETIME,eligible_amount DECIMAL(12,2),is_return TINYINT,is_cancelled TINYINT,lottery_items_json JSON) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $rq=$l->prepare("INSERT INTO loyalty_receipts VALUES(?,?,?,?,?,?,?,?)");
+    $items=json_encode([['code'=>'test-beer','quantity'=>3]]);
+    $rq->execute([1,$cardGuid,null,"$yesterday 13:00:00",9840,0,0,$items]);
+    $rq->execute([2,$cardGuid,null,"$yesterday 11:00:00",5000,0,0,$items]); // pre-link
+    $rq->execute([3,$cardGuid,$owner,"$yesterday 14:00:00",5000,0,0,$items]); // other owner
+    $rq->execute([4,$otherGuid,null,"$yesterday 14:00:00",5000,0,0,$items]); // other card
+    $rq->execute([5,$cardGuid,null,"$yesterday 14:00:00",5000,0,1,$items]); // cancelled
+    $rq->execute([6,$cardGuid,null,"$yesterday 15:00:00",5000,1,0,$items]); // return
+    $rq->execute([7,$otherGuid,$owner,"$yesterday 16:00:00",1000,0,0,$items]);
+    $card=lottery_card($uid);
+    checkReg($card&&lottery_adult($card)&&lottery_identity($card)===$cardGuid,'ownerless active card uses site DOB and unique card GUID');
+    $receipts=lottery_receipts($card,['step_amount'=>500],lottery_today());
+    checkReg($receipts['units']===19&&(float)$receipts['amount']===9840.0,'9840 receipt yields 19 attempts; pre-link, foreign, cancelled, returns excluded');
+    checkReg(lottery_boost_total($card,['boost_enabled'=>1,'boost_codes'=>'test-beer'],lottery_today(),500)===3,'boost uses exactly the same receipt scope');
+    $owned=lottery_card($existing['uid']);
+    checkReg($owned&&lottery_identity($owned)===$owner&&lottery_receipts($owned,['step_amount'=>500],lottery_today())['units']===2,'legacy owner match remains functional');
+    $history=profile_query($l,"SELECT r.id FROM loyalty_receipts r JOIN loyalty_cards_1c c ON ".loyalty1c_receipt_join()." WHERE c.user_id=? AND c.is_active=1 AND r.is_cancelled=0 ORDER BY r.id",[$uid])->fetchAll(PDO::FETCH_COLUMN);
+    checkReg(array_map('intval',$history)===[1,6],'history includes own sale and return only');
+    checkReg((float)loyalty1c_card($uid)['bonus_balance']===98.4,'ownerless card exposes its actual exported bonus balance');
+    $l->exec(file_get_contents(__DIR__.'/../profile_requests_install.sql'));
+    profile_site_schema(profile_site_db());
+    $_POST=['profile_csrf'=>profile_csrf(),'last_name'=>'Test','first_name'=>'User','middle_name'=>'','phone'=>'+79780000001','birth_date'=>'1991-05-20'];
+    profile_submit($uid);
+    $req=profile_latest($uid);
+    checkReg($req['request_source']==='site'&&$req['status']==='pending'&&$req['owner_guid']===null,'ownerless profile submits site-only request');
+    checkReg((int)$l->query('SELECT COUNT(*) FROM loyalty_profile_requests')->fetchColumn()===0,'no personal data sent to exchange request table');
+    $_POST=['profile_csrf'=>profile_csrf(),'profile_request_id'=>$req['id'],'profile_source'=>'site','profile_decision'=>'approved'];
+    profile_decide(999);
+    $user=pv_reg_row($db,'SELECT * FROM users WHERE id=?',[$uid]);
+    $display=profile_display($uid,loyalty1c_card($uid),$user);
+    checkReg($display['first_name']==='User'&&$display['birth_date']==='1991-05-20'&&$user['birth_date']==='1991-05-20'&&profile_latest($uid)['status']==='applied','admin approval updates site-only personal data');
+    checkReg($l->query('SELECT birth_date FROM loyalty_cards_1c WHERE id=1')->fetchColumn()===null,'1C DOB remains unchanged');
+    // Earlier test accounts can enter a missing date once without admin approval.
+    $db->query("UPDATE users SET birth_date=NULL WHERE id=$uid");
+    $_POST=['profile_csrf'=>profile_csrf(),'birth_date'=>'1990-05-20'];
+    profile_save_missing_birth($uid);
+    checkReg(lottery_adult(lottery_card($uid)),'older account can supply a missing DOB');
 } finally {
     $root->query("DROP DATABASE IF EXISTS `$site`");
     $root->query("DROP DATABASE IF EXISTS `$loyalty`");

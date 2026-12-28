@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/referral_core.php';
+require_once __DIR__.'/loyalty_1c.php';
 require_once __DIR__.'/brewery_market.php';
 function pv_ref_db(): PDO {
     static $p;
@@ -102,10 +103,10 @@ function pv_ref_report(PDO $p,PDO $exchange,string $month): array {
     }
     $personal=[];$excluded=0;
     if($members&&$intervals) {
-        $q=$exchange->query('SELECT user_id FROM loyalty_cards_1c WHERE is_active=1 AND user_id IS NOT NULL AND owner_guid IS NOT NULL');
+        $q=$exchange->query('SELECT user_id FROM loyalty_cards_1c WHERE is_active=1 AND user_id IS NOT NULL');
         foreach($q as $r) if(isset($members[(int)$r['user_id']])&&$members[(int)$r['user_id']]['existing_id']!==null) $members[(int)$r['user_id']]['has_card']=true;
         $q=pv_ref_query($exchange,"SELECT c.user_id,r.receipt_date,r.total_amount,r.bonus_spent,r.tobacco_amount,r.is_return,r.lottery_items_json
-          FROM loyalty_receipts r JOIN loyalty_cards_1c c ON c.card_guid COLLATE utf8mb4_bin=r.card_guid COLLATE utf8mb4_bin AND c.owner_guid COLLATE utf8mb4_bin=r.owner_guid COLLATE utf8mb4_bin
+          FROM loyalty_receipts r JOIN loyalty_cards_1c c ON ".loyalty1c_receipt_join()."
           WHERE c.user_id IS NOT NULL AND r.is_cancelled=0 AND r.receipt_date>=? AND r.receipt_date<? AND c.linked_at IS NOT NULL AND r.receipt_date>=DATE_ADD(c.linked_at, INTERVAL 3 HOUR)",[$month.' 00:00:00',$end.' 00:00:00']);
         foreach($q as $r) {
             $uid=(int)$r['user_id'];$date=$r['receipt_date'];

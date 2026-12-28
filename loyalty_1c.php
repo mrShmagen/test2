@@ -8,8 +8,16 @@ function loyalty1c_db(): PDO {
     $pdo->exec("SET time_zone = '+00:00'");
     return $pdo;
 }
+// Both aliases are internal constants. Preserve the existing owner match for
+// legacy cards. A reserve card without owner can see only its own post-link receipts.
+function loyalty1c_receipt_join(): string {
+    return "c.card_guid COLLATE utf8mb4_bin=r.card_guid COLLATE utf8mb4_bin AND
+      ((c.owner_guid IS NOT NULL AND c.owner_guid<>'' AND c.owner_guid COLLATE utf8mb4_bin=r.owner_guid COLLATE utf8mb4_bin)
+       OR (c.owner_guid IS NULL AND r.owner_guid IS NULL AND c.linked_at IS NOT NULL
+           AND r.receipt_date>=DATE_ADD(c.linked_at, INTERVAL 3 HOUR)))";
+}
 function loyalty1c_card(int $uid): ?array {
-    $q=loyalty1c_db()->prepare('SELECT card_number,barcode,last_name,first_name,middle_name,phone,birth_date,cashback_percent,bonus_balance,is_active,updated_at FROM loyalty_cards_1c WHERE user_id=?');
+    $q=loyalty1c_db()->prepare('SELECT card_guid,owner_guid,card_number,barcode,last_name,first_name,middle_name,phone,birth_date,cashback_percent,bonus_balance,is_active,updated_at FROM loyalty_cards_1c WHERE user_id=?');
     $q->execute([$uid]);
     $r=$q->fetch(PDO::FETCH_ASSOC);
     return $r?:null;

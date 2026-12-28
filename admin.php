@@ -749,8 +749,7 @@ try {
         catch(RuntimeException $e){$error=$e instanceof PDOException?'Не удалось обработать заявку.':$e->getMessage();}
     }
     profile_reconcile();
-    $profile_pending=(int)loyalty1c_db()->query("SELECT COUNT(*) FROM loyalty_profile_requests WHERE status='pending'")->fetchColumn();
-    if(($_GET['tab']??'')==='profile_requests') $profile_rows=loyalty1c_db()->query("SELECT * FROM loyalty_profile_requests ORDER BY FIELD(status,'pending','approved','rejected','applied'),id DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+    [$profile_pending,$profile_rows]=profile_admin_rows(($_GET['tab']??'')==='profile_requests');
     $profile_admin_available=true;
 } catch(Throwable $e){error_log('Profile admin unavailable: '.get_class($e));}
 // ==================== ЗАГРУЗКА ДАННЫХ ДЛЯ РЕНДЕРА ====================
@@ -956,12 +955,13 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 <?php foreach($profile_rows as $req): $old=json_decode($req['old_data'],true);$new=json_decode($req['new_data'],true); ?>
                     <div class="admin-card" style="border:1px solid var(--border-color);border-radius:12px;padding:16px;margin:12px 0">
                         <strong>Заявка №<?= (int)$req['id'] ?> · Пользователь #<?= (int)$req['user_id'] ?> · <?= profile_e($req['created_at']) ?></strong>
-                        <p><?= profile_e(['pending'=>'На рассмотрении','approved'=>'Одобрено — внесите данные в 1С и выгрузите карту','rejected'=>'Отклонено','applied'=>'Исполнено'][$req['status']]??'') ?></p>
+                        <p><?= profile_e(['pending'=>'На рассмотрении','approved'=>'Одобрено - внесите только ФИО и телефон в 1С и выгрузите карту; дату рождения не переносите','rejected'=>'Отклонено','applied'=>'Исполнено'][$req['status']]??'') ?></p>
+                        <p style="font-size:.8rem"><?= $req['request_source']==='site' && !$req['owner_guid'] ? 'Новая карта: данные меняются только на сайте.' : 'Дата рождения меняется только на сайте.' ?></p>
                         <p style="font-size:.8rem">GUID карты: <?= profile_e($req['card_guid']) ?></p>
                         <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Поле</th><th>Было</th><th>Предлагается</th></tr></thead><tbody>
                         <?php foreach(profile_fields() as $key=>$label): ?><tr><td><?= profile_e($label) ?></td><td><?= profile_e($old[$key]??'') ?></td><td <?= ($old[$key]??'')!==($new[$key]??'')?'style="color:#fbbf24;font-weight:bold"':'' ?>><?= profile_e($new[$key]??'') ?></td></tr><?php endforeach; ?>
                         </tbody></table></div>
-                        <?php if($req['status']==='pending'): ?><form method="POST" action="?tab=profile_requests"><?= pv_csrf_input() ?><input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>"><input type="hidden" name="profile_request_id" value="<?= (int)$req['id'] ?>"><button class="btn btn-primary" name="profile_decision" value="approved">Одобрить</button> <button class="btn btn-secondary" name="profile_decision" value="rejected">Отклонить</button></form><?php endif; ?>
+                        <?php if($req['status']==='pending'): ?><form method="POST" action="?tab=profile_requests"><?= pv_csrf_input() ?><input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>"><input type="hidden" name="profile_source" value="<?= profile_e($req['request_source']) ?>"><input type="hidden" name="profile_request_id" value="<?= (int)$req['id'] ?>"><button class="btn btn-primary" name="profile_decision" value="approved">Одобрить</button> <button class="btn btn-secondary" name="profile_decision" value="rejected">Отклонить</button></form><?php endif; ?>
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>

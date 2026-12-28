@@ -18,6 +18,25 @@ function pv_reg_write(mysqli $db,string $sql,array $args=[]): int {
     $stmt=pv_reg_stmt($db,$sql,$args);
     try {return $stmt->affected_rows;} finally {$stmt->close();}
 }
+function pv_reg_birth_max(?DateTimeImmutable $today=null): string {
+    $today=$today??new DateTimeImmutable('today',new DateTimeZone('Europe/Simferopol'));
+    $year=(int)$today->format('Y')-18;
+    $month=(int)$today->format('m');$day=(int)$today->format('d');
+    while (!checkdate($month,$day,$year)) --$day;
+    return sprintf('%04d-%02d-%02d',$year,$month,$day);
+}
+function pv_reg_birth_date($value,?DateTimeImmutable $today=null): string {
+    if (!is_string($value)||!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/',$value,$m)
+        ||!checkdate((int)$m[2],(int)$m[3],(int)$m[1])||$value<'1900-01-01'||$value>pv_reg_birth_max($today))
+        throw new InvalidArgumentException('Укажите корректную дату рождения. Регистрация доступна с 18 лет.');
+    return $value;
+}
+function pv_reg_birth_schema(mysqli $db): void {
+    if (pv_reg_row($db,"SHOW COLUMNS FROM users LIKE 'birth_date'")) return;
+    try {$db->query('ALTER TABLE users ADD COLUMN birth_date DATE NULL DEFAULT NULL');}
+    catch (Throwable $e) {if (!pv_reg_row($db,"SHOW COLUMNS FROM users LIKE 'birth_date'")) throw $e;}
+    if (!pv_reg_row($db,"SHOW COLUMNS FROM users LIKE 'birth_date'")) throw new RuntimeException('Birth date migration required');
+}
 function pv_reg_guid($value): bool {
     return is_string($value) && preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i',$value)
         && strtolower($value)!=='00000000-0000-0000-0000-000000000000';
@@ -70,11 +89,13 @@ function pv_reg_verify_storage(mysqli $db,bool $consents,bool $referral): void {
     }
 }
 function pv_reg_complete(mysqli $db,array $pending,string $code,?array $docs,array $choices): array {
+    $birth=pv_reg_birth_date($pending['birth_date']??null);
     $phone=$pending['phone'];$login=substr($phone,1);$hash=$pending['password_hash'];
     $codeHash=pv_reg_code_hash($code);$l=pv_reg_loyalty_schema();
     $referral=!empty($_SESSION['pv_ref_invite']);
     if ($referral) require_once __DIR__.'/referral.php';
     if ($docs!==null) pv_consent_schema($db);
+    pv_reg_birth_schema($db);
     pv_reg_verify_storage($db,$docs!==null,$referral);
     if (!$db->begin_transaction()) throw new RuntimeException('Cannot start registration');
     try {
@@ -102,7 +123,7 @@ function pv_reg_complete(mysqli $db,array $pending,string $code,?array $docs,arr
             throw new InvalidArgumentException('Этот номер телефона уже используется.');
         if (pv_reg_row($db,"SELECT id FROM {$l}loyalty_cards_1c WHERE user_id IS NOT NULL AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone,'+',''),' ',''),'-',''),'(',''),')','') IN (?,?,?) LIMIT 1",[$login,'8'.$phone10,$phone10]))
             throw new InvalidArgumentException('Этот номер телефона уже используется.');
-        $insert=pv_reg_stmt($db,"INSERT INTO users (login,password_hash,role,registration_phone,registration_shop_id,favorite_shop_id) VALUES (?,?,'user',?,?,?)",[$login,$hash,$phone,$shopId,$shopId]);
+        $insert=pv_reg_stmt($db,"INSERT INTO users (login,password_hash,role,registration_phone,registration_shop_id,favorite_shop_id,birth_date) VALUES (?,?,'user',?,?,?,?)",[$login,$hash,$phone,$shopId,$shopId,$birth]);
         $uid=(int)$insert->insert_id;$affected=$insert->affected_rows;$insert->close();
         if ($affected!==1 || $uid<=0) throw new RuntimeException('User insert failed');
         if ($docs!==null) pv_consent_record($db,$uid,$docs,$choices);

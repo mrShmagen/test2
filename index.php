@@ -477,6 +477,8 @@ function handle_api_requests() {
             if (!is_array($input)) send_json_response(['success'=>false,'message'=>'Некорректные данные.'],400);
             $phone=pv_registration_phone($input['phone']??null);
             if ($phone===null) send_json_response(['success'=>false,'message'=>'Введите номер телефона в формате +7 (999) 123-45-67.'],400);
+            try {$birth=pv_reg_birth_date($input['birth_date']??null);}
+            catch (InvalidArgumentException $e) {send_json_response(['success'=>false,'message'=>$e->getMessage()],400);}
             $check=pv_registration_check($input);
             if (!$check['success']) send_json_response($check,400);
             try {
@@ -558,7 +560,7 @@ function handle_api_requests() {
             $pendingToken=bin2hex(random_bytes(24));
             $_SESSION['pv_registration_pending']=[
                 'token'=>$pendingToken,'expires'=>time()+900,'phone'=>$phone,
-                'password_hash'=>password_hash($password,PASSWORD_DEFAULT),
+                'password_hash'=>password_hash($password,PASSWORD_DEFAULT),'birth_date'=>$birth,
                 'consents'=>$input['consents']??null
             ];
             pv_registration_consume($input['registration_token']);
@@ -574,6 +576,8 @@ function handle_api_requests() {
             if (!is_array($pending)||($pending['expires']??0)<time()||!is_string($token)||!hash_equals($pending['token'],$token)) {
                 send_json_response(['success'=>false,'registration_restart'=>true,'message'=>'Срок регистрации истёк. Заполните форму снова.'],400);
             }
+            try {pv_reg_birth_date($pending['birth_date']??null);}
+            catch (InvalidArgumentException $e) {unset($_SESSION['pv_registration_pending']);send_json_response(['success'=>false,'registration_restart'=>true,'message'=>$e->getMessage()],400);}
             if (!is_string($code)||!preg_match('/\A[0-9]{4}\z/',$code)) send_json_response(['success'=>false,'message'=>'Введите четыре цифры кода от кассира.'],400);
             if (!pv_reg_code_limit($pending['token'])) send_json_response(['success'=>false,'message'=>'Слишком много попыток. Повторите через 15 минут.'],429);
             try {
@@ -1419,6 +1423,10 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     <input type="tel" id="reg-phone" class="form-control" value="+7 " placeholder="+7 (978) 123-45-67" required pattern="\+7 \([0-9]{3}\) [0-9]{3}-[0-9]{2}-[0-9]{2}" autocomplete="tel" inputmode="numeric" />
                 </div>
                 <div class="form-group">
+                    <label class="form-label" for="reg-birth-date">Дата рождения (18+)</label>
+                    <input type="date" id="reg-birth-date" name="birth_date" class="form-control" min="1900-01-01" max="<?= htmlspecialchars(pv_reg_birth_max(),ENT_QUOTES) ?>" required autocomplete="bday" />
+                </div>
+                <div class="form-group">
                     <label class="form-label" for="reg-password">Пароль <small style="color: var(--text-muted);">(минимум 8 символов)</small></label>
                     <input type="password" id="reg-password" class="form-control" placeholder="Придумайте пароль" required minlength="8" autocomplete="new-password" />
                 </div>
@@ -1720,6 +1728,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             submit.disabled = true;
             const phone = document.getElementById('reg-phone').value.trim();
             const login = phone.replace(/\D/g, '');
+            const birth_date = document.getElementById('reg-birth-date').value;
             const password = document.getElementById('reg-password').value;
             const confirm = document.getElementById('reg-confirm').value;
             const errorEl = document.getElementById('auth-error');
@@ -1733,7 +1742,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                 const res = await fetch('index.php?api=register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ login, phone, password, confirm, registration_token, website, captcha_answer, consents })
+                    body: JSON.stringify({ login, phone, birth_date, password, confirm, registration_token, website, captcha_answer, consents })
                 });
                 const data = await res.json();
                 if (data.success && data.needs_code && data.pending_token) {

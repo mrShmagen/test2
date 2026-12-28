@@ -111,17 +111,29 @@ function lottery_mode(PDO $p,int $uid): string {
     $r=lottery_one($p,'SELECT mode FROM lottery_user_settings WHERE user_id=?',[$uid]);
     return $r['mode']??'normal';
 }
+require_once __DIR__.'/loyalty_1c.php';
+require_once __DIR__.'/registration_card.php';
 function lottery_card(int $uid): ?array {
-    return lottery_one(loyalty1c_db(),"SELECT card_guid,owner_guid,birth_date FROM loyalty_cards_1c WHERE user_id=? AND is_active=1 AND owner_guid IS NOT NULL AND owner_guid<>''",[$uid]);
+    $card=lottery_one(loyalty1c_db(),"SELECT user_id,card_guid,owner_guid,birth_date FROM loyalty_cards_1c WHERE user_id=? AND is_active=1",[$uid]);
+    if (!$card||!pv_reg_guid($card['card_guid'])) return null;
+    // Keep an existing 1C DOB authoritative; reserve cards have no 1C owner/DOB.
+    if (empty($card['birth_date'])||$card['birth_date']==='0000-00-00')
+        $card['birth_date']=lottery_one(lottery_db(),'SELECT birth_date FROM users WHERE id=?',[$uid])['birth_date']??null;
+    return $card;
+}
+function lottery_identity(array $card): string {
+    return strtolower(pv_reg_guid($card['owner_guid']??null)?$card['owner_guid']:$card['card_guid']);
+}
+function lottery_day_matches(array $card,array $day): bool {
+    return $day['owner_guid']===lottery_identity($card)||$day['owner_guid']===strtolower($card['card_guid']);
 }
 function lottery_adult(?array $card): bool {
     if (!$card||empty($card['birth_date'])) return false;
-    $now=new DateTimeImmutable('now',lottery_timezone());
-    try {$birth=new DateTimeImmutable($card['birth_date'],lottery_timezone());return $birth <= $now->modify('-18 years');}catch(Throwable $e){return false;}
+    try {pv_reg_birth_date($card['birth_date']);return true;}catch(InvalidArgumentException $e){return false;}
 }
 function lottery_receipts(array $card,array $s,string $day): array {
     [$from,$to]=lottery_receipt_bounds($day);
-    $r=lottery_one(loyalty1c_db(),"SELECT COALESCE(SUM(FLOOR(GREATEST(eligible_amount,0)/?)),0) AS units,COALESCE(SUM(GREATEST(eligible_amount,0)),0) AS amount FROM loyalty_receipts WHERE card_guid=? AND owner_guid=? AND is_cancelled=0 AND is_return=0 AND receipt_date>=? AND receipt_date<?",[$s['step_amount'],$card['card_guid'],$card['owner_guid'],$from,$to]);
+    $r=lottery_one(loyalty1c_db(),"SELECT COALESCE(SUM(FLOOR(GREATEST(eligible_amount,0)/?)),0) AS units,COALESCE(SUM(GREATEST(eligible_amount,0)),0) AS amount FROM loyalty_receipts r JOIN loyalty_cards_1c c ON ".loyalty1c_receipt_join()." WHERE c.user_id=? AND c.card_guid=? AND c.is_active=1 AND r.is_cancelled=0 AND r.is_return=0 AND r.receipt_date>=? AND r.receipt_date<?",[$s['step_amount'],$card['user_id'],$card['card_guid'],$from,$to]);
     return ['units'=>(int)$r['units'],'amount'=>$r['amount']];
 }
 function lottery_boost_config(array $s): array {
@@ -136,8 +148,8 @@ function lottery_boost_total(array $card,array $s,string $day,$stepAmount): int 
         $p=loyalty1c_db();
         if (!$p->query("SHOW COLUMNS FROM loyalty_receipts LIKE 'lottery_items_json'")->fetch()) return 0;
         [$from,$to]=lottery_receipt_bounds($day);
-        $q=$p->prepare('SELECT lottery_items_json FROM loyalty_receipts WHERE card_guid=? AND owner_guid=? AND is_return=0 AND is_cancelled=0 AND receipt_date>=? AND receipt_date<? AND eligible_amount>=? AND lottery_items_json IS NOT NULL');
-        $q->execute([$card['card_guid'],$card['owner_guid'],$from,$to,$stepAmount]);
+        $q=$p->prepare('SELECT lottery_items_json FROM loyalty_receipts r JOIN loyalty_cards_1c c ON '.loyalty1c_receipt_join().' WHERE c.user_id=? AND c.card_guid=? AND c.is_active=1 AND r.is_return=0 AND r.is_cancelled=0 AND r.receipt_date>=? AND r.receipt_date<? AND r.eligible_amount>=? AND r.lottery_items_json IS NOT NULL');
+        $q->execute([$card['user_id'],$card['card_guid'],$from,$to,$stepAmount]);
         $total=0;
         while($r=$q->fetch(PDO::FETCH_ASSOC)){
             $items=json_decode($r['lottery_items_json'],true);
@@ -177,10 +189,11 @@ function lottery_state(int $uid): array {
     if ($mode==='excluded') return array_merge($base,['reason'=>'Участие в акции для вашей карты недоступно.']);
     if (!(int)$s['enabled']) return array_merge($base,['reason'=>'Розыгрыш пока не проводится.']);
     $card=lottery_card($uid);
-    if (!lottery_adult($card)) return array_merge($base,['reason'=>'Для участия нужна привязанная карта с подтверждённой датой рождения (18+).']);
+    if (!lottery_adult($card)) return array_merge($base,['reason'=>'Для участия нужна привязанная карта с указанной датой рождения (18+).']);
     $d=lottery_one($p,'SELECT * FROM lottery_days WHERE user_id=? AND play_date=?',[$uid,$base['day']]);
     if ($d) {
-        if (strtolower($card['owner_guid'])!==$d['owner_guid']) return array_merge($base,['reason'=>'Карта была изменена после начала игры.']);
+        if (!lottery_day_matches($card,$d)) return array_merge($base,['reason'=>'Карта была изменена после начала игры.']);
+        if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid IN (?,?) AND play_date=? AND id<>?',[lottery_identity($card),strtolower($card['card_guid']),$base['day'],$d['id']])) return array_merge($base,['reason'=>'Попытки этой карты уже зарегистрированы.']);
         // Refresh yesterday's receipts, including any late sync and cancellations.
         // Keep spent attempts and the original draw settings.
         $fresh=lottery_receipts($card,['step_amount'=>$d['step_amount']],$base['day']);
@@ -189,7 +202,7 @@ function lottery_state(int $uid): array {
         $left=(int)$d['total_units']-(int)$d['used_units'];
         return lottery_pool_gate($p,array_merge($base,['available'=>$left>0,'reason'=>$left?'':'Все попытки на сегодня использованы.','units'=>(int)$d['total_units'],'left'=>$left,'amount'=>$d['eligible_total'],'locked'=>'','step'=>(int)$d['step_chance'],'max'=>(int)$d['max_chance'],'prize'=>$d['prize_title'],'step_amount'=>$d['step_amount'],'boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$d['step_amount'],(int)$d['id']):0]));
     }
-    if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid=? AND play_date=?',[strtolower($card['owner_guid']),$base['day']])) return array_merge($base,['reason'=>'Попытки этой карты уже зарегистрированы.']);
+    if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid IN (?,?) AND play_date=?',[lottery_identity($card),strtolower($card['card_guid']),$base['day']])) return array_merge($base,['reason'=>'Попытки этой карты уже зарегистрированы.']);
     $r=lottery_receipts($card,$s,$base['day']);
     return lottery_pool_gate($p,array_merge($base,['available'=>$r['units']>0,'units'=>$r['units'],'left'=>$r['units'],'amount'=>$r['amount'],'reason'=>$r['units']?'':'Нет подходящих покупок за вчера.','boost_left'=>$mode==='normal'?lottery_boost_left($p,$card,$s,$base['day'],$s['step_amount']):0]));
 }
@@ -247,18 +260,19 @@ function lottery_play_transaction(int $uid,string $choice,string $token,string $
         }
         if (!(int)$s['enabled']||$mode==='excluded') throw new RuntimeException('Розыгрыш недоступен.');
         $card=lottery_card($uid);
-        if (!lottery_adult($card)) throw new RuntimeException('Для участия необходима карта с подтверждённой датой рождения (18+).');
-        $owner=strtolower($card['owner_guid']);
+        if (!lottery_adult($card)) throw new RuntimeException('Для участия необходима карта с указанной датой рождения (18+).');
+        $owner=lottery_identity($card);
         $d=lottery_one($p,'SELECT * FROM lottery_days WHERE user_id=? AND play_date=? FOR UPDATE',[$uid,$day]);
         if (!$d) {
-            if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid=? AND play_date=?',[$owner,$day])) throw new RuntimeException('Попытки карты уже зарегистрированы.');
+            if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid IN (?,?) AND play_date=?',[$owner,strtolower($card['card_guid']),$day])) throw new RuntimeException('Попытки карты уже зарегистрированы.');
             $r=lottery_receipts($card,$s,$day);
             if ($r['units']<1) throw new RuntimeException('Нет доступных попыток.');
             $q=$p->prepare('INSERT INTO lottery_days(user_id,owner_guid,play_date,play_mode,total_units,eligible_total,step_amount,step_chance,max_chance,prize_title) VALUES(?,?,?,?,?,?,?,?,?,?)');
             $q->execute([$uid,$owner,$day,$choice,$r['units'],$r['amount'],$s['step_amount'],$s['step_chance'],$s['max_chance'],$s['prize_title']]);
             $d=lottery_one($p,'SELECT * FROM lottery_days WHERE id=?',[$p->lastInsertId()]);
         }
-        if ($d['owner_guid']!==$owner) throw new RuntimeException('Карта была изменена после начала игры.');
+        if (!lottery_day_matches($card,$d)) throw new RuntimeException('Карта была изменена после начала игры.');
+        if (lottery_one($p,'SELECT id FROM lottery_days WHERE owner_guid IN (?,?) AND play_date=? AND id<>?',[$owner,strtolower($card['card_guid']),$day,$d['id']])) throw new RuntimeException('Попытки этой карты уже зарегистрированы.');
         $fresh=lottery_receipts($card,['step_amount'=>$d['step_amount']],$day);
         $d['total_units']=max((int)$d['used_units'],$fresh['units']);
         $d['eligible_total']=$fresh['amount'];

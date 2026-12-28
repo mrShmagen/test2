@@ -7,7 +7,7 @@ $out=['success'=>true,'native_csrf'=>$_SESSION['native_v3_csrf'],'sections'=>pv_
 switch($active_tab) {
 case 'loyalty':
     $out['card_status']=$loyalty_unavailable?'error':(!$real_card?'unlinked':((int)$real_card['is_active']===1&&!empty($real_card['barcode'])?'ok':'inactive'));
-    $out['card']=$out['card_status']==='ok'?$pick($real_card,['barcode','cashback_percent']):null;
+    $out['card']=$out['card_status']==='ok'?$pick($real_card,['barcode','cashback_percent','bonus_balance']):null;
     $out['link_csrf']=$_SESSION['loyalty_csrf'];
     $out['categories']=$loyalty_categories;
     $out['promos']=array_map(static function($p)use($pick){
@@ -39,7 +39,7 @@ case 'favorites':
     $out['favorites']=$favorites_list;
     break;
 case 'profile':
-    $out['profile']=$real_card&&(int)$real_card['is_active']===1?profile_values($real_card):null;
+    $out['profile']=$real_card&&(int)$real_card['is_active']===1?$profile_display:null;
     $out['profile_csrf']=profile_csrf();
     $out['request_status']=$profile_request['status']??null;
     $out['can_submit']=$profile_available&&$out['profile']&&!in_array($out['request_status'],['pending','approved'],true);

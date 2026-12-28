@@ -53,7 +53,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') { logout_user(); hea
 header('Cache-Control: private, no-store');
 $native_v3=($_GET['api']??'')==='native_v3';
 if ($_SERVER['REQUEST_METHOD']==='POST' && !$native_v3 && !pv_same_origin()) {http_response_code(403);exit('Запрос отклонён.');}
-if ($_SERVER['REQUEST_METHOD']==='POST' && !$native_v3 && (isset($_POST['choose_favorite_drink'])||isset($_POST['update_credentials'])||isset($_POST['choose_favorite_shop'])) && !pv_csrf_valid()) {http_response_code(403);exit('Обновите страницу.');}
+if ($_SERVER['REQUEST_METHOD']==='POST' && !$native_v3 && (isset($_POST['choose_favorite_drink'])||isset($_POST['update_credentials'])||isset($_POST['choose_favorite_shop'])||isset($_POST['profile_save_birth'])||isset($_POST['submit_profile_request'])) && !pv_csrf_valid()) {http_response_code(403);exit('Обновите страницу.');}
 function pv_native_reply(int $status,array $payload): void {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
@@ -117,7 +117,7 @@ if (isset($_POST['choose_favorite_drink']) && !$drink_enabled) {
 if (!is_string($active_tab)||!array_key_exists($active_tab,pv_cabinet_sections($db, !$native_v3))) $active_tab = 'loyalty';
 if ($active_tab==='loyalty' && isset($_GET['prize_focus'])) $active_tab='promos';
 
-$stmt = mysqli_prepare($db, 'SELECT id, login, role, name, birth_date, created_at FROM users WHERE id = ?');
+$stmt = mysqli_prepare($db, 'SELECT id, login, role, name, birth_date, registration_phone, created_at FROM users WHERE id = ?');
 mysqli_stmt_bind_param($stmt, 'i', $user_id);
 mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -261,7 +261,7 @@ if ($active_tab === 'receipts' && !$loyalty_unavailable && $real_card && (int)$r
         // Never trust a card identifier supplied by the browser. Match the owner
         // as well, so a reassigned card cannot expose its previous owner's receipts.
         $rq=loyalty1c_db()->prepare("SELECT r.receipt_number,r.receipt_date,r.store_name,r.total_amount,r.bonus_accrued,r.bonus_spent,r.is_return
-          FROM loyalty_receipts r INNER JOIN loyalty_cards_1c c ON c.card_guid COLLATE utf8mb4_bin=r.card_guid COLLATE utf8mb4_bin AND c.owner_guid COLLATE utf8mb4_bin=r.owner_guid COLLATE utf8mb4_bin
+          FROM loyalty_receipts r INNER JOIN loyalty_cards_1c c ON ".loyalty1c_receipt_join()."
           WHERE c.user_id=? AND c.is_active=1 AND r.is_cancelled=0
           ORDER BY r.receipt_date DESC,r.id DESC LIMIT 21 OFFSET ".$offset);
         $rq->execute([$user_id]);
@@ -488,11 +488,18 @@ if (isset($_POST['choose_favorite_drink'])) {
 require_once __DIR__.'/profile_requests.php';
 $profile_request=null;
 $profile_available=false;
+$profile_display=$real_card?profile_values($real_card):[];
+if ($real_card) {if (!empty($user['birth_date'])&&$user['birth_date']!=='0000-00-00') $profile_display['birth_date']=$user['birth_date'];if (!$profile_display['phone']) $profile_display['phone']=(string)($user['registration_phone']??'');}
 try {
+    if (isset($_POST['profile_save_birth']) && !$native_v3) {
+        try {profile_save_missing_birth($user_id);header('Location: cabinet.php?tab=profile',true,303);exit;}
+        catch (InvalidArgumentException|RuntimeException $e) {$error=$e instanceof PDOException?'Не удалось сохранить дату рождения.':$e->getMessage();}
+    }
+    if ($real_card && (int)$real_card['is_active']===1) $profile_display=profile_display($user_id,$real_card,$user);
     if(isset($_POST['submit_profile_request'])) {
         $active_tab='profile';
         try {profile_submit($user_id);$_SESSION['profile_sent']=true;if($native_v3) pv_native_reply(200,['success'=>true,'message'=>'Заявка отправлена.']);header('Location: cabinet.php?tab=profile');exit;}
-        catch(RuntimeException $e){$error=$e instanceof PDOException?'Не удалось отправить заявку.':$e->getMessage();}
+        catch(InvalidArgumentException|RuntimeException $e){$error=$e instanceof PDOException?'Не удалось отправить заявку.':$e->getMessage();}
     }
     $profile_request=profile_latest($user_id);
     $profile_available=true;
@@ -1079,9 +1086,17 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                 <?php if ($real_card && (int)$real_card['is_active']===1): ?>
                     <div class="loyalty-progress-card">
                         <?php foreach(profile_fields() as $field=>$label): ?>
-                            <div style="margin:10px 0"><span style="color:var(--text-secondary)"><?= profile_e($label) ?>:</span> <strong><?= profile_e($field==='birth_date' && !empty($real_card[$field]) ? date('d.m.Y',strtotime($real_card[$field])) : ($real_card[$field]?:'—')) ?></strong></div>
+                            <div style="margin:10px 0"><span style="color:var(--text-secondary)"><?= profile_e($label) ?>:</span> <strong><?= profile_e($field==='birth_date' && !empty($profile_display[$field]) ? date('d.m.Y',strtotime($profile_display[$field])) : ($profile_display[$field]?:'—')) ?></strong></div>
                         <?php endforeach; ?>
                     </div>
+                    <?php if(empty($profile_display['birth_date'])||$profile_display['birth_date']==='0000-00-00'): ?>
+                        <form class="loyalty-progress-card" method="POST" action="cabinet.php?tab=profile"><?= pv_csrf_input() ?>
+                            <input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>">
+                            <label class="form-label" for="profile-birth-date">Укажите дату рождения (18+)</label>
+                            <input class="form-control" id="profile-birth-date" name="birth_date" type="date" min="1900-01-01" max="<?= profile_e(pv_reg_birth_max()) ?>" required autocomplete="bday">
+                            <button class="btn btn-primary" type="submit" name="profile_save_birth">Сохранить</button>
+                        </form>
+                    <?php endif; ?>
                     <?php if($profile_request): ?>
                         <div class="loyalty-progress-card"><strong><?= profile_e(['pending'=>'На рассмотрении','approved'=>'Одобрено — ожидает обновления данных','rejected'=>'Заявка отклонена','applied'=>'Данные обновлены'][$profile_request['status']]??'') ?></strong></div>
                     <?php endif; ?>
@@ -1091,9 +1106,9 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                             <input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>">
                             <?php foreach(profile_fields() as $field=>$label): ?>
                             <div class="form-group"><label class="form-label" for="edit-<?= profile_e($field) ?>"><?= profile_e($label) ?></label>
-                            <input class="form-control" id="edit-<?= profile_e($field) ?>" name="<?= profile_e($field) ?>" type="<?= $field==='birth_date'?'date':($field==='phone'?'tel':'text') ?>" value="<?= profile_e($real_card[$field]??'') ?>" <?= $field==='middle_name'?'':'required' ?> maxlength="100" <?= $field==='birth_date'?'max="'.profile_e(date('Y-m-d',strtotime('-18 years'))).'"':'' ?>></div>
+                            <input class="form-control" id="edit-<?= profile_e($field) ?>" name="<?= profile_e($field) ?>" type="<?= $field==='birth_date'?'date':($field==='phone'?'tel':'text') ?>" value="<?= profile_e($profile_display[$field]??'') ?>" <?= $field==='middle_name'?'':'required' ?> maxlength="100" <?= $field==='birth_date'?'max="'.profile_e(pv_reg_birth_max()).'"':'' ?>></div>
                             <?php endforeach; ?>
-                            <p>Новые данные вступят в силу после одобрения и обновления карты.</p>
+                            <p>Новые данные вступят в силу после одобрения. Дата рождения хранится только на сайте.</p>
                             <button class="btn btn-primary" name="submit_profile_request" type="submit">Отправить заявку</button>
                         </form>
                     </details>
@@ -1110,7 +1125,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                 <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
                     <div class="loyalty-card">
                         <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>КАРТА ПРИВЯЗАНА</span></div>
-                        <div class="loyalty-card-bottom"><div><?php if ($real_card['cashback_percent']!==null): ?><div>Ваш кешбэк</div><div class="loyalty-discount"><?= number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div><?php else: ?><div>Дисконтная карта</div><?php endif; ?></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
+                        <div class="loyalty-card-bottom"><div><?php if ($real_card['cashback_percent']!==null): ?><div>Ваш кешбэк</div><div class="loyalty-discount"><?= number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div><?php else: ?><div>Дисконтная карта</div><?php endif; ?><?php if ($real_card['bonus_balance']!==null): ?><div>Баланс: <?= number_format((float)$real_card['bonus_balance'],2,',',' ') ?></div><?php endif; ?></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
                     </div>
                 <?php elseif ($real_card): ?>
                     <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
