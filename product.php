@@ -119,24 +119,57 @@ if (!$product) {
     exit;
 }
 
+require_once __DIR__ . '/attributes.php';
+$product_attrs = get_product_attributes_by_code((int)$product['id']);
+
+// Match filtration and colour by complete attribute values, never by substring.
+function pv_related_signature(array $attrs): array {
+    $signature = [];
+    foreach ($attrs as $code => $rows) {
+        foreach ($rows as $row) {
+            $value = mb_strtolower(trim((string)$row['value']), 'UTF-8');
+            $label = mb_strtolower($code . ' ' . ($row['name'] ?? ''), 'UTF-8');
+            if ($value !== '' && (
+                preg_match('/фильтр|filtr|filter|цвет|color|colour|светл|т[её]мн|полут[её]мн/u', $label)
+                || preg_match('/^(нефильтрованн\p{L}*|фильтрованн\p{L}*|светл\p{L}*|т[её]мн\p{L}*|полут[её]мн\p{L}*)$/u', $value)
+            )) {
+                $signature[$code][] = $value;
+            }
+        }
+    }
+    foreach ($signature as &$values) {
+        $values = array_values(array_unique($values));
+        sort($values, SORT_STRING);
+    }
+    unset($values);
+    ksort($signature);
+    return $signature;
+}
+
 $related = [];
 if (!empty($product['category_id'])) {
-    $stmt = mysqli_prepare($db, "SELECT p.*, c.name AS category_name FROM products p LEFT JOIN categories c ON p.category_id = c.id WHERE p.category_id = ? AND p.id != ? ORDER BY p.sort_order ASC, p.id ASC LIMIT 8");
+    $stmt = mysqli_prepare($db, "SELECT p.*, c.name AS category_name FROM products p LEFT JOIN categories c ON p.category_id = c.id WHERE p.category_id = ? AND p.id != ? ORDER BY p.sort_order ASC, p.id ASC");
     mysqli_stmt_bind_param($stmt, "ii", $product['category_id'], $product['id']);
     mysqli_stmt_execute($stmt);
     $r = mysqli_stmt_get_result($stmt);
-	while ($row = mysqli_fetch_assoc($r)) {
-		$row['image'] = get_product_image($row['id'], $row['category_name'] ?? null);
-		$row['no_photo'] = get_no_photo_url($row['category_name'] ?? null);
-		$related[] = $row;
-	}
+    $candidates = [];
+    while ($row = mysqli_fetch_assoc($r)) {
+        $candidates[] = $row;
+    }
+    $candidate_attrs = get_products_attributes_bulk(array_column($candidates, 'id'));
+    $signature = pv_related_signature($product_attrs);
+    foreach ($candidates as $row) {
+        if (pv_related_signature($candidate_attrs[(int)$row['id']] ?? []) !== $signature) continue;
+        $row['image'] = get_product_image($row['id'], $row['category_name'] ?? null);
+        $row['no_photo'] = get_no_photo_url($row['category_name'] ?? null);
+        $related[] = $row;
+        if (count($related) >= 8) break;
+    }
 }
 
 $stock_product_ids = array_values(array_unique(array_map('intval', array_merge([(int)$product['id']], array_column($related, 'id')))));
 $stock_summary = pv_stock_summary($db, $stock_product_ids);
 
-require_once __DIR__ . '/attributes.php';
-$product_attrs = get_product_attributes_by_code((int)$product['id']);
 $is_admin_view = isset($_SESSION['user']) && $_SESSION['user']['role'] === 'admin';
 $cart_enabled  = $is_admin_view || get_setting('cart_enabled', '1') === '1';
 $prices_enabled = $is_admin_view || get_setting('prices_enabled', '1') === '1';
