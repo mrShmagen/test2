@@ -324,6 +324,8 @@ function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true)
     // Кнопка «Показать еще»
     const btn = document.getElementById('load-more-btn');
     if (btn) btn.style.display = totalMatching > visibleCount ? 'inline-flex' : 'none';
+    const allBtn = document.getElementById('load-all-btn');
+    if (allBtn) allBtn.style.display = totalMatching > visibleCount ? 'inline-flex' : 'none';
 
     const empty = document.getElementById('catalog-empty');
     if (empty) empty.hidden = totalMatching > 0;
@@ -344,6 +346,11 @@ function selectCategory(catId) {
 
 function loadMoreProducts() {
     visibleCount += getCatalogPageSize(LOAD_STEP);
+    applyCategoryFilter(state.currentCategory, false, false);
+}
+
+function loadAllProducts() {
+    visibleCount = Infinity;
     applyCategoryFilter(state.currentCategory, false, false);
 }
 
