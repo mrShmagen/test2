@@ -709,12 +709,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $is_catalog_page ? 'Каталог товаров — Пивляндия' : 'Пивляндия — Сеть магазинов разливного и крафтового пива в Симферополе' ?></title>
     <meta name="description" content="Свежее разливное пиво, крафтовые сорта, сидры и вкуснейшие закуски в 7 магазинах «Пивляндия» по всему Симферополю. Выгодные комбо-наборы!">
-    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#f59e0b">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Пивляндия">
-    <link rel="apple-touch-icon" href="icons/icon-192.png">
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com">
     <link rel="stylesheet" href="https://fonts.bunny.net/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;900&display=swap" media="print" onload="this.media='all'">
@@ -850,7 +845,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
         <div class="container">
             <div class="header-inner">
                 <a href="index.php" class="neon-logo">
-                    <span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span>
+                    <span class="logo-icon"><img src="brand/pivland-logo.webp" width="1198" height="1313" alt=""></span>
                     <div>
                         <span class="brand-name">ПИВЛЯНДИЯ</span>
                         <div style="font-size: 0.7rem; color: var(--gold-light); letter-spacing: 1px;">СИМФЕРОПОЛЬ • 7 ТОЧЕК</div>
@@ -1487,7 +1482,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             <div class="footer-grid">
                 <div class="footer-col">
                     <div class="neon-logo" style="margin-bottom: 14px;">
-                        <span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span>
+                        <span class="logo-icon"><img src="brand/pivland-logo.webp" width="1198" height="1313" alt=""></span>
                         <span class="brand-name">ПИВЛЯНДИЯ</span>
                     </div>
                     <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.6;">

@@ -102,10 +102,19 @@ img {
 
 .neon-logo .logo-icon {
     font-size: 1.8rem;
-    color: var(--gold-light);
-    filter: drop-shadow(0 0 8px var(--gold-primary));
-    animation: neonPulse 2.5s ease-in-out infinite alternate,
-               beerBubble 3s ease-in-out infinite alternate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 1.35em;
+    height: 1.35em;
+}
+
+.neon-logo .logo-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 .neon-logo h1,

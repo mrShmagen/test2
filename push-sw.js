@@ -6,7 +6,7 @@ self.addEventListener('push', event => {
     event.waitUntil(self.registration.showNotification(
         typeof data.title === 'string' ? data.title : 'Пивляндия',
         { body: typeof data.body === 'string' ? data.body : 'У вас новое сообщение.',
-          icon: new URL('push-icon-192.png', self.registration.scope).href,
+          icon: new URL('push-icon-192.png?v=brand-1', self.registration.scope).href,
           tag: id ? 'pivland-' + id : 'pivland-message',
           data: { id } }
     ));

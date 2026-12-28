@@ -237,6 +237,7 @@ if (!is_admin()) {
     <!DOCTYPE html>
     <html lang="ru">
     <head>
+    <link rel="icon" type="image/png" sizes="48x48" href="brand/favicon.png">
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Вход в панель управления — Пивляндия</title>
@@ -254,7 +255,7 @@ if (!is_admin()) {
             <div class="setup-card">
                 <div class="setup-header">
                     <div class="neon-logo" style="justify-content: center; margin-bottom: 12px;">
-                        <span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span>
+                        <span class="logo-icon"><img src="brand/pivland-logo.webp" width="1198" height="1313" alt=""></span>
                         <span class="brand-name">ПИВЛЯНДИЯ</span>
                     </div>
                     <span class="neon-badge"><i class="fa-solid fa-shield-halved"></i> Панель администратора</span>
@@ -782,6 +783,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+    <link rel="icon" type="image/png" sizes="48x48" href="brand/favicon.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Панель управления — Пивляндия Симферополь</title>
@@ -875,7 +877,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 <i class="fa-solid fa-xmark" aria-hidden="true"></i> Закрыть меню
             </button>
             <div class="neon-logo">
-                <span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span>
+                <span class="logo-icon"><img src="brand/pivland-logo.webp" width="1198" height="1313" alt=""></span>
                 <div>
                     <span class="brand-name" style="font-size: 1.25rem;">ПИВЛЯНДИЯ</span>
                     <div style="font-size: 0.65rem; color: var(--gold-light);">ADMIN PANEL</div>

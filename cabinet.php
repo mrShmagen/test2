@@ -952,7 +952,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
         <div class="container">
             <div class="header-inner">
                 <a href="index.php" class="neon-logo">
-                    <span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span>
+                    <span class="logo-icon"><img src="brand/pivland-logo.webp" width="1198" height="1313" alt=""></span>
                     <div>
                         <span class="brand-name">ПИВЛЯНДИЯ</span>
                         <div style="font-size: 0.7rem; color: var(--gold-light); letter-spacing: 1px;">СИМФЕРОПОЛЬ • 7 ТОЧЕК</div>
@@ -1341,7 +1341,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
             <div class="footer-grid">
                 <div class="footer-col">
                     <div class="neon-logo" style="margin-bottom: 14px;">
-                        <span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span>
+                        <span class="logo-icon"><img src="brand/pivland-logo.webp" width="1198" height="1313" alt=""></span>
                         <span class="brand-name">ПИВЛЯНДИЯ</span>
                     </div>
                     <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.6;">
