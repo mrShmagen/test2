@@ -3051,6 +3051,9 @@ body > footer {
 .pv-catalog-search:focus-within { border-color: var(--gold-primary); }
 .pv-catalog-search input { width: 100%; min-width: 0; min-height: 44px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; }
 .pv-catalog-page #category-filter-container:empty { display: none; }
+@media (min-width: 769px) {
+    .pv-catalog-page #products-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 768px) {
     .pv-catalog-layout { gap: 8px; }
     .pv-catalog-page #products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
