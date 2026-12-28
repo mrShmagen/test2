@@ -1241,10 +1241,11 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             <?php if ($is_catalog_page): ?>
             <p id="catalog-empty" role="status" hidden>Товары не найдены.</p>
             <?php endif; ?>
-            <div id="load-more-container" style="text-align: center; margin-top: 30px;">
+            <div id="load-more-container" style="display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:30px;">
                 <button id="load-more-btn" class="btn btn-primary btn-lg" onclick="loadMoreProducts()">
                     <i class="fa-solid fa-chevron-down"></i> Показать еще
                 </button>
+                <button id="load-all-btn" type="button" class="btn btn-secondary btn-lg" onclick="loadAllProducts()">Показать все</button>
             </div>
             <?php if ($is_catalog_page): ?>
                 </div>
