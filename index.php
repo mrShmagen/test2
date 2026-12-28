@@ -38,6 +38,7 @@
    1. КОНФИГУРАЦИЯ
    ========================================================= */
 require_once __DIR__.'/pv_security.php';
+require_once __DIR__.'/registration_consents.php';
 pv_session_start();
 
 include 'pass.php';
@@ -476,6 +477,18 @@ function handle_api_requests() {
             if ($phone===null) send_json_response(['success'=>false,'message'=>'Введите номер телефона в формате +7 (999) 123-45-67.'],400);
             $check=pv_registration_check($input);
             if (!$check['success']) send_json_response($check,400);
+            try {
+                $consentDocs = pv_consent_current();
+                if ($consentDocs === null && !empty($input['consents'])) {
+                    throw new InvalidArgumentException('Редакция документов изменилась. Обновите страницу.');
+                }
+                $consentChoices = $consentDocs === null ? [] : pv_consent_validate($consentDocs, $input['consents'] ?? null);
+            } catch (InvalidArgumentException $e) {
+                send_json_response(['success'=>false,'message'=>$e->getMessage()],400);
+            } catch (Throwable $e) {
+                error_log('Pivland: registration consent configuration unavailable');
+                send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);
+            }
             $login=substr($phone,1);$password=$input['password']??null;$confirm=$input['confirm']??null;
             if(!pv_valid_login_input($login,$password)||!is_string($confirm)||strlen($confirm)>1024) send_json_response(['success'=>false,'message'=>'Некорректные данные.'],400);
             $login=trim($login);
@@ -533,15 +546,23 @@ function handle_api_requests() {
             }
 
             if (!pv_registration_limit()) send_json_response(['success'=>false,'message'=>'Слишком много попыток регистрации. Повторите позже.'],429);
+            if ($consentDocs !== null) {
+                try { pv_consent_schema($db); }
+                catch (Throwable $e) {
+                    error_log('Pivland: registration consent storage unavailable');
+                    send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна. Попробуйте позже.'],503);
+                }
+            }
             $hash = password_hash($password, PASSWORD_DEFAULT);
             $stmt = mysqli_prepare($db, "INSERT INTO users (login, password_hash, role, registration_phone) VALUES (?, ?, 'user', ?)");
             if (!$stmt) send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);
             mysqli_stmt_bind_param($stmt, "sss", $login, $hash, $phone);
-            // The new user and immutable referral edge either both commit or neither does.
+            // The new user, consent snapshot and immutable referral edge commit together.
             if (!$db->begin_transaction()) send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);
             if (mysqli_stmt_execute($stmt)) {
                 $newUid=(int)mysqli_insert_id($db);$referred=false;
                 try {
+                    if ($consentDocs !== null) pv_consent_record($db,$newUid,$consentDocs,$consentChoices);
                     if (!empty($_SESSION['pv_ref_invite'])) {
                         require_once __DIR__.'/referral.php';
                         $referred=pv_ref_register($db,$newUid);
@@ -549,7 +570,7 @@ function handle_api_requests() {
                     if (!$db->commit()) throw new RuntimeException('Registration commit failed');
                 } catch (Throwable $e) {
                     $db->rollback();
-                    error_log('Referral registration failed: '.get_class($e));
+                    error_log('Registration transaction failed: '.get_class($e));
                     send_json_response(['success'=>false,'message'=>'Не удалось завершить регистрацию. Повторите попытку.'],503);
                 }
                 pv_registration_consume($input['registration_token']);
@@ -634,6 +655,12 @@ $shops      = get_shops();
 
 $is_admin_view  = is_admin();
 $registration_enabled = get_setting('cabinet_public_enabled', '1') === '1';
+$registration_documents = null;
+try { $registration_documents = pv_consent_current(); }
+catch (Throwable $e) {
+    $registration_enabled = false;
+    error_log('Pivland: invalid registration consent configuration');
+}
 $cart_enabled   = $is_admin_view || get_setting('cart_enabled', '1') === '1';
 $combos_enabled = $is_admin_view || get_setting('combos_enabled', '1') === '1';
 $hide_no_photo  = !$is_admin_view && get_setting('hide_no_photo', '0') === '1';
@@ -695,6 +722,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
     <link rel="stylesheet" href="style.css?v=<?= @filemtime('style.css') ?: time() ?>">
+    <link rel="stylesheet" href="registration-consents.css?v=<?= filemtime(__DIR__.'/registration-consents.css') ?>">
 <?php require __DIR__.'/push-ui.php'; ?>
 </head>
 <body class="pv-tavern" data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>" data-hide-pwa="<?= $hide_pwa_install ? '1' : '0' ?>">
@@ -1391,6 +1419,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     <label class="form-label" for="reg-captcha-answer" id="reg-captcha-question"></label>
                     <input type="text" id="reg-captcha-answer" class="form-control" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" autocomplete="off" disabled />
                 </div>
+                <?php if ($registration_documents !== null) pv_consent_form($registration_documents); ?>
                 <button type="submit" id="reg-submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 10px;">
                     <i class="fa-solid fa-user-plus"></i> Зарегистрироваться
                 </button>
@@ -1495,6 +1524,13 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     </div>
                 </div>
             </div>
+            <?php if ($registration_documents !== null): ?>
+            <div class="footer-links" style="display:flex;flex-wrap:wrap;gap:12px;padding:12px 0;">
+                <?php foreach ($registration_documents as $key => $doc): ?>
+                <button type="button" class="pv-doc-link" data-pv-document="<?= pv_consent_escape($key) ?>"><?= pv_consent_escape($doc['title']) ?></button>
+                <?php endforeach; ?>
+            </div>
+            <?php pv_consent_dialog($registration_documents); endif; ?>
             <div class="footer-bottom">
                 &copy; <?= date('Y') ?> Сеть магазинов разливного пива «Пивляндия» (г. Симферополь). Все права защищены.
             </div>
@@ -1628,7 +1664,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 
         async function handleRegisterSubmit(e) {
             e.preventDefault();
-            if (regSubmitting) return;
+            if (regSubmitting || !e.currentTarget.reportValidity()) return;
             regSubmitting = true;
             const submit = document.getElementById('reg-submit');
             submit.disabled = true;
@@ -1640,12 +1676,14 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
 
             try {
                 const registration_token = await regStart();
+                if (!document.getElementById('register-form').reportValidity()) return;
+                const consents = window.PVRegistrationConsents?.collect() ?? {};
                 const website = document.getElementById('reg-website').value;
                 const captcha_answer = document.getElementById('reg-captcha-answer').value;
                 const res = await fetch('index.php?api=register', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ login, phone, password, confirm, registration_token, website, captcha_answer })
+                    body: JSON.stringify({ login, phone, password, confirm, registration_token, website, captcha_answer, consents })
                 });
                 const data = await res.json();
                 if (data.success) {
@@ -1776,6 +1814,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
     </button>
     <script src="shop-route.js?v=<?= filemtime(__DIR__.'/shop-route.js') ?>"></script>
 	<script src="script.js?v=<?= @filemtime('script.js') ?: time() ?>"></script>
+    <script src="registration-consents.js?v=<?= filemtime(__DIR__.'/registration-consents.js') ?>"></script>
     <?php if ($pvReferralLanding): ?>
     <script>document.addEventListener('DOMContentLoaded',function(){openModal('auth-modal');showAuthTab('register');});</script>
     <?php endif; ?>

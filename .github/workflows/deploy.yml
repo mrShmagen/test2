@@ -79,6 +79,11 @@ jobs:
       - name: Test Web Push queue and migration on MySQL 5.7 (no network delivery)
         run: php tests/push_test.php
 
+      - name: Test registration consent validation and history on MySQL 5.7
+        run: |
+          php tests/registration_consents_test.php
+          node --test tests/registration-consents.test.js
+
       - name: FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:
