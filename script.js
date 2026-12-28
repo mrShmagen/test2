@@ -219,6 +219,7 @@ function getCatalogPageSize(defaultSize) {
 const INITIAL_VISIBLE = 4;
 const LOAD_STEP = 8;
 let visibleCount = INITIAL_VISIBLE;
+let matchingCatalogCards = [];
 
 function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true) {
     state.currentCategory = catValue;
@@ -300,6 +301,7 @@ function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true)
     const query = search ? search.value.trim().toLocaleLowerCase('ru') : '';
     let shown = 0;
     let totalMatching = 0;
+    matchingCatalogCards = [];
 
     cards.forEach(card => {
         const cardTags = (card.dataset.category || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -309,6 +311,7 @@ function applyCategoryFilter(catValue, updateUrl = true, resetPagination = true)
         const name = card.querySelector('.product-title')?.textContent || '';
         const matches = categoryMatches && (!query || name.toLocaleLowerCase('ru').includes(query));
         if (matches) {
+            matchingCatalogCards.push(card);
             totalMatching++;
             if (shown < visibleCount) {
                 card.style.display = '';
@@ -350,8 +353,12 @@ function loadMoreProducts() {
 }
 
 function loadAllProducts() {
-    visibleCount = Infinity;
-    applyCategoryFilter(state.currentCategory, false, false);
+    visibleCount = matchingCatalogCards.length;
+    matchingCatalogCards.forEach(card => { card.style.display = ''; });
+    ['load-more-btn', 'load-all-btn'].forEach(id => {
+        const button = document.getElementById(id);
+        if (button) button.style.display = 'none';
+    });
 }
 
 function initFilterSplit() {
