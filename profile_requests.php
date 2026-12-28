@@ -59,7 +59,7 @@ function profile_save_missing_birth(int $uid): void {
  profile_check_csrf();
  $birth=pv_reg_birth_date($_POST['birth_date']??null);
  if (!profile_current($uid)) throw new RuntimeException('Сначала привяжите карту.');
- $q=profile_query(profile_site_db(),"UPDATE users SET birth_date=? WHERE id=? AND (birth_date IS NULL OR birth_date='0000-00-00')",[$birth,$uid]);
+ $q=profile_query(profile_site_db(),"UPDATE users SET birth_date=? WHERE id=? AND (birth_date IS NULL OR CAST(birth_date AS CHAR)='0000-00-00')",[$birth,$uid]);
  if ($q->rowCount()!==1) throw new RuntimeException('Дата уже указана. Для изменения отправьте заявку.');
 }
 function profile_submit(int $uid): void {

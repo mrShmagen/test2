@@ -117,6 +117,9 @@ try {
     $_POST=['profile_csrf'=>profile_csrf(),'birth_date'=>'1990-05-20'];
     profile_save_missing_birth($uid);
     checkReg(lottery_adult(lottery_card($uid)),'older account can supply a missing DOB');
+    $repeated=false;
+    try {profile_save_missing_birth($uid);} catch (RuntimeException $e) {$repeated=true;}
+    checkReg($repeated,'initial DOB cannot be overwritten without a request');
 } finally {
     $root->query("DROP DATABASE IF EXISTS `$site`");
     $root->query("DROP DATABASE IF EXISTS `$loyalty`");
