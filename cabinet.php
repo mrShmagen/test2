@@ -583,6 +583,7 @@ $initial = mb_strtoupper(mb_substr($display_name !== '' ? $display_name : 'U', 0
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
     <link rel="stylesheet" href="style.css?v=<?= @filemtime('style.css') ?: time() ?>">
+    <link rel="stylesheet" href="loyalty-card.css?v=<?= @filemtime(__DIR__ . '/loyalty-card.css') ?: time() ?>">
     <style>
         html { scrollbar-gutter: stable; }
 
@@ -1123,10 +1124,43 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                 <?php if ($loyalty_unavailable): ?>
                     <div class="loyalty-progress-card">Сервис дисконтных карт временно недоступен.</div>
                 <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
-                    <div class="loyalty-card">
-                        <div class="loyalty-card-top"><strong>ПИВЛЯНДИЯ</strong><span>КАРТА ПРИВЯЗАНА</span></div>
-                        <div class="loyalty-card-bottom"><div><?php if ($real_card['cashback_percent']!==null): ?><div>Ваш кешбэк</div><div class="loyalty-discount"><?= number_format((float)$real_card['cashback_percent'],2,',',' ').'%' ?></div><?php else: ?><div>Дисконтная карта</div><?php endif; ?><?php if ($real_card['bonus_balance']!==null): ?><div>Баланс: <?= number_format((float)$real_card['bonus_balance'],2,',',' ') ?></div><?php endif; ?></div><button type="button" class="loyalty-qr loyalty-qr-open" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES) ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button></div>
+                    <?php
+                    $walletCashback = is_numeric($real_card['cashback_percent'] ?? null) ? (float)$real_card['cashback_percent'] : null;
+                    $walletBalance = is_numeric($real_card['bonus_balance'] ?? null) ? (float)$real_card['bonus_balance'] : null;
+                    $walletNumber = trim((string)($real_card['card_number'] ?? ''));
+                    $walletNumberLabel = $walletNumber !== '' ? 'Номер карты' : 'Код карты';
+                    if ($walletNumber === '') $walletNumber = (string)$real_card['barcode'];
+                    if (preg_match('/^[0-9]{8,20}$/D', $walletNumber)) $walletNumber = implode(' ', str_split($walletNumber, 4));
+                    ?>
+                    <div class="pv-wallet-card">
+                        <div class="pv-wallet-info">
+                            <div class="pv-wallet-brand">
+                                <img src="brand/pivland-logo.webp" width="48" height="53" alt="">
+                                <div><strong>ПИВЛЯНДИЯ</strong><small>Дисконтная карта</small></div>
+                            </div>
+                            <div class="pv-wallet-status">Карта активна</div>
+                            <div class="pv-wallet-number-label"><?= $walletNumberLabel ?></div>
+                            <div class="pv-wallet-number"><?= htmlspecialchars($walletNumber, ENT_QUOTES, 'UTF-8') ?></div>
+                            <div class="pv-wallet-stats">
+                                <div class="pv-wallet-stat">
+                                    <span class="pv-wallet-stat-label"><i class="fa-solid fa-wallet" aria-hidden="true"></i> Бонусы</span>
+                                    <strong class="pv-wallet-value<?= $walletBalance === null ? ' is-unknown' : '' ?>"<?= $walletBalance === null ? ' aria-label="Нет данных"' : '' ?>><?= $walletBalance === null ? '—' : number_format($walletBalance, 2, ',', ' ') ?></strong>
+                                </div>
+                                <div class="pv-wallet-stat">
+                                    <span class="pv-wallet-stat-label"><i class="fa-solid fa-percent" aria-hidden="true"></i> Кешбэк</span>
+                                    <strong class="pv-wallet-value<?= $walletCashback === null ? ' is-unknown' : '' ?>"<?= $walletCashback === null ? ' aria-label="Нет данных"' : '' ?>><?= $walletCashback === null ? '—' : rtrim(rtrim(number_format($walletCashback, 2, ',', ''), '0'), ',') . '%' ?></strong>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="pv-wallet-scan">
+                            <button type="button" class="loyalty-qr-open pv-wallet-qr" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES, 'UTF-8') ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button>
+                            <div class="pv-wallet-scan-title">Покажите на кассе</div>
+                            <div class="pv-wallet-scan-hint"><i class="fa-solid fa-expand" aria-hidden="true"></i> Нажмите для увеличения</div>
+                        </div>
                     </div>
+                    <?php if ($walletCashback === null || $walletBalance === null): ?>
+                        <p class="pv-wallet-sync"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Данные о бонусах и кешбэке пока не получены.</p>
+                    <?php endif; ?>
                 <?php elseif ($real_card): ?>
                     <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
                 <?php else: ?>
@@ -1600,7 +1634,8 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
     document.addEventListener('DOMContentLoaded',function(){
       if(typeof QRCode==='undefined') return;
       document.querySelectorAll('[data-qr]').forEach(function(el){
-        new QRCode(el,{text:el.getAttribute('data-qr'),width:100,height:100,correctLevel:QRCode.CorrectLevel.M});
+        var qrSize=el.classList.contains('pv-wallet-qr')?160:100;
+        new QRCode(el,{text:el.getAttribute('data-qr'),width:qrSize,height:qrSize,correctLevel:QRCode.CorrectLevel.M});
         if(el.classList.contains('loyalty-promo-qr'))el.removeAttribute('title');
       });
       var lightbox=document.getElementById('qr-lightbox');var target=document.getElementById('qr-lightbox-code');var modalTitle=document.getElementById('qr-lightbox-title');if(!lightbox||!target)return;function closeQr(){lightbox.classList.remove('active');lightbox.setAttribute('aria-hidden','true');target.innerHTML='';document.body.style.overflow='';}document.querySelectorAll('.loyalty-qr-open,.loyalty-promo-qr').forEach(function(trigger){trigger.addEventListener('click',function(){target.innerHTML='';new QRCode(target,{text:trigger.getAttribute('data-qr'),width:320,height:320,correctLevel:QRCode.CorrectLevel.H});target.removeAttribute('title');if(modalTitle)modalTitle.textContent=trigger.classList.contains('loyalty-promo-qr')?'Промокод':'QR-код';lightbox.classList.add('active');lightbox.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';});});
