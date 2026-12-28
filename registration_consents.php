@@ -3,11 +3,9 @@ declare(strict_types=1);
 
 function pv_consent_definitions(): array {
     return [
-        'terms' => ['title'=>'Условия использования сайта', 'label'=>'Принимаю', 'required'=>true],
-        'privacy' => ['title'=>'Политика обработки персональных данных', 'label'=>'Ознакомился с документом', 'required'=>true],
+        'loyalty' => ['title'=>'Правила программы лояльности и использования сайта', 'label'=>'Мне исполнилось 18 лет, и я принимаю', 'required'=>true],
         'personal_data' => ['title'=>'Согласие на обработку персональных данных', 'label'=>'Даю согласие', 'required'=>true],
-        'loyalty' => ['title'=>'Правила программы лояльности', 'label'=>'Принимаю', 'required'=>true],
-        'advertising' => ['title'=>'Согласие на получение рекламы', 'label'=>'Даю согласие (необязательно)', 'required'=>false],
+        'privacy' => ['title'=>'Политика обработки и защиты персональных данных', 'label'=>'', 'required'=>false, 'informational'=>true],
     ];
 }
 
@@ -32,6 +30,11 @@ function pv_consent_documents(array $config): ?array {
         $definition['hash'] = hash('sha256', json_encode($definition, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
         $result[$key] = $definition;
     }
+    // The policy is published for information, not a third consent.
+    // Bind its version to the presented personal-data form to reject stale pages.
+    $result['personal_data']['policy_hash'] = $result['privacy']['hash'];
+    unset($result['personal_data']['hash']);
+    $result['personal_data']['hash'] = hash('sha256', json_encode($result['personal_data'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     return $result;
 }
 
@@ -45,11 +48,12 @@ function pv_consent_current(): ?array {
 }
 
 function pv_consent_validate(array $docs, $submitted): array {
-    if (!is_array($submitted) || count($submitted) !== count($docs)) {
+    $choices = array_filter($docs, static fn(array $doc): bool => empty($doc['informational']));
+    if (!is_array($submitted) || count($submitted) !== count($choices)) {
         throw new InvalidArgumentException('Подтвердите обязательные документы регистрации.');
     }
     $accepted = [];
-    foreach ($docs as $key => $doc) {
+    foreach ($choices as $key => $doc) {
         $choice = $submitted[$key] ?? null;
         if (!is_array($choice) || !is_string($choice['hash'] ?? null) ||
             !hash_equals($doc['hash'], $choice['hash'])) {
@@ -111,6 +115,7 @@ function pv_consent_record(mysqli $db, int $userId, array $docs, array $accepted
     if (!$stmt) throw new RuntimeException('Consent insert prepare failed');
     try {
         foreach ($docs as $key => $doc) {
+            if (!empty($doc['informational'])) continue;
             $version = $doc['version']; $hash = $doc['hash']; $title = $doc['title'];
             $label = $doc['label']; $body = $doc['text']; $yes = (int)$accepted[$key];
             $required = (int)$doc['required'];
@@ -130,7 +135,7 @@ function pv_consent_form(array $docs): void {
     ?>
     <fieldset class="pv-consents" id="pv-registration-consents">
         <legend>Документы и согласия</legend>
-        <?php foreach ($docs as $key => $doc): ?>
+        <?php foreach ($docs as $key => $doc): if (!empty($doc['informational'])) continue; ?>
         <div class="pv-consent-row">
             <input type="checkbox" id="pv-consent-<?= pv_consent_escape($key) ?>"
                 data-consent-key="<?= pv_consent_escape($key) ?>"
@@ -143,7 +148,7 @@ function pv_consent_form(array $docs): void {
             </div>
         </div>
         <?php endforeach; ?>
-        <p>Реклама необязательна. Разрешение Push запрашивается отдельно.</p>
+        <p><button type="button" class="pv-doc-link" data-pv-document="privacy"><?= pv_consent_escape($docs['privacy']['title']) ?></button></p>
     </fieldset>
     <?php
 }
@@ -158,3 +163,4 @@ function pv_consent_dialog(array $docs): void {
     <script type="application/json" id="pv-legal-documents"><?= json_encode($docs, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
     <?php
 }
+
