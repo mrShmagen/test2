@@ -277,6 +277,7 @@ if (isset($_SESSION['user'])) {
         }
     </style>
 <?php require __DIR__.'/push-ui.php'; ?>
+<link rel="stylesheet" href="registration-consents.css?v=<?= filemtime(__DIR__.'/registration-consents.css') ?>">
 </head>
 <body class="pv-tavern" data-prices-enabled="<?= $prices_enabled ? '1' : '0' ?>">
     <?php include __DIR__.'/background_bubbles.php'; ?>
@@ -475,11 +476,65 @@ if (isset($_SESSION['user'])) {
     </div>
     <?php endif; ?>
 
+    <?php
+    require_once __DIR__.'/registration_consents.php';
+    $registration_documents = null;
+    try { $registration_documents = pv_consent_current(); } catch (Throwable $e) { error_log('Pivland registration documents: '.$e->getMessage()); }
+    $combos_enabled = $is_admin_view || get_setting('combos_enabled', '1') === '1';
+    ?>
     <footer class="site-footer">
         <div class="container">
             <div class="legal-warning-banner">
                 <i class="fa-solid fa-triangle-exclamation"></i> ЧРЕЗМЕРНОЕ УПОТРЕБЛЕНИЕ АЛКОГОЛЯ ВРЕДИТ ВАШЕМУ ЗДОРОВЬЮ. ПРОДАЖА ЛИЦАМ ДО 18 ЛЕТ ЗАПРЕЩЕНА.
             </div>
+            <div class="footer-grid">
+                <div class="footer-col">
+                    <div class="neon-logo" style="margin-bottom: 14px;">
+                        <span class="logo-icon"><i class="fa-solid fa-beer-mug-empty"></i></span>
+                        <span class="brand-name">ПИВЛЯНДИЯ</span>
+                    </div>
+                    <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.6;">
+                        Сеть специализированных магазинов разливного и крафтового пива в Симферополе. Только свежие поставки с лучших пивоварен России.
+                    </p>
+                </div>
+                <div class="footer-col">
+                    <h4>Навигация</h4>
+                    <ul class="footer-links">
+                        <li><a href="catalog.php">Каталог сортов</a></li>
+                        <?php if ($combos_enabled): ?>
+                        <li><a href="index.php#combos-section">Комбо-наборы</a></li>
+                        <?php endif; ?>
+                        <li><a href="shops.php">Магазины Симферополя</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Категории</h4>
+					<ul class="footer-links">
+						<li><a href="catalog.php?filter=%D0%9F%D0%B8%D0%B2%D0%BE">Всё пиво</a></li>
+						<li><a href="catalog.php?filter=%D0%A1%D0%B2%D0%B5%D1%82%D0%BB%D0%BE%D0%B5">Светлые сорта</a></li>
+						<li><a href="catalog.php?filter=%D0%A2%D1%91%D0%BC%D0%BD%D0%BE%D0%B5">Тёмные сорта</a></li>
+						<li><a href="catalog.php?filter=%D0%A1%D0%B8%D0%B4%D1%80%20%D0%B8%20%D0%9C%D0%B5%D0%B4%D0%BE%D0%B2%D1%83%D1%85%D0%B0">Сидр и медовуха</a></li>
+						<li><a href="catalog.php?filter=%D0%A0%D1%8B%D0%B1%D0%B0">Рыба и закуски</a></li>
+					</ul>
+                </div>
+                <div class="footer-col">
+                    <h4>Контакты сети</h4>
+                    <div style="font-size: 0.9rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 8px;">
+                        <div><i class="fa-solid fa-phone" style="color: var(--gold-primary); width: 20px;"></i> <a href="tel:+79180642817">+7 (918) 064-28-17</a></div>
+                        <div><a href="https://t.me/pivland" target="_blank" style="color: inherit; text-decoration: none;"><i class="fa-brands fa-telegram" style="color: var(--gold-primary); width: 20px;"></i> Telegram</a></div>
+                        <div><a href="https://max.ru/pivland" target="_blank" style="color: inherit; text-decoration: none;"><i class="fa-solid fa-comment-dots" style="color: var(--gold-primary); width: 20px;"></i> MAX</a></div>
+                        <div><i class="fa-solid fa-location-dot" style="color: var(--gold-primary); width: 20px;"></i> г. Симферополь, 7 филиалов</div>
+                        <div><i class="fa-regular fa-clock" style="color: var(--gold-primary); width: 20px;"></i> Ежедневно с 10:00 до 23:00</div>
+                    </div>
+                </div>
+            </div>
+            <?php if ($registration_documents !== null): ?>
+            <div class="footer-links" style="display:flex;flex-wrap:wrap;gap:12px;padding:12px 0;">
+                <?php foreach ($registration_documents as $key => $doc): ?>
+                <button type="button" class="pv-doc-link" data-pv-document="<?= pv_consent_escape($key) ?>"><?= pv_consent_escape($doc['title']) ?></button>
+                <?php endforeach; ?>
+            </div>
+            <?php pv_consent_dialog($registration_documents); endif; ?>
             <div class="footer-bottom">
                 &copy; <?= date('Y') ?> Сеть магазинов разливного пива «Пивляндия» (г. Симферополь). Все права защищены.
             </div>
@@ -508,5 +563,6 @@ if (isset($_SESSION['user'])) {
     <script src="script.js?v=<?= @filemtime('script.js') ?: time() ?>"></script>
     <script src="stock-widget.js?v=<?= @filemtime('stock-widget.js') ?: time() ?>"></script>
 <?php include __DIR__.'/mobile_nav.php'; ?>
+<script src="registration-consents.js?v=<?= filemtime(__DIR__.'/registration-consents.js') ?>"></script>
 </body>
 </html>
