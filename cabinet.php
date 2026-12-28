@@ -53,7 +53,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') { logout_user(); hea
 header('Cache-Control: private, no-store');
 $native_v3=($_GET['api']??'')==='native_v3';
 if ($_SERVER['REQUEST_METHOD']==='POST' && !$native_v3 && !pv_same_origin()) {http_response_code(403);exit('Запрос отклонён.');}
-if ($_SERVER['REQUEST_METHOD']==='POST' && !$native_v3 && (isset($_POST['choose_favorite_drink'])||isset($_POST['update_credentials'])) && !pv_csrf_valid()) {http_response_code(403);exit('Обновите страницу.');}
+if ($_SERVER['REQUEST_METHOD']==='POST' && !$native_v3 && (isset($_POST['choose_favorite_drink'])||isset($_POST['update_credentials'])||isset($_POST['choose_favorite_shop'])) && !pv_csrf_valid()) {http_response_code(403);exit('Обновите страницу.');}
 function pv_native_reply(int $status,array $payload): void {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
@@ -123,6 +123,25 @@ mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 
 if (!$user) { logout_user(); if($native_v3) pv_native_reply(401,['success'=>false,'message'=>'Войдите снова.']); header('Location: index.php'); exit; }
+// Existing users keep NULL registration_shop_id; only favorite_shop_id is editable.
+require_once __DIR__.'/registration_card.php';
+$customer_shops=[];$customer_shop_profile=null;
+try {
+    $customer_shop_profile=pv_reg_row($db,'SELECT registration_shop_id,favorite_shop_id FROM users WHERE id=?',[$user_id]);
+    $rows=$db->query('SELECT id,name FROM shops ORDER BY name');
+    if ($rows) while ($row=$rows->fetch_assoc()) $customer_shops[]=$row;
+    if (isset($_POST['choose_favorite_shop'])) {
+        if ($native_v3 || !pv_csrf_valid()) {http_response_code(403);exit('Обновите страницу.');}
+        $selected=filter_var($_POST['favorite_shop_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        if (!$selected || !pv_reg_row($db,'SELECT id FROM shops WHERE id=?',[$selected])) throw new InvalidArgumentException('Выберите магазин из списка.');
+        pv_reg_write($db,'UPDATE users SET favorite_shop_id=? WHERE id=?',[$selected,$user_id]);
+        $_SESSION['pv_favorite_shop_saved']=true;header('Location: cabinet.php?tab=profile');exit;
+    }
+    if (!empty($_SESSION['pv_favorite_shop_saved'])) {unset($_SESSION['pv_favorite_shop_saved']);$message='Любимый магазин сохранён.';}
+} catch (Throwable $e) {
+    if (isset($_POST['choose_favorite_shop'])) $error='Не удалось сохранить магазин. Повторите позже.';
+}
+
 // Recipe purchases are web-only and handled before other cabinet actions or output.
 if (in_array($active_tab, ['gold','brewery'], true)) require_once __DIR__.'/brewery_market.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['buy_brewery_recipe'])) {
@@ -1035,6 +1054,28 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                     <p>Расскажите о себе — так мы сможем поздравлять вас с днём рождения и подбирать интересные сорта</p>
                 </div>
 
+                <?php if ($customer_shop_profile!==null): ?>
+                    <div class="loyalty-progress-card">
+                        <h3>Мои магазины</h3>
+                        <?php $registeredName='Не указан'; foreach($customer_shops as $shop) if ((int)$shop['id']===(int)$customer_shop_profile['registration_shop_id']) $registeredName=$shop['name']; ?>
+                        <p>Магазин регистрации: <strong><?= htmlspecialchars($registeredName,ENT_QUOTES) ?></strong></p>
+                        <?php if ($customer_shops): ?>
+                        <form method="post" action="cabinet.php?tab=profile">
+                            <?= pv_csrf_input() ?>
+                            <div class="form-group">
+                                <label class="form-label" for="favorite-shop">Любимый магазин</label>
+                                <select class="form-control" id="favorite-shop" name="favorite_shop_id" required>
+                                    <option value="">Выберите магазин</option>
+                                    <?php foreach($customer_shops as $shop): ?>
+                                    <option value="<?= (int)$shop['id'] ?>" <?= (int)$customer_shop_profile['favorite_shop_id']===(int)$shop['id']?'selected':'' ?>><?= htmlspecialchars($shop['name'],ENT_QUOTES) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary" type="submit" name="choose_favorite_shop">Сохранить</button>
+                        </form>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
                 <?php if ($real_card && (int)$real_card['is_active']===1): ?>
                     <div class="loyalty-progress-card">
                         <?php foreach(profile_fields() as $field=>$label): ?>
@@ -1082,7 +1123,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                         </div>
                         <form method="POST" action="cabinet.php?tab=loyalty"><?= pv_csrf_input() ?>
                             <input type="hidden" name="loyalty_csrf" value="<?= htmlspecialchars($_SESSION['loyalty_csrf'],ENT_QUOTES) ?>">
-                            <div class="form-group"><label class="form-label" for="link_code">Код от кассира</label><input class="form-control" id="link_code" name="link_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></div>
+                            <div class="form-group"><label class="form-label" for="link_code">Код от кассира</label><input class="form-control" id="link_code" name="link_code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="one-time-code"></div>
                             <button class="btn btn-primary" type="submit" name="link_1c_card">Подтвердить код</button>
                         </form>
                     </div>

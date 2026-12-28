@@ -84,6 +84,11 @@ jobs:
           php tests/registration_consents_test.php
           node --test tests/registration-consents.test.js
 
+      - name: Test four-digit registration across MySQL schemas
+        env:
+          PV_REG_TEST_DB_PASSWORD: brewery_test_root
+        run: php tests/registration_card_test.php
+
       - name: FTP Deploy
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:

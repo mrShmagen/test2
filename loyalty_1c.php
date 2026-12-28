@@ -15,6 +15,8 @@ function loyalty1c_card(int $uid): ?array {
     return $r?:null;
 }
 function loyalty1c_link(int $uid,string $code): bool {
+    require_once __DIR__.'/registration_card.php';
+    if (!pv_reg_code_limit('account-'.$uid)) return false;
     if ($uid<=0 || !defined('LOYALTY_LINK_PEPPER') || strlen(LOYALTY_LINK_PEPPER)<32 || LOYALTY_LINK_PEPPER==='REPLACE_WITH_RANDOM_SECRET_KEY') throw new RuntimeException('configuration');
     $pdo=loyalty1c_db();
     $pdo->beginTransaction();
@@ -35,16 +37,16 @@ function loyalty1c_link(int $uid,string $code): bool {
         $g=$pdo->query('SELECT attempts,window_started<=DATE_SUB(NOW(),INTERVAL 15 MINUTE) AS reset_window FROM loyalty_link_global_limit WHERE id=1 FOR UPDATE')->fetch(PDO::FETCH_ASSOC);
         if ((int)$g['reset_window']) {
             $pdo->exec('UPDATE loyalty_link_global_limit SET window_started=NOW(),attempts=0 WHERE id=1');
-        } elseif ((int)$g['attempts']>=30) {$pdo->commit();return false;}
+        } elseif ((int)$g['attempts']>=20) {$pdo->commit();return false;}
         $pdo->exec('UPDATE loyalty_link_global_limit SET attempts=attempts+1 WHERE id=1');
-        if (!preg_match('/\A[0-9]{6}\z/',$code)) {$pdo->commit();return false;}
-        $hash=hash_hmac('sha256','link-v2:'.$code,LOYALTY_LINK_PEPPER,true);
+        if (!preg_match('/\A[0-9]{4}\z/',$code)) {$pdo->commit();return false;}
+        $hash=pv_reg_code_hash($code);
         $q=$pdo->prepare('SELECT card_id FROM loyalty_link_codes WHERE code_hash=? AND consumed_at IS NULL AND expires_at>NOW()');
         $q->execute([$hash]);$found=$q->fetchColumn();
         if ($found===false) {$pdo->commit();return false;}
         $id=(int)$found;
         // Match issuer lock order: card first, token second; recheck current token.
-        $q=$pdo->prepare('SELECT id,owner_guid,user_id,is_active,barcode FROM loyalty_cards_1c WHERE id=? FOR UPDATE');
+        $q=$pdo->prepare('SELECT id,owner_guid,user_id,is_active,barcode,phone FROM loyalty_cards_1c WHERE id=? FOR UPDATE');
         $q->execute([$id]);$card=$q->fetch(PDO::FETCH_ASSOC);
         if (!$card || $card['user_id']!==null || !$card['barcode']) {$pdo->commit();return false;}
         $q=$pdo->prepare('SELECT code_hash,owner_guid FROM loyalty_link_codes WHERE card_id=? AND consumed_at IS NULL AND expires_at>NOW() FOR UPDATE');

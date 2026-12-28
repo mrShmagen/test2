@@ -299,6 +299,18 @@ if ($giftProductColumn && mysqli_num_rows($giftProductColumn) === 0) mysqli_quer
 $giftQuantityColumn = mysqli_query($db, "SHOW COLUMNS FROM loyalty_levels LIKE 'gift_quantity'");
 if ($giftQuantityColumn && mysqli_num_rows($giftQuantityColumn) === 0) mysqli_query($db, "ALTER TABLE loyalty_levels ADD COLUMN gift_quantity DECIMAL(10,3) NOT NULL DEFAULT 1.000");
 
+// GUIDs are configured once per shop; they are not editable by customers.
+if (isset($_POST['set_shop_guid'])) {
+    require_once __DIR__.'/registration_card.php';
+    $guid=strtolower(trim((string)($_POST['guid_1c']??'')));
+    $shopId=filter_var($_POST['shop_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    try {
+        if (!$shopId || !pv_reg_guid($guid)) throw new InvalidArgumentException('Некорректный GUID');
+        if (pv_reg_write($db,'UPDATE shops SET guid_1c=? WHERE id=? AND guid_1c IS NULL',[$guid,$shopId])!==1)
+            throw new RuntimeException('Shop already mapped');
+        $message='GUID магазина сохранён.';
+    } catch (Throwable $e) { $error='Не удалось сохранить GUID. Проверьте миграцию, уникальность и значение GUID.'; }
+}
 // ==================== AJAX: СОХРАНЕНИЕ СОРТИРОВКИ ====================
 if (isset($_GET['action']) && $_GET['action'] === 'update_order') {
     $input = json_decode(file_get_contents('php://input'), true);
@@ -1066,7 +1078,7 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                 </div>
                 <div class="data-table-wrapper">
                     <table class="data-table">
-                        <thead><tr><th>ID</th><th>Название филиала</th><th>Адрес в Симферополе</th><th>Координаты (lat, lng)</th><th>Телефон</th><th>Режим работы</th></tr></thead>
+                        <thead><tr><th>ID</th><th>Название филиала</th><th>Адрес в Симферополе</th><th>Координаты (lat, lng)</th><th>Телефон</th><th>Режим работы</th><th>GUID 1С</th></tr></thead>
                         <tbody>
                             <?php foreach ($shops as $s): ?>
                                 <tr>
@@ -1076,6 +1088,15 @@ $cabinet_user_3_enabled = get_setting('cabinet_user_3_enabled', '1') === '1';
                                     <td><code><?= $s['lat'] ?>, <?= $s['lng'] ?></code></td>
                                     <td><?= htmlspecialchars($s['phone']) ?></td>
                                     <td><?= htmlspecialchars($s['working_hours']) ?></td>
+                                    <td>
+                                        <?php if (!array_key_exists('guid_1c',$s)): ?>Требуется SQL-миграция
+                                        <?php elseif (!empty($s['guid_1c'])): ?><code><?= htmlspecialchars($s['guid_1c'],ENT_QUOTES) ?></code>
+                                        <?php else: ?><form method="post" action="?tab=shops"><?= pv_csrf_input() ?>
+                                            <input type="hidden" name="shop_id" value="<?= (int)$s['id'] ?>">
+                                            <input class="form-control" name="guid_1c" placeholder="GUID торгового объекта" maxlength="36" required>
+                                            <button class="btn btn-primary btn-sm" type="submit" name="set_shop_guid">Сохранить</button>
+                                        </form><?php endif; ?>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

@@ -39,6 +39,7 @@
    ========================================================= */
 require_once __DIR__.'/pv_security.php';
 require_once __DIR__.'/registration_consents.php';
+require_once __DIR__.'/registration_card.php';
 pv_session_start();
 
 include 'pass.php';
@@ -349,7 +350,7 @@ function handle_api_requests() {
     if (!is_string($action)||$action==='') return;
     if ($_SERVER['REQUEST_METHOD']==='POST' && (int)($_SERVER['CONTENT_LENGTH']??0)>16384) send_json_response(['success'=>false,'message'=>'Слишком большой запрос.'],413);
     if ($_SERVER['REQUEST_METHOD']==='POST' && !pv_same_origin($action==='native_auth')) send_json_response(['success'=>false,'message'=>'Запрос отклонён.'],403);
-    if (in_array($action,['auth','register','registration_start','native_auth','logout','order'],true) && $_SERVER['REQUEST_METHOD']!=='POST') send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
+    if (in_array($action,['auth','register','register_complete','registration_start','native_auth','logout','order'],true) && $_SERVER['REQUEST_METHOD']!=='POST') send_json_response(['success'=>false,'message'=>'Метод недоступен.'],405);
 
     switch ($action) {
         case 'webpush':
@@ -467,6 +468,7 @@ function handle_api_requests() {
             break;
 
         case 'register':
+            if (is_logged_in()) send_json_response(['success'=>false,'message'=>'Вы уже вошли.'],409);
             if (get_setting('cabinet_public_enabled', '1') !== '1') send_json_response(['success'=>false,'message'=>'Личный кабинет в разработке. Регистрация временно недоступна.'],403);
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') break;
 
@@ -553,39 +555,52 @@ function handle_api_requests() {
                     send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна. Попробуйте позже.'],503);
                 }
             }
-            $hash = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = mysqli_prepare($db, "INSERT INTO users (login, password_hash, role, registration_phone) VALUES (?, ?, 'user', ?)");
-            if (!$stmt) send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);
-            mysqli_stmt_bind_param($stmt, "sss", $login, $hash, $phone);
-            // The new user, consent snapshot and immutable referral edge commit together.
-            if (!$db->begin_transaction()) send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],503);
-            if (mysqli_stmt_execute($stmt)) {
-                $newUid=(int)mysqli_insert_id($db);$referred=false;
-                try {
-                    if ($consentDocs !== null) pv_consent_record($db,$newUid,$consentDocs,$consentChoices);
-                    if (!empty($_SESSION['pv_ref_invite'])) {
-                        require_once __DIR__.'/referral.php';
-                        $referred=pv_ref_register($db,$newUid);
-                    }
-                    if (!$db->commit()) throw new RuntimeException('Registration commit failed');
-                } catch (Throwable $e) {
-                    $db->rollback();
-                    error_log('Registration transaction failed: '.get_class($e));
-                    send_json_response(['success'=>false,'message'=>'Не удалось завершить регистрацию. Повторите попытку.'],503);
-                }
-                pv_registration_consume($input['registration_token']);
-                pv_login_session(['id'=>$newUid,'login'=>$login,'role'=>'user','name'=>$login,'cabinet_password_verified'=>true],$db,$hash);
-                send_json_response([
-                    'success' => true,
-                    'user'    => get_current_user_data(),
-                    'message' => 'Регистрация успешна',
-                    'referred' => $referred
-                ]);
-            } else {
-                $registrationErrno=mysqli_stmt_errno($stmt);$db->rollback();
-                if ($registrationErrno===1062) send_json_response(['success'=>false,'message'=>'Этот логин или номер телефона уже используется.'],409);
-                send_json_response(['success' => false, 'message' => 'Ошибка при создании пользователя'], 500);
+            $pendingToken=bin2hex(random_bytes(24));
+            $_SESSION['pv_registration_pending']=[
+                'token'=>$pendingToken,'expires'=>time()+900,'phone'=>$phone,
+                'password_hash'=>password_hash($password,PASSWORD_DEFAULT),
+                'consents'=>$input['consents']??null
+            ];
+            pv_registration_consume($input['registration_token']);
+            send_json_response(['success'=>true,'needs_code'=>true,'pending_token'=>$pendingToken]);
+            break;
+
+        case 'register_complete':
+            if (is_logged_in()) send_json_response(['success'=>false,'message'=>'Вы уже вошли.'],409);
+            if (get_setting('cabinet_public_enabled','1')!=='1') send_json_response(['success'=>false,'message'=>'Регистрация временно недоступна.'],403);
+            $input=json_decode(file_get_contents('php://input',false,null,0,16385),true);
+            $pending=$_SESSION['pv_registration_pending']??null;
+            $token=$input['pending_token']??null;$code=$input['code']??null;
+            if (!is_array($pending)||($pending['expires']??0)<time()||!is_string($token)||!hash_equals($pending['token'],$token)) {
+                send_json_response(['success'=>false,'registration_restart'=>true,'message'=>'Срок регистрации истёк. Заполните форму снова.'],400);
             }
+            if (!is_string($code)||!preg_match('/\A[0-9]{4}\z/',$code)) send_json_response(['success'=>false,'message'=>'Введите четыре цифры кода от кассира.'],400);
+            if (!pv_reg_code_limit($pending['token'])) send_json_response(['success'=>false,'message'=>'Слишком много попыток. Повторите через 15 минут.'],429);
+            try {
+                $docs=pv_consent_current();
+                try {
+                    if ($docs===null && !empty($pending['consents'])) throw new InvalidArgumentException('Редакция документов изменилась.');
+                    $choices=$docs===null?[]:pv_consent_validate($docs,$pending['consents']);
+                } catch (InvalidArgumentException $e) {
+                    unset($_SESSION['pv_registration_pending']);
+                    send_json_response(['success'=>false,'registration_restart'=>true,'message'=>$e->getMessage()],400);
+                }
+                require_once __DIR__.'/loyalty_1c.php';
+                if (!pv_reg_reserve_attempt()) send_json_response(['success'=>false,'message'=>'Слишком много попыток. Повторите через 15 минут.'],429);
+                $db=get_db_connection();
+                $done=pv_reg_complete($db,$pending,$code,$docs,$choices);
+            } catch (InvalidArgumentException $e) {
+                send_json_response(['success'=>false,'message'=>$e->getMessage()],400);
+            } catch (Throwable $e) {
+                error_log('Card registration failed: '.get_class($e).' '.$e->getCode());
+                if ((int)$e->getCode()===1062) send_json_response(['success'=>false,'message'=>'Этот номер уже используется или карта уже зарегистрирована.'],409);
+                send_json_response(['success'=>false,'message'=>'Не удалось завершить регистрацию. Обратитесь к кассиру или повторите позже.'],503);
+            }
+            pv_reg_refund_attempt();
+            unset($_SESSION['pv_registration_pending']);
+            $uid=$done['uid'];$login=substr($pending['phone'],1);
+            pv_login_session(['id'=>$uid,'login'=>$login,'role'=>'user','name'=>$login,'cabinet_password_verified'=>true],$db,$pending['password_hash']);
+            send_json_response(['success'=>true,'user'=>get_current_user_data(),'redirect'=>'cabinet.php?tab=loyalty']);
             break;
 
         case 'current_user':
@@ -1420,6 +1435,15 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     <i class="fa-solid fa-user-plus"></i> Зарегистрироваться
                 </button>
             </form>
+            <form id="register-code-form" style="display:none;" onsubmit="handleRegisterCodeSubmit(event)">
+                <p style="margin-bottom:16px;text-align:center;">Попросите кассира выдать четырёхзначный код регистрации.</p>
+                <div class="form-group">
+                    <label class="form-label" for="reg-card-code">Четырёхзначный код из 1С</label>
+                    <input type="text" id="reg-card-code" class="form-control" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" required style="font-size:1.55rem;text-align:center;letter-spacing:.35em;">
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Получить карту</button>
+                <button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px;" onclick="restartCardRegistration()">Назад</button>
+            </form>
             <?php endif; ?>
         </div>
     </div>
@@ -1632,6 +1656,7 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             }
             return regStartPromise;
         }
+        let cardRegPending = '';
         function showAuthTab(tab) {
             const isLogin = tab === 'login';
             const unavailable = document.getElementById('registration-unavailable');
@@ -1644,12 +1669,47 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
             const errEl = document.getElementById('auth-error');
 
             if (loginForm) loginForm.style.display = isLogin ? 'block' : 'none';
-            if (regForm) regForm.style.display = isLogin ? 'none' : 'block';
+            if (regForm) regForm.style.display = isLogin || cardRegPending ? 'none' : 'block';
+            const codeForm = document.getElementById('register-code-form');
+            if (codeForm) codeForm.style.display = !isLogin && cardRegPending ? 'block' : 'none';
             if (loginBtn) loginBtn.className = 'btn ' + (isLogin ? 'btn-primary' : 'btn-secondary');
             if (regBtn) regBtn.className = 'btn ' + (isLogin ? 'btn-secondary' : 'btn-primary');
-            if (title) title.textContent = isLogin ? 'Авторизация' : 'Регистрация';
+            if (title) title.textContent = isLogin ? 'Авторизация' : (cardRegPending ? 'Получение карты' : 'Регистрация');
             if (errEl) errEl.style.display = 'none';
-            if (!isLogin && regForm) regStart().catch(() => {});
+            if (!isLogin && regForm && !cardRegPending) regStart().catch(() => {});
+        }
+
+        function restartCardRegistration() {
+            if (regSubmitting) return;
+            cardRegPending = '';
+            regToken = '';
+            document.getElementById('reg-card-code').value = '';
+            regSetCaptcha('');
+            showAuthTab('register');
+        }
+        async function handleRegisterCodeSubmit(e) {
+            e.preventDefault();
+            if (regSubmitting || !cardRegPending || !e.currentTarget.reportValidity()) return;
+            regSubmitting = true;
+            const form=e.currentTarget, button=form.querySelector('button[type="submit"]');
+            const err=document.getElementById('auth-error');
+            button.disabled=true;err.style.display='none';
+            try {
+                const res=await fetch('index.php?api=register_complete',{
+                    method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({pending_token:cardRegPending,code:document.getElementById('reg-card-code').value.trim()})
+                });
+                const data=await res.json();
+                if (data.success) {location.href='cabinet.php?tab=loyalty';return;}
+                if (data.registration_restart) {
+                    regSubmitting=false;restartCardRegistration();
+                }
+                err.textContent=data.message||'Не удалось зарегистрироваться';
+                err.style.display='block';
+            } catch (_) {
+                err.textContent='Ошибка соединения. Если карта уже оформлена, войдите с указанным паролем.';
+                err.style.display='block';
+            } finally {regSubmitting=false;button.disabled=false;}
         }
 
         async function handleRegisterSubmit(e) {
@@ -1676,21 +1736,14 @@ $stock_summary = get_products_stock_summary(array_column($products, 'id'));
                     body: JSON.stringify({ login, phone, password, confirm, registration_token, website, captcha_answer, consents })
                 });
                 const data = await res.json();
-                if (data.success) {
+                if (data.success && data.needs_code && data.pending_token) {
+                    cardRegPending = data.pending_token;
                     regToken = '';
                     regSetCaptcha('');
-                    state.user = data.user;
-                    closeModal('auth-modal');
-                    if (data.user.cabinet_allowed) {
-                        location.href = window.pvCipherLogin ? 'index.php#pv-cipher' : (data.referred ? 'cabinet.php?tab=team' : 'cabinet.php?tab=loyalty');
-                        return;
-                    }
-                    if (typeof updateUserUI === 'function') updateUserUI();
-                    if (typeof showToast === 'function') {
-                        showToast(`Добро пожаловать, ${login}!`);
-                    } else {
-                        alert(`Добро пожаловать, ${login}!`);
-                    }
+                    document.getElementById('reg-password').value = '';
+                    document.getElementById('reg-confirm').value = '';
+                    showAuthTab('register');
+                    document.getElementById('reg-card-code').focus();
                 } else {
                     if (data.registration_restart) {
                         regToken = '';
