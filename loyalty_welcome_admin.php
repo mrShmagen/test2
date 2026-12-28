@@ -98,7 +98,7 @@ function welcome_admin_view(): void {
                         $m=json_decode((string)$row['metadata_json'],true);
                         $ok=welcome_admin_eligible($row);
                         $info=($types[$m[2]??'']??'Не опубликован').' · версия '.((int)$row['active_version']?:'—').' · свободно: '.(int)$row['free_codes'].($ok?'':' · выдача недоступна');
-                    ?><option value="<?= welcome_admin_e($row['template_guid']) ?>" data-info="<?= welcome_admin_e($info) ?>" <?= $guid===$row['template_guid']?'selected':'' ?>><?= welcome_admin_e($row['name'].' — '.$info) ?></option><?php endforeach; ?>
+                    ?><option value="<?= welcome_admin_e($row['template_guid']) ?>" data-info="<?= welcome_admin_e($info) ?>" <?= $guid===$row['template_guid']?'selected':'' ?>><?= welcome_admin_e($row['name'].' ['.substr($row['template_guid'],-8).'] - '.$info) ?></option><?php endforeach; ?>
                 </select>
                 <small id="welcome-stock" style="display:block;margin-top:8px;color:var(--text-secondary);" aria-live="polite"></small>
             </div>

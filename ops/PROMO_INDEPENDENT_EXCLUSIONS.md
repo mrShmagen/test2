@@ -1,0 +1,3 @@
+# Independent promo exclusions (API v9)
+The website already allocates by exact template GUID and active version; there is no shared group-policy table access. The API in mrShmagen/test is the authority for per-code exclusion snapshots. No new site or exchange database DDL is needed. The lottery admin shows a GUID suffix to distinguish same-name templates. When stock is empty, the wheel retains attempts and displays a temporary-unavailability status instead of “Попыток нет”.
+Deploy the updated API separately; publish and replenish the new template in 1C, activate its version and select the new GUID in admin. The old test template can be removed only after switching settings and confirming zero referencing codes and levels. See the migration files in mrShmagen/test.

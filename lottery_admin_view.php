@@ -33,7 +33,7 @@
 <option value="" <?= $lottery_pool['guid']===''?'selected':'' ?>>Не выбран — реальные вращения приостановлены</option>
 <?php $selectedPoolFound=false; foreach($lottery_pool_options as $option):
 $selected=$option['template_guid']===$lottery_pool['guid'];if($selected)$selectedPoolFound=true;
-$label=$option['name'].' · '.(!$option['is_active']?'выключен':($option['active_version']===null?'не активирован':'версия '.$option['active_version'].' · свободно '.$option['available']));
+$label=$option['name'].' ['.substr($option['template_guid'],-8).'] · '.(!$option['is_active']?'выключен':($option['active_version']===null?'не активирован':'версия '.$option['active_version'].' · свободно '.$option['available']));
 ?><option value="<?= lottery_e($option['template_guid']) ?>" <?= $selected?'selected':'' ?>><?= lottery_e($label) ?></option><?php endforeach; ?>
 <?php if($lottery_pool['guid']!==''&&!$selectedPoolFound): ?><option value="<?= lottery_e($lottery_pool['guid']) ?>" selected>Ранее выбранный шаблон недоступен</option><?php endif; ?>
 </select></label>

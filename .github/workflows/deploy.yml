@@ -54,6 +54,9 @@ jobs:
       - name: Test store route links and app fallback
         run: node --test tests/shop-route.test.js
 
+      - name: Test promo template UI
+        run: node --test tests/promo-template-ui.test.js
+
       - name: Test mobile push notification UI
         run: node --test tests/push-ui.test.js
 

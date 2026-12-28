@@ -312,8 +312,8 @@ function updateControls(preserveWheel){
  auto.setAttribute('aria-pressed',String(!manualMode));manual.setAttribute('aria-pressed',String(manualMode));
  button.disabled=busy||!state.available||(!pending&&(manualMode?selection.length===0:selection.length!==n));
  if(pending&&!busy)button.disabled=false;
- button.textContent=busy?'Рулетка вращается…':pending?'Повторить запрос':state.available?'Крутить колесо':'Попыток нет';
- counter.textContent=state.available?'Выбрано '+selection.length+' из '+(manualMode?limit:n)+' полей':'Нет доступных попыток';
+ button.textContent=busy?'Рулетка вращается…':pending?'Повторить запрос':state.available?'Крутить колесо':state.left>0?'Временно недоступно':'Попыток нет';
+ counter.textContent=state.available?'Выбрано '+selection.length+' из '+(manualMode?limit:n)+' полей':state.left>0?'Попытки сохранены: '+state.left:'Нет доступных попыток';
  const remainder=p%5;
  if(!state.available)hint.textContent=state.reason||'Нет доступных попыток.';
  else if(manualMode){
@@ -456,7 +456,7 @@ function showResult(r,changed){
  const target=r.won?winContent:result;
  target.replaceChildren();
  if(!r.won){const h=document.createElement('h3');h.textContent='В этот раз не повезло';target.append(h);}
- const p=document.createElement('p');p.textContent=r.won?(r.test?'Промокод для этого вращения не предусмотрен.':r.prize+' — выигрыш сохранён в личном кабинете.'):(state.available?'Остались попытки — можно сразу крутить колесо снова.':'Все попытки на сегодня использованы.');target.append(p);
+ const p=document.createElement('p');p.textContent=r.won?(r.test?'Промокод для этого вращения не предусмотрен.':r.prize+' — выигрыш сохранён в личном кабинете.'):(state.available?'Остались попытки — можно сразу крутить колесо снова.':state.left>0?'Оставшиеся попытки сохранены.':'Все попытки на сегодня использованы.');target.append(p);
  if(changed){const n=document.createElement('p');n.textContent='Доступный шанс обновился на сервере: '+r.chance+'%.';target.append(n);}
  prizeDestination=null;prizeNavigating=false;winClose.disabled=false;winDialog.classList.remove('is-leaving');
  if(r.won&&r.code){
