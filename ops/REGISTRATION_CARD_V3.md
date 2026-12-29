@@ -16,3 +16,11 @@
 6. Existing native applications which hardcode a six-digit input must be rebuilt separately; web/PWA supports four digits.
  
 Do not deploy the test changes to an unrelated production installation. If MySQL schemas reside on different servers, this implementation intentionally does not create partial accounts: move the test schemas to the same instance or implement a separately reviewed durable coordination protocol.
+
+## New reserve card wallet defaults (29.12.2026)
+
+- When a reserve card is successfully issued during registration or linked to an existing account, fill only NULL wallet fields with `cashback_percent=1` and `bonus_balance=0` in the same transaction. Existing cards and known values are preserved.
+- If the original narrow cross-schema grants are used, grant UPDATE on the two existing columns to the actual test site SQL account and, if distinct, the loyalty connection account used for legacy linking. Example (replace placeholders):
+  `GRANT UPDATE (cashback_percent, bonus_balance) ON \`<loyalty_schema>\`.loyalty_cards_1c TO '<site_user>'@'<host>';`
+- For a deployment missing these optional column grants, registration/linking remains available; PHP logs a permission error and the fields remain unknown. Verify grants and new registration before rollout. No DDL change is needed; no historical card balance is backfilled automatically.
+- The current 1C bulk importer is not a live wallet synchronization: the existing export supplies NULL balance and recognizes only legacy fixed-percent program names. Do not rely on it for current wallet values or run it against issued ownerless reserve cards until the synchronization is revised and tested.

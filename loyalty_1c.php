@@ -81,6 +81,13 @@ function loyalty1c_link(int $uid,string $code): bool {
             $q=$pdo->prepare("UPDATE loyalty_card_reserve SET state='issued',issued_at=NOW() WHERE card_id=? AND state='ready'");
             $q->execute([$id]);
             if ($q->rowCount()!==1) throw new RuntimeException('reserve conflict');
+            try {
+                $q=$pdo->prepare('UPDATE loyalty_cards_1c SET cashback_percent=COALESCE(cashback_percent,1),bonus_balance=COALESCE(bonus_balance,0) WHERE id=?');
+                $q->execute([$id]);
+            } catch (PDOException $e) {
+                if (!in_array((int)($e->errorInfo[1]??0),[1142,1143],true)) throw $e;
+                error_log('New card defaults not stored: missing loyalty wallet column UPDATE grants');
+            }
         }
         $q=$pdo->prepare('UPDATE loyalty_link_codes SET consumed_at=NOW() WHERE card_id=? AND consumed_at IS NULL');
         $q->execute([$id]);

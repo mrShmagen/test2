@@ -159,6 +159,14 @@ function pv_reg_complete(mysqli $db,array $pending,string $code,?array $docs,arr
             if (pv_reg_write($db,"UPDATE {$l}loyalty_cards_1c SET user_id=?,linked_at=UTC_TIMESTAMP(),is_active=1 WHERE id=? AND user_id IS NULL AND owner_guid IS NULL AND is_active=0",[$uid,$id])!==1
                 || pv_reg_write($db,"UPDATE {$l}loyalty_card_reserve SET state='issued',issued_at=UTC_TIMESTAMP() WHERE card_id=? AND state='ready'",[$id])!==1)
                 throw new RuntimeException('Reserve conflict');
+            // Start a newly issued reserve card at 1% / zero, preserving any known values.
+            // Older restricted deployments may not yet have the two new column grants.
+            try {
+                pv_reg_write($db,"UPDATE {$l}loyalty_cards_1c SET cashback_percent=COALESCE(cashback_percent,1),bonus_balance=COALESCE(bonus_balance,0) WHERE id=?",[$id]);
+            } catch (Throwable $e) {
+                if (!in_array((int)$e->getCode(),[1142,1143],true)) throw $e;
+                error_log('New card defaults not stored: missing loyalty wallet column UPDATE grants');
+            }
         } elseif (pv_reg_write($db,"UPDATE {$l}loyalty_cards_1c SET user_id=?,linked_at=UTC_TIMESTAMP() WHERE id=? AND user_id IS NULL AND is_active=1",[$uid,$id])!==1) {
             throw new RuntimeException('Card conflict');
         }
