@@ -91,8 +91,11 @@ function pv_rate_limit(string $scope,string $key,int $limit,int $window): bool {
 function pv_login_limit(): bool {
     return pv_rate_limit('login',(string)($_SERVER['REMOTE_ADDR']??'unknown'),20,300);
 }
+// Test new4 only: restore to true before public launch. Card-code and login limits remain active.
+const PV_REGISTRATION_LIMIT_ENABLED = false;
 // The cookie is only a supplementary anti-abuse signal, not verified identity.
 function pv_registration_limit(): bool {
+    if (!PV_REGISTRATION_LIMIT_ENABLED) return true;
     $name='PVREG'.substr(hash('sha256',__DIR__),0,12);
     $device=$_COOKIE[$name]??'';
     if (!is_string($device)||!preg_match('/\A[a-f0-9]{64}\z/',$device)) {

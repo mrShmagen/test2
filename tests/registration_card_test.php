@@ -16,6 +16,10 @@ require_once __DIR__.'/../registration_consents.php';
 require_once __DIR__.'/../loyalty_1c.php';
 function checkReg($ok,string $label): void {if (!$ok) throw new RuntimeException($label);echo "PASS $label\n";}
 function rejectReg(callable $fn): void {try {$fn();} catch (InvalidArgumentException $e) {return;} throw new RuntimeException('Expected rejection');}
+require_once __DIR__.'/../pv_security.php';
+$regLimitOk=true;
+for ($i=0;$i<105;$i++) if (!pv_registration_limit()) $regLimitOk=false;
+checkReg($regLimitOk,'test registration form is not throttled');
 try {
     $root->query("CREATE DATABASE `$site` CHARACTER SET utf8mb4");
     $root->query("CREATE DATABASE `$loyalty` CHARACTER SET utf8mb4");
