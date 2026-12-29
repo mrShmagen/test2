@@ -2,6 +2,10 @@
 require_once __DIR__.'/loyalty_1c.php';
 require_once __DIR__.'/registration_card.php';
 function profile_fields(): array {return ['last_name'=>'Фамилия','first_name'=>'Имя','middle_name'=>'Отчество','phone'=>'Телефон','birth_date'=>'Дата рождения'];}
+// Keep full stored/admin field definitions for legacy requests and 1C reconciliation.
+function profile_customer_fields(): array {
+ return array_intersect_key(profile_fields(),array_flip(['first_name','phone','birth_date']));
+}
 function profile_csrf(): string {return $_SESSION['profile_csrf']??=bin2hex(random_bytes(32));}
 function profile_check_csrf(): void {if (!is_string($_POST['profile_csrf']??null)||!hash_equals(profile_csrf(),$_POST['profile_csrf'])) throw new RuntimeException('Обновите страницу.');}
 function profile_query(PDO $p,string $sql,array $args=[]): PDOStatement {$q=$p->prepare($sql);$q->execute($args);return $q;}
@@ -66,12 +70,12 @@ function profile_save_missing_birth(int $uid): void {
 function profile_submit(int $uid): void {
  profile_check_csrf();
  $new=[];
- foreach(profile_fields() as $k=>$label) {
+ foreach(profile_customer_fields() as $k=>$label) {
   $v=$_POST[$k]??null;
   if(!is_string($v)||mb_strlen(trim($v))>100||preg_match('/\p{C}/u',$v)) throw new RuntimeException('Проверьте поле: '.$label);
   $new[$k]=trim($v);
  }
- if(!$new['last_name']||!$new['first_name']) throw new RuntimeException('Укажите фамилию и имя.');
+ if(!$new['first_name']) throw new RuntimeException('Укажите имя.');
  $phone=preg_replace('/\D/','',$new['phone']);
  if(strlen($phone)===11 && in_array($phone[0],['7','8'],true)) $phone=substr($phone,1);
  if(strlen($phone)!==10) throw new RuntimeException('Укажите корректный телефон.');
@@ -79,10 +83,12 @@ function profile_submit(int $uid): void {
  $new['birth_date']=pv_reg_birth_date($new['birth_date']);
  $p=profile_site_db();profile_site_schema($p);$p->beginTransaction();
  try {
-  $user=profile_query($p,'SELECT id,birth_date,registration_phone FROM users WHERE id=? FOR UPDATE',[$uid])->fetch(PDO::FETCH_ASSOC);
+  $user=profile_query($p,'SELECT id,name,birth_date,registration_phone FROM users WHERE id=? FOR UPDATE',[$uid])->fetch(PDO::FETCH_ASSOC);
   $card=profile_current($uid);
   if(!$user||!$card||!pv_reg_guid($card['card_guid'])) throw new RuntimeException('Сначала привяжите карту.');
   $old=profile_display($uid,$card,$user);
+  // Preserve hidden names from trusted stored data, never from a browser POST.
+  $new=array_replace($old,$new);
   if($old===$new) throw new RuntimeException('Данные не изменились.');
   $latest=profile_latest($uid);
   if($latest&&in_array($latest['status'],['pending','approved'],true)) throw new RuntimeException('У вас уже есть заявка на рассмотрении или исполнении.');

@@ -1087,7 +1087,7 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                 <?php endif; ?>
                 <?php if ($real_card && (int)$real_card['is_active']===1): ?>
                     <div class="loyalty-progress-card">
-                        <?php foreach(profile_fields() as $field=>$label): ?>
+                        <?php foreach(profile_customer_fields() as $field=>$label): ?>
                             <div style="margin:10px 0"><span style="color:var(--text-secondary)"><?= profile_e($label) ?>:</span> <strong><?= profile_e($field==='birth_date' && !empty($profile_display[$field]) ? date('d.m.Y',strtotime($profile_display[$field])) : ($profile_display[$field]?:'—')) ?></strong></div>
                         <?php endforeach; ?>
                     </div>
@@ -1106,9 +1106,9 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                     <details class="loyalty-progress-card profile-edit"><summary class="btn btn-primary" style="cursor:pointer">Изменить данные</summary>
                         <form method="POST" action="cabinet.php?tab=profile" style="margin-top:16px"><?= pv_csrf_input() ?>
                             <input type="hidden" name="profile_csrf" value="<?= profile_e(profile_csrf()) ?>">
-                            <?php foreach(profile_fields() as $field=>$label): ?>
+                            <?php foreach(profile_customer_fields() as $field=>$label): ?>
                             <div class="form-group"><label class="form-label" for="edit-<?= profile_e($field) ?>"><?= profile_e($label) ?></label>
-                            <input class="form-control" id="edit-<?= profile_e($field) ?>" name="<?= profile_e($field) ?>" type="<?= $field==='birth_date'?'date':($field==='phone'?'tel':'text') ?>" value="<?= profile_e($profile_display[$field]??'') ?>" <?= $field==='middle_name'?'':'required' ?> maxlength="100" <?= $field==='birth_date'?'max="'.profile_e(pv_reg_birth_max()).'"':'' ?>></div>
+                            <input class="form-control" id="edit-<?= profile_e($field) ?>" name="<?= profile_e($field) ?>" type="<?= $field==='birth_date'?'date':($field==='phone'?'tel':'text') ?>" value="<?= profile_e($profile_display[$field]??'') ?>" required maxlength="100" <?= $field==='birth_date'?'max="'.profile_e(pv_reg_birth_max()).'"':'' ?>></div>
                             <?php endforeach; ?>
                             <p>Новые данные вступят в силу после одобрения. Дата рождения хранится только на сайте.</p>
                             <button class="btn btn-primary" name="submit_profile_request" type="submit">Отправить заявку</button>

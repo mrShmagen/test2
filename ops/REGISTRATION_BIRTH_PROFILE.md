@@ -6,3 +6,4 @@
 - History, purchase progress, referral receipt scope, lottery and boost count accept ownerless receipts only when the authenticated user's active card GUID matches, both owner GUIDs are NULL and the receipt timestamp is not before linking (UTC linked_at converted to local UTC+3).
 - Lottery keeps the old owner-based daily identity for owned cards and uses the individual card GUID for ownerless cards. It never uses a shared zero GUID.
 - MySQL 5.7 CI tests cover 18+ boundaries, registration atomicity, profile requests, receipt isolation and 9840/500=19 qualifying attempts before FTP deployment.
+- 29.12.2026: the web customer profile and edit form only show first name, phone and DOB. New submissions validate those three fields, ignore client-provided surname/patronymic and preserve both from the current stored values. Full internal/admin definitions and old requests remain intact for 1C reconciliation. No DDL or 1C changes.

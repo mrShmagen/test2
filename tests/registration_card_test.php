@@ -122,17 +122,37 @@ try {
     checkReg((float)loyalty1c_card($uid)['bonus_balance']===98.4,'ownerless card exposes its actual exported bonus balance');
     $l->exec(file_get_contents(__DIR__.'/../profile_requests_install.sql'));
     profile_site_schema(profile_site_db());
-    $_POST=['profile_csrf'=>profile_csrf(),'last_name'=>'Test','first_name'=>'User','middle_name'=>'','phone'=>'+79780000001','birth_date'=>'1991-05-20'];
+    checkReg(array_keys(profile_customer_fields())===['first_name','phone','birth_date'],'customer profile exposes only name, phone and DOB');
+    checkReg(array_keys(profile_fields())===['last_name','first_name','middle_name','phone','birth_date'],'full legacy and admin profile fields retained');
+    $l->exec("UPDATE loyalty_cards_1c SET last_name='StoredSurname',middle_name='StoredPatronymic' WHERE id=1");
+    $_POST=['profile_csrf'=>profile_csrf(),'first_name'=>'User','phone'=>'+79780000001','birth_date'=>'1991-05-20'];
     profile_submit($uid);
     $req=profile_latest($uid);
     checkReg($req['request_source']==='site'&&$req['status']==='pending'&&$req['owner_guid']===null,'ownerless profile submits site-only request');
+    $oldData=json_decode($req['old_data'],true,512,JSON_THROW_ON_ERROR);
+    $newData=json_decode($req['new_data'],true,512,JSON_THROW_ON_ERROR);
+    checkReg($oldData['last_name']==='StoredSurname'&&$newData['last_name']===$oldData['last_name']&&$newData['middle_name']===$oldData['middle_name']&&$newData['middle_name']==='StoredPatronymic','omitted hidden names retained in request');
     checkReg((int)$l->query('SELECT COUNT(*) FROM loyalty_profile_requests')->fetchColumn()===0,'no personal data sent to exchange request table');
     $_POST=['profile_csrf'=>profile_csrf(),'profile_request_id'=>$req['id'],'profile_source'=>'site','profile_decision'=>'approved'];
     profile_decide(999);
     $user=pv_reg_row($db,'SELECT * FROM users WHERE id=?',[$uid]);
     $display=profile_display($uid,loyalty1c_card($uid),$user);
     checkReg($display['first_name']==='User'&&$display['birth_date']==='1991-05-20'&&$user['birth_date']==='1991-05-20'&&profile_latest($uid)['status']==='applied','admin approval updates site-only personal data');
+    checkReg($display['last_name']==='StoredSurname'&&$display['middle_name']==='StoredPatronymic','approval preserves stored hidden names');
     checkReg($l->query('SELECT birth_date FROM loyalty_cards_1c WHERE id=1')->fetchColumn()===null,'1C DOB remains unchanged');
+    // Named card: even old clients or crafted POSTs cannot replace hidden names.
+    $l->exec("UPDATE loyalty_cards_1c SET last_name='LegacySurname',first_name='LegacyName',middle_name='LegacyPatronymic' WHERE id=3");
+    $_POST=['profile_csrf'=>profile_csrf(),'first_name'=>'UpdatedName','phone'=>'+79781111111','birth_date'=>'1990-05-20','last_name'=>'Tampered','middle_name'=>'Tampered'];
+    profile_submit($existing['uid']);
+    $namedReq=profile_latest($existing['uid']);
+    $namedData=json_decode($namedReq['new_data'],true,512,JSON_THROW_ON_ERROR);
+    checkReg($namedData['last_name']==='LegacySurname'&&$namedData['middle_name']==='LegacyPatronymic'&&$namedData['first_name']==='UpdatedName','named card request ignores posted hidden names');
+    $_POST=['profile_csrf'=>profile_csrf(),'profile_request_id'=>$namedReq['id'],'profile_source'=>'site','profile_decision'=>'approved'];
+    profile_decide(999);
+    checkReg(profile_latest($existing['uid'])['status']==='approved','named card still waits for exported change');
+    $l->exec("UPDATE loyalty_cards_1c SET first_name='UpdatedName' WHERE id=3");
+    profile_reconcile();
+    checkReg(profile_latest($existing['uid'])['status']==='applied','named card reconciliation preserves legacy workflow');
     // Earlier test accounts can enter a missing date once without admin approval.
     $db->query("UPDATE users SET birth_date=NULL WHERE id=$uid");
     $_POST=['profile_csrf'=>profile_csrf(),'birth_date'=>'1990-05-20'];
