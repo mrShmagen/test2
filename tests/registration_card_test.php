@@ -20,8 +20,9 @@ try {
     $root->query("CREATE DATABASE `$site` CHARACTER SET utf8mb4");
     $root->query("CREATE DATABASE `$loyalty` CHARACTER SET utf8mb4");
     $db=new mysqli('127.0.0.1','root',$password,$site,3306);
+    $db->set_charset('utf8mb4');
     $l=loyalty1c_db();
-    $db->query("CREATE TABLE users(id INT AUTO_INCREMENT PRIMARY KEY,login VARCHAR(50) UNIQUE,password_hash VARCHAR(255),role VARCHAR(20),registration_phone CHAR(12) UNIQUE,registration_shop_id INT,favorite_shop_id INT) ENGINE=InnoDB");
+    $db->query("CREATE TABLE users(id INT AUTO_INCREMENT PRIMARY KEY,login VARCHAR(50) UNIQUE,password_hash VARCHAR(255),role VARCHAR(20),registration_phone CHAR(12) UNIQUE,registration_shop_id INT,favorite_shop_id INT,name VARCHAR(100) NULL) ENGINE=InnoDB");
     $db->query("CREATE TABLE shops(id INT PRIMARY KEY,name VARCHAR(100),guid_1c CHAR(36) UNIQUE) ENGINE=InnoDB");
     $shop='11111111-2222-4333-8444-555555555555';$unknown='22222222-3333-4444-8555-666666666666';
     $db->query("INSERT INTO shops VALUES (1,'Test A','$shop'),(2,'Test B',NULL)");
@@ -33,12 +34,20 @@ try {
     $l->exec("INSERT INTO loyalty_card_reserve VALUES(1,'ready',NULL),(2,'ready',NULL)");
     $q=$l->prepare("INSERT INTO loyalty_link_codes VALUES(?,?, '00000000-0000-0000-0000-000000000000',?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE),NULL)");
     $q->execute([1,pv_reg_code_hash('0123'),$shop]);$q->execute([2,pv_reg_code_hash('0234'),$unknown]);
-    $pending=['phone'=>'+79780000001','password_hash'=>password_hash('testpass123',PASSWORD_DEFAULT),'birth_date'=>'1990-05-20'];
+    $pending=['phone'=>'+79780000001','password_hash'=>password_hash(pv_reg_password('123456'),PASSWORD_DEFAULT),'birth_date'=>'1990-05-20','name'=>'Иван','gender'=>'male'];
     $docs=pv_consent_current();$accepted=['loyalty'=>true,'personal_data'=>true];$_SESSION=[];
     $today=new DateTimeImmutable('2026-12-29',new DateTimeZone('Europe/Simferopol'));
     checkReg(pv_reg_birth_date('2008-12-29',$today)==='2008-12-29','exact 18th birthday accepted');
     foreach ([null,'','2008-12-30','2027-01-01','2000-02-30','2001-2-03','1899-12-31',[]] as $bad) rejectReg(fn()=>pv_reg_birth_date($bad,$today));
     checkReg(pv_reg_birth_max(new DateTimeImmutable('2024-02-29'))==='2006-02-28','leap day boundary');
+    foreach (['123456','abcdef','абвгде','!@#$%^','😀😀😀😀😀😀',' 1234 '] as $pass)
+        checkReg(pv_reg_password($pass)===$pass,'six character password accepted without composition rules');
+    foreach (['12345','абвгд','😀😀😀',str_repeat('a',73),"12345\0",null,[]] as $bad) rejectReg(fn()=>pv_reg_password($bad));
+    checkReg(pv_reg_identity(['name'=>' Анна-Мария ','gender'=>'female'])===['name'=>'Анна-Мария','gender'=>'female'],'identity validated and normalized');
+    foreach ([['name'=>'','gender'=>'female'],['name'=>'Иван'],['name'=>'Иван','gender'=>'other'],['name'=>str_repeat('я',101),'gender'=>'male']] as $bad)
+        rejectReg(fn()=>pv_reg_identity($bad));
+    rejectReg(fn()=>pv_reg_complete($db,array_replace($pending,['name'=>'']),'0123',$docs,$accepted));
+    rejectReg(fn()=>pv_reg_complete($db,array_replace($pending,['gender'=>null]),'0123',$docs,$accepted));
     rejectReg(fn()=>pv_reg_complete($db,array_replace($pending,['birth_date'=>'2099-01-01']),'0123',$docs,$accepted));
     rejectReg(fn()=>pv_reg_complete($db,$pending,'9999',$docs,$accepted));
     rejectReg(fn()=>pv_reg_complete($db,$pending,'0234',$docs,$accepted));
@@ -54,20 +63,22 @@ try {
     $row=pv_reg_row($db,'SELECT registration_shop_id,favorite_shop_id FROM users WHERE id=?',[$uid]);
     checkReg((int)$row['registration_shop_id']===1 && (int)$row['favorite_shop_id']===1,'registration GUID sets both shops');
     checkReg(pv_reg_row($db,'SELECT birth_date FROM users WHERE id=?',[$uid])['birth_date']==='1990-05-20','DOB persisted in site schema (exchange has no DOB column)');
+    $person=pv_reg_row($db,'SELECT name,gender,password_hash FROM users WHERE id=?',[$uid]);
+    checkReg($person['name']==='Иван'&&$person['gender']==='male'&&password_verify('123456',$person['password_hash']),'name, gender and six-character password saved in site only');
     checkReg((int)$db->query('SELECT COUNT(*) FROM pv_registration_consents')->fetch_row()[0]===2,'two consents stored atomically');
-    rejectReg(fn()=>pv_reg_complete($db,['phone'=>'+79780000002','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20'],'0123',$docs,$accepted));
+    rejectReg(fn()=>pv_reg_complete($db,['phone'=>'+79780000002','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20','name'=>'Анна','gender'=>'female'],'0123',$docs,$accepted));
     pv_reg_write($db,'UPDATE users SET favorite_shop_id=2 WHERE id=?',[$uid]);
     $row=pv_reg_row($db,'SELECT registration_shop_id,favorite_shop_id FROM users WHERE id=?',[$uid]);
     checkReg((int)$row['registration_shop_id']===1 && (int)$row['favorite_shop_id']===2,'favorite change preserves registration shop');
     checkReg((int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0]===1,'code cannot be reused');
     $l->exec("UPDATE loyalty_link_codes SET shop_guid='$shop',expires_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND) WHERE card_id=2");
-    rejectReg(fn()=>pv_reg_complete($db,['phone'=>'+79780000002','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20'],'0234',$docs,$accepted));
+    rejectReg(fn()=>pv_reg_complete($db,['phone'=>'+79780000002','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20','name'=>'Анна','gender'=>'female'],'0234',$docs,$accepted));
     checkReg((int)$db->query('SELECT COUNT(*) FROM users')->fetch_row()[0]===1,'expired code cannot create user');
     $owner='12345678-2222-4333-8444-555555555555';
     $l->exec("INSERT INTO loyalty_cards_1c VALUES(3,NULL,'$owner',1,'existing-card','+79781111111',NULL)");
     $q=$l->prepare("INSERT INTO loyalty_link_codes VALUES(3,?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE),NULL)");
     $q->execute([pv_reg_code_hash('0345'),$owner,$shop]);
-    $existing=pv_reg_complete($db,['phone'=>'+79780000003','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20'],'0345',$docs,$accepted);
+    $existing=pv_reg_complete($db,['phone'=>'+79780000003','password_hash'=>$pending['password_hash'],'birth_date'=>'1990-05-20','name'=>'Анна','gender'=>'female'],'0345',$docs,$accepted);
     checkReg((int)$l->query('SELECT user_id FROM loyalty_cards_1c WHERE id=3')->fetchColumn()===$existing['uid'],'existing card code links without phone binding');
 
     // Card export fields and receipts, including several deliberately unsafe matches.

@@ -44,6 +44,7 @@ function profile_display(int $uid,array $card,array $user): array {
   $data=$q->fetchColumn();
   if ($data!==false) $values=array_replace($values,profile_person_values(json_decode($data,true,512,JSON_THROW_ON_ERROR)));
  }
+ if (!$values['first_name']) $values['first_name']=(string)($user['name']??'');
  if (!$values['phone']) $values['phone']=(string)($user['registration_phone']??'');
  if (!empty($user['birth_date'])&&$user['birth_date']!=='0000-00-00') $values['birth_date']=$user['birth_date'];
  return $values;

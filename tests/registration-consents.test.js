@@ -49,3 +49,24 @@ test('disabled module keeps existing registration payload empty', () => {
     assert.equal(JSON.stringify(window.PVRegistrationConsents.collect()),'{}');
 });
 
+
+
+test('registration collects mandatory name and gender, single six-character password', () => {
+    const php=fs.readFileSync(require.resolve('../index.php'),'utf8');
+    const form=php.match(/<form id="register-form"[\s\S]*?<\/form>/)[0];
+    assert.match(form, /id="reg-name"[^>]+required/);
+    assert.match(form, /id="reg-gender"[^>]+required/);
+    assert.match(form, /id="reg-password"[^>]+minlength="6"/);
+    assert.doesNotMatch(form, /reg-confirm/);
+    const submit=php.match(/async function handleRegisterSubmit\(e\) \{[\s\S]*?\/\* ---------- 26\.4/)[0];
+    assert.match(submit, /JSON\.stringify\(\{ login, phone, birth_date, name, gender, password, registration_token, website, captcha_answer, consents \}\)/);
+    assert.doesNotMatch(submit, /reg-confirm/);
+    const toggle=php.match(/function toggleRegistrationPassword\(forceHidden = false\) \{[\s\S]*?\n        \}/)[0];
+    const field={type:'password'}, icon={}, attrs={};
+    const button={setAttribute(k,v){attrs[k]=v;},querySelector(){return icon;}};
+    const ctx={document:{getElementById(id){return id==='reg-password'?field:button;}}};
+    vm.runInNewContext(toggle+';toggleRegistrationPassword();',ctx);
+    assert.equal(field.type,'text');assert.equal(attrs['aria-pressed'],'true');
+    vm.runInNewContext('toggleRegistrationPassword(true);',ctx);
+    assert.equal(field.type,'password');assert.equal(attrs['aria-pressed'],'false');
+});

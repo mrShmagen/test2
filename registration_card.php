@@ -37,6 +37,31 @@ function pv_reg_birth_schema(mysqli $db): void {
     catch (Throwable $e) {if (!pv_reg_row($db,"SHOW COLUMNS FROM users LIKE 'birth_date'")) throw $e;}
     if (!pv_reg_row($db,"SHOW COLUMNS FROM users LIKE 'birth_date'")) throw new RuntimeException('Birth date migration required');
 }
+// Public registration only: do not change administrator login/password policy.
+function pv_reg_password($value): string {
+    if (!is_string($value)||!mb_check_encoding($value,'UTF-8')||mb_strlen($value,'UTF-8')<6
+        ||strlen($value)>72||strpos($value,"\0")!==false)
+        throw new InvalidArgumentException('Пароль должен содержать минимум 6 символов и не более 72 байт.');
+    return $value;
+}
+function pv_reg_identity(array $input): array {
+    $name=$input['name']??null;$gender=$input['gender']??null;
+    if (!is_string($name)||strlen($name)>400||!mb_check_encoding($name,'UTF-8'))
+        throw new InvalidArgumentException('Введите имя (до 100 символов).');
+    $name=preg_replace('/\A[\p{Z}\s]+|[\p{Z}\s]+\z/u','',$name);
+    if ($name===''||mb_strlen($name,'UTF-8')>100||preg_match('/[\p{C}<>]/u',$name))
+        throw new InvalidArgumentException('Введите имя (до 100 символов).');
+    if (!is_string($gender)||!in_array($gender,['male','female'],true))
+        throw new InvalidArgumentException('Выберите пол.');
+    return ['name'=>$name,'gender'=>$gender];
+}
+function pv_reg_person_schema(mysqli $db): void {
+    // Existing users and administrator may have no gender. New registrations require it.
+    if (pv_reg_row($db,"SHOW COLUMNS FROM users LIKE 'gender'")) return;
+    try {$db->query("ALTER TABLE users ADD COLUMN gender ENUM('male','female') NULL DEFAULT NULL");}
+    catch (Throwable $e) {if (!pv_reg_row($db,"SHOW COLUMNS FROM users LIKE 'gender'")) throw $e;}
+    if (!pv_reg_row($db,"SHOW COLUMNS FROM users LIKE 'gender'")) throw new RuntimeException('Gender migration required');
+}
 function pv_reg_guid($value): bool {
     return is_string($value) && preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i',$value)
         && strtolower($value)!=='00000000-0000-0000-0000-000000000000';
@@ -90,12 +115,14 @@ function pv_reg_verify_storage(mysqli $db,bool $consents,bool $referral): void {
 }
 function pv_reg_complete(mysqli $db,array $pending,string $code,?array $docs,array $choices): array {
     $birth=pv_reg_birth_date($pending['birth_date']??null);
+    $identity=pv_reg_identity($pending);
     $phone=$pending['phone'];$login=substr($phone,1);$hash=$pending['password_hash'];
     $codeHash=pv_reg_code_hash($code);$l=pv_reg_loyalty_schema();
     $referral=!empty($_SESSION['pv_ref_invite']);
     if ($referral) require_once __DIR__.'/referral.php';
     if ($docs!==null) pv_consent_schema($db);
     pv_reg_birth_schema($db);
+    pv_reg_person_schema($db);
     pv_reg_verify_storage($db,$docs!==null,$referral);
     if (!$db->begin_transaction()) throw new RuntimeException('Cannot start registration');
     try {
@@ -123,7 +150,7 @@ function pv_reg_complete(mysqli $db,array $pending,string $code,?array $docs,arr
             throw new InvalidArgumentException('Этот номер телефона уже используется.');
         if (pv_reg_row($db,"SELECT id FROM {$l}loyalty_cards_1c WHERE user_id IS NOT NULL AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone,'+',''),' ',''),'-',''),'(',''),')','') IN (?,?,?) LIMIT 1",[$login,'8'.$phone10,$phone10]))
             throw new InvalidArgumentException('Этот номер телефона уже используется.');
-        $insert=pv_reg_stmt($db,"INSERT INTO users (login,password_hash,role,registration_phone,registration_shop_id,favorite_shop_id,birth_date) VALUES (?,?,'user',?,?,?,?)",[$login,$hash,$phone,$shopId,$shopId,$birth]);
+        $insert=pv_reg_stmt($db,"INSERT INTO users (login,password_hash,role,registration_phone,registration_shop_id,favorite_shop_id,birth_date,name,gender) VALUES (?,?,'user',?,?,?,?,?,?)",[$login,$hash,$phone,$shopId,$shopId,$birth,$identity['name'],$identity['gender']]);
         $uid=(int)$insert->insert_id;$affected=$insert->affected_rows;$insert->close();
         if ($affected!==1 || $uid<=0) throw new RuntimeException('User insert failed');
         if ($docs!==null) pv_consent_record($db,$uid,$docs,$choices);
