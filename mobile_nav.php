@@ -37,8 +37,9 @@ $navColumns = $navShowCard ? 5 : 3;
 <div id="pv-card-overlay" class="pv-card-overlay" hidden>
  <section class="pv-card-dialog" role="dialog" aria-modal="true" aria-labelledby="pv-card-title">
  <button type="button" class="pv-card-close" aria-label="Закрыть">&times;</button>
- <h2 id="pv-card-title">Моя карта</h2><p id="pv-card-cashback"></p>
+ <h2 id="pv-card-title">Моя карта</h2>
  <div id="pv-card-qr"></div><p id="pv-card-message" role="status"></p>
+ <a id="pv-card-conditions" href="cabinet.php?tab=loyalty#cashback-conditions" hidden>Условия кешбэка</a>
  <a id="pv-card-link" class="btn btn-primary" href="cabinet.php?tab=loyalty#cabinet-card" hidden>Привязать карту</a>
  <div id="pv-card-auth" class="pv-card-auth" hidden>
  <a class="btn btn-primary" href="index.php?open_cabinet=login"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Войти</a>
@@ -49,7 +50,8 @@ $navColumns = $navShowCard ? 5 : 3;
 <style>
 .pv-card-dialog.pv-card-guest{background:#171e29;color:#f5f6fa;border:1px solid rgba(251,191,36,.4);padding:36px 22px 24px}
 .pv-card-dialog.pv-card-guest .pv-card-close{background:#262e3b;color:#f5f6fa}
-.pv-card-dialog.pv-card-guest #pv-card-qr,.pv-card-dialog.pv-card-guest #pv-card-cashback{display:none}
+.pv-card-dialog.pv-card-guest #pv-card-qr{display:none}
+#pv-card-conditions:not([hidden]){display:inline-block;margin:4px 0 8px;color:inherit;text-decoration:underline;text-underline-offset:3px;font-size:.88rem}
 .pv-card-dialog.pv-card-guest #pv-card-title::before{content:"";display:block;width:52px;height:36px;margin:6px auto 16px;border:2px solid #fbbf24;border-radius:8px;background:linear-gradient(to bottom,transparent 9px,#fbbf24 9px 15px,transparent 15px)}
 .pv-card-dialog.pv-card-guest #pv-card-message{color:#d5dbe4;line-height:1.55;margin:12px 0 20px}
 .pv-card-auth{display:grid;gap:10px}
@@ -71,15 +73,15 @@ $navColumns = $navShowCard ? 5 : 3;
  menu.querySelectorAll('a').forEach(function(a){var t=new URL(a.href).searchParams.get('tab');if(page==='cabinet.php'&&t===tab){a.classList.add('current');a.setAttribute('aria-current','page');}});
  }
 
- var trigger=document.querySelector('.pv-mobile-card'),overlay=document.getElementById('pv-card-overlay'),qr=document.getElementById('pv-card-qr'),msg=document.getElementById('pv-card-message'),cash=document.getElementById('pv-card-cashback'),link=document.getElementById('pv-card-link'),seq=0,previousOverflow='',cardKeyboard=false;
+ var trigger=document.querySelector('.pv-mobile-card'),overlay=document.getElementById('pv-card-overlay'),qr=document.getElementById('pv-card-qr'),msg=document.getElementById('pv-card-message'),conditions=document.getElementById('pv-card-conditions'),link=document.getElementById('pv-card-link'),seq=0,previousOverflow='',cardKeyboard=false;
  if(trigger&&overlay){
  var guest=<?= $navCabinetAllowed?'false':'true' ?>,auth=document.getElementById('pv-card-auth'),dialog=overlay.querySelector('.pv-card-dialog');
- function showGuestCard(){guest=true;dialog.classList.add('pv-card-guest');qr.textContent='';cash.textContent='';link.hidden=true;msg.textContent='Для получения карты необходимо войти или зарегистрироваться.';auth.hidden=false;}
+ function showGuestCard(){guest=true;dialog.classList.add('pv-card-guest');qr.textContent='';conditions.hidden=true;link.hidden=true;msg.textContent='Для получения карты необходимо войти или зарегистрироваться.';auth.hidden=false;}
  function closeCard(){if(overlay.hidden)return;seq++;overlay.hidden=true;qr.textContent='';document.body.style.overflow=previousOverflow;if(cardKeyboard){trigger.focus({preventScroll:true});}else{if(document.activeElement&&overlay.contains(document.activeElement))document.activeElement.blur();trigger.blur();}cardKeyboard=false;}
  function loadQR(){return new Promise(function(resolve,reject){if(window.QRCode){resolve();return;}var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=resolve;s.onerror=reject;document.head.appendChild(s);});}
  function openCard(){
  if(menuToggle&&menu){menu.hidden=true;menuToggle.setAttribute('aria-expanded','false');}
- var run=++seq;if(overlay.hidden)previousOverflow=document.body.style.overflow;overlay.hidden=false;document.body.style.overflow='hidden';qr.textContent='';cash.textContent='';msg.textContent='Загрузка карты…';link.hidden=true;auth.hidden=true;dialog.classList.remove('pv-card-guest');overlay.querySelector('button').focus();
+ var run=++seq;if(overlay.hidden)previousOverflow=document.body.style.overflow;overlay.hidden=false;document.body.style.overflow='hidden';qr.textContent='';conditions.hidden=true;msg.textContent='Загрузка карты…';link.hidden=true;auth.hidden=true;dialog.classList.remove('pv-card-guest');overlay.querySelector('button').focus();
  if(guest){showGuestCard();return;}
  fetch('mobile_card.php',{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
  if(run!==seq)return;
@@ -88,12 +90,13 @@ $navColumns = $navShowCard ? 5 : 3;
  if(d.status==='disabled'){msg.textContent='Личный кабинет отключён.';return;}
  if(d.status==='inactive'){msg.textContent='Карта временно недоступна.';return;}
  if(d.status!=='ok')throw Error('card');
- cash.textContent=d.cashback==null?'':'Кешбэк '+Number(d.cashback).toLocaleString('ru-RU')+'%';
+ conditions.hidden=false;
  return loadQR().then(function(){if(run!==seq)return;new QRCode(qr,{text:d.barcode,width:320,height:320,correctLevel:QRCode.CorrectLevel.M});msg.textContent='Покажите QR-код кассиру';});
  }).catch(function(){if(run===seq)msg.textContent='Не удалось загрузить карту. Попробуйте ещё раз.';});
  }
  trigger.addEventListener('click',function(e){e.preventDefault();cardKeyboard=e.detail===0;openCard();});
  overlay.querySelector('button').addEventListener('click',closeCard);
+ conditions.addEventListener('click',closeCard);
  overlay.addEventListener('click',function(e){if(e.target===overlay)closeCard();});
  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!overlay.hidden)closeCard();});
  if(page==='index.php'&&new URLSearchParams(location.search).get('show_card')==='1'){history.replaceState(null,'',location.pathname);openCard();}

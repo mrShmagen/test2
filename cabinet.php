@@ -5,6 +5,7 @@ pv_session_start();
 include 'pass.php';
 require_once __DIR__.'/cabinet_access.php';
 require_once __DIR__.'/gold_coins.php';
+require_once __DIR__.'/cashback_levels.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 
 function get_db_connection() {
@@ -1125,8 +1126,6 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                     <div class="loyalty-progress-card">Сервис дисконтных карт временно недоступен.</div>
                 <?php elseif ($real_card && (int)$real_card['is_active']===1 && !empty($real_card['barcode'])): ?>
                     <?php
-                    $walletCashback = is_numeric($real_card['cashback_percent'] ?? null) ? (float)$real_card['cashback_percent'] : null;
-                    $walletBalance = is_numeric($real_card['bonus_balance'] ?? null) ? (float)$real_card['bonus_balance'] : null;
                     $walletNumber = trim((string)($real_card['card_number'] ?? ''));
                     $walletNumberLabel = $walletNumber !== '' ? 'Номер карты' : 'Код карты';
                     if ($walletNumber === '') $walletNumber = (string)$real_card['barcode'];
@@ -1141,16 +1140,6 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                             <div class="pv-wallet-status">Карта активна</div>
                             <div class="pv-wallet-number-label"><?= $walletNumberLabel ?></div>
                             <div class="pv-wallet-number"><?= htmlspecialchars($walletNumber, ENT_QUOTES, 'UTF-8') ?></div>
-                            <div class="pv-wallet-stats">
-                                <div class="pv-wallet-stat">
-                                    <span class="pv-wallet-stat-label"><i class="fa-solid fa-wallet" aria-hidden="true"></i> Бонусы</span>
-                                    <strong class="pv-wallet-value<?= $walletBalance === null ? ' is-unknown' : '' ?>"<?= $walletBalance === null ? ' aria-label="Нет данных"' : '' ?>><?= $walletBalance === null ? '—' : number_format($walletBalance, 2, ',', ' ') ?></strong>
-                                </div>
-                                <div class="pv-wallet-stat">
-                                    <span class="pv-wallet-stat-label"><i class="fa-solid fa-percent" aria-hidden="true"></i> Кешбэк</span>
-                                    <strong class="pv-wallet-value<?= $walletCashback === null ? ' is-unknown' : '' ?>"<?= $walletCashback === null ? ' aria-label="Нет данных"' : '' ?>><?= $walletCashback === null ? '—' : rtrim(rtrim(number_format($walletCashback, 2, ',', ''), '0'), ',') . '%' ?></strong>
-                                </div>
-                            </div>
                         </div>
                         <div class="pv-wallet-scan">
                             <button type="button" class="loyalty-qr-open pv-wallet-qr" data-qr="<?= htmlspecialchars($real_card['barcode'], ENT_QUOTES, 'UTF-8') ?>" aria-label="Увеличить QR-код дисконтной карты" title="Нажмите, чтобы увеличить QR-код"></button>
@@ -1158,9 +1147,18 @@ body .pv-achievement .pv-mystery-gift{width:32px;height:32px;font-size:30px}
                             <div class="pv-wallet-scan-hint"><i class="fa-solid fa-expand" aria-hidden="true"></i> Нажмите для увеличения</div>
                         </div>
                     </div>
-                    <?php if ($walletCashback === null || $walletBalance === null): ?>
-                        <p class="pv-wallet-sync"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Данные о бонусах и кешбэке пока не получены.</p>
-                    <?php endif; ?>
+                    <section class="pv-cashback-guide" id="cashback-conditions" aria-labelledby="pv-cashback-title">
+                        <h3 id="pv-cashback-title">Накопительный кешбэк</h3>
+                        <p>Начните с 1%. Чем больше общая сумма покупок по карте, тем выше процент кешбэка. Покупки сигарет в накопления не входят.</p>
+                        <ol class="pv-cashback-levels">
+                            <?php foreach (pv_cashback_levels() as $level): ?>
+                                <li class="pv-cashback-level">
+                                    <strong><?= $level['percent'] ?>%</strong>
+                                    <span><?= $level['above'] === null ? 'С первой покупки' : 'Свыше ' . number_format($level['above'], 0, ',', ' ') . ' ₽' ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ol>
+                    </section>
                 <?php elseif ($real_card): ?>
                     <div class="loyalty-progress-card">Карта временно недоступна. Обратитесь к администратору магазина.</div>
                 <?php else: ?>

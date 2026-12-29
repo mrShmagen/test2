@@ -19,5 +19,5 @@ try {
  $card=loyalty1c_card($uid);
  if(!$card) mobile_card_reply(200,['status'=>'unlinked']);
  if((int)$card['is_active']!==1||empty($card['barcode'])) mobile_card_reply(200,['status'=>'inactive']);
- mobile_card_reply(200,['status'=>'ok','barcode'=>(string)$card['barcode'],'cashback'=>$card['cashback_percent']]);
+ mobile_card_reply(200,['status'=>'ok','barcode'=>(string)$card['barcode'],'cashback'=>null]);
 } catch(Throwable $e){error_log('Mobile card unavailable: '.get_class($e));mobile_card_reply(503,['status'=>'error']);}

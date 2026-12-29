@@ -7,7 +7,10 @@ $out=['success'=>true,'native_csrf'=>$_SESSION['native_v3_csrf'],'sections'=>pv_
 switch($active_tab) {
 case 'loyalty':
     $out['card_status']=$loyalty_unavailable?'error':(!$real_card?'unlinked':((int)$real_card['is_active']===1&&!empty($real_card['barcode'])?'ok':'inactive'));
-    $out['card']=$out['card_status']==='ok'?$pick($real_card,['barcode','cashback_percent','bonus_balance']):null;
+    // Keep nullable fields for installed clients, but never transmit live wallet values.
+    $out['card']=$out['card_status']==='ok'?['barcode'=>$real_card['barcode'],'cashback_percent'=>null,'bonus_balance'=>null]:null;
+    $out['wallet_values_visible']=false;
+    $out['cashback_levels']=pv_cashback_levels();
     $out['link_csrf']=$_SESSION['loyalty_csrf'];
     $out['categories']=$loyalty_categories;
     $out['promos']=array_map(static function($p)use($pick){
